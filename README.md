@@ -1,1 +1,79 @@
-# verify-studio
+# Verify Studio — Module 1: OIDC / SAML App Onboarding Wizard & Token X-Ray
+
+A local-first developer & admin GUI workbench built strictly for **IBM Security Verify (SaaS)** (`https://<tenant>.verify.ibm.com`).
+
+> **Scope:** Verify Studio targets **IBM Security Verify (SaaS)** only (Cloud Directory, OIDC/SAML SaaS Applications API, API Clients). It intentionally excludes IBM Security Verify Access (ISVA / ISAM) concepts.
+
+## Features
+
+- **Tenant Connection Manager & Demo Mode (`/`)**
+  - Manage multiple Verify SaaS tenants (`Dev`, `Stage`, `Prod`) with credentials stored encrypted (AES-256-GCM) in `.verify-workbench/tenants.json` using a local key in `.env.local` (both gitignored). `client_secret` values are never sent to the browser.
+  - Built-in **Demo Mode** (`demo.verify.ibm.com`) with pre-populated apps, Cloud Directory attributes, an in-process RS256 JWKS signing keypair, and sample OIDC/SAML tokens so every screen works immediately without live credentials.
+  - Local Next.js API proxy (`/api/verify/*`) with server-side `client_credentials` token caching (auto-refreshing 60s before expiry) and transparent Verify `messageId`/`messageDescription` error passthrough.
+- **Progressive Educational Layer**
+  - **Standard vs. Guided Mode** toggle in the top header (`Standard` default, persisted in `localStorage`).
+  - Click/focus-triggered **`?` Concept Popovers** beside protocol fields (`PKCE`, `code_verifier`, `nonce`, `state`, `JWKS`, `kid`, `ACS URL`, `Entity ID`, `NameID`, `SP-Initiated`, `Front-Channel vs. Back-Channel`, `Opaque vs. JWT`, `Entitlements`).
+  - Non-blocking **Protocol Reference Drawer** (`Cmd+/` or Book icon) with OIDC vs. SAML comparison, JWT/SAML claim cheat sheet, and IBM Verify SaaS troubleshooting gotchas.
+- **Module 1A — OIDC / SAML App Onboarding Wizard (`/wizard`)**
+  - 4-step workflow with stack presets (React/Vite SPA, Next.js Full-Stack, Spring Boot, Python/FastAPI, M2M, Custom OIDC, Custom SAML 2.0, AWS IAM Identity Center).
+  - Cloud Directory attribute mapping builder (`GET /v1.0/attributes`), Entitlements guardrails, live `POST /v1.0/applications` JSON & `cURL` preview, one-time secret reveal, auto-generated starter code + `.env`, and one-click **Test in Token X-Ray →** handoff.
+- **Module 1B — Token X-Ray Debugger (`/xray`)**
+  - **Live OIDC Flow Runner:** Auto-generates PKCE `code_verifier`/`code_challenge` (`S256`), `state`, and `nonce`, runs `/authorize` → `http://localhost:10100/api/xray/callback` → `/token` → `/userinfo`, and animates the 3-party dance in a collapsible **Protocol Sequence Diagram**.
+  - **Manual Paste / Offline Inspector:** Decodes raw JWTs, opaque tokens, and Base64/deflated/XML SAML 2.0 assertions with quick sample buttons, live JWKS signature verification via `jose`, Claim-to-Source mapping table, and Verify SaaS Diagnostics.
+
+---
+
+## Creating an API Client in IBM Security Verify (SaaS)
+
+To connect a live IBM Security Verify tenant:
+
+1. Sign in to your Verify Admin Console: `https://<your-tenant>.verify.ibm.com/ui/admin`.
+2. Navigate to **Security → API access** and click **Add API client**.
+3. Give the client a name (e.g., `Verify Studio Local`) and enable these permissions:
+   - **`Manage applications`** *(required to list and provision OIDC/SAML apps via `/v1.0/applications`)*
+   - **`Read attributes`** *(required to load Cloud Directory attributes via `/v1.0/attributes`)*
+   - *(Optional)* `Read applications` if you only want read-only inspection without provisioning.
+4. Click **Save**, then open the newly created API client to copy its **Client ID** and **Client Secret**.
+5. In Verify Studio, click **Add Verify Tenant**, enter your Tenant Base URL (`https://<your-tenant>.verify.ibm.com`), Client ID, and Client Secret, and click **Test Connection**.
+
+> **Live OIDC Testing Tip:** To run Live OIDC Flows in Token X-Ray against a real Verify app, include `http://localhost:10100/api/xray/callback` in that application's **Redirect URIs** list (the Onboarding Wizard includes this automatically by default) and ensure your test user is entitled to the app.
+
+---
+
+## Running Locally
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Start the local development server
+npm run dev
+```
+
+Open [http://localhost:10100](http://localhost:10100).
+
+- On first tenant save, Verify Studio automatically generates a 256-bit `VERIFY_STUDIO_ENCRYPTION_KEY` in `.env.local` and writes encrypted tenant profiles to `.verify-workbench/tenants.json`. Both paths are in `.gitignore`.
+- To run a production build locally:
+
+```bash
+npm run build
+npm run start
+```
+
+---
+
+## Platform Architecture & Adding Future Tools
+
+Verify Studio is structured as an extensible **IBM Security Verify (SaaS) Swiss-Army Knife** designed to complement (not clone) the Verify Admin Console:
+
+- **Declarative Module Registry ([src/lib/modules.ts](file:///Users/anillevi/anillevi-git/verify-studio/src/lib/modules.ts)):** Single source of truth for sidebar navigation, Workbench Hub cards, `Cmd+K` search keywords, required IBM Verify API Client permissions, Verify Admin deep links, and multi-tenant / mutation flags.
+- **Global `Cmd+K` Command Palette & Provider Bus:** Built into the shell with `registerCommandProvider()` so future tools (such as the Cloud Directory & Session Super-Console) can plug live user/session lookups straight into `Cmd+K`.
+- **Read-Only Safe Mode (`x-verify-safe-mode`):** Automatically arms when switching to a `Prod` tenant and enforces read-only protection both in the UI and server-side in `src/lib/server/verify-client.ts`.
+- **Live API Activity Inspector (`Cmd+J`):** Every tool using `studioFetch()` streams proxied IBM Verify REST calls (method, upstream endpoint, HTTP status, millisecond latency) into a non-blocking session log.
+- **Typed Inter-Module Handoff Bus:** Passes apps, tokens, or user identifiers cleanly between modules (e.g., Workbench Apps → Token X-Ray, Wizard → Token X-Ray).
+
+To drop in a new tool (e.g., Verify Sync, MFA Rescue Kiosk, Theme Studio, Passkey Sandbox, Flow Linter, or CELx Playground):
+1. Add your Next.js App Router page at `src/app/<tool>/page.tsx` and API route(s) under `src/app/api/verify/<tool>/route.ts` using `verifyApiRequest()` + `isSafeModeBlocked()`.
+2. Use `studioFetch()` on the client so Safe Mode and `Cmd+J` telemetry work automatically.
+3. Flip `status: "active"` for the module in `src/lib/modules.ts`.
+

@@ -1,0 +1,205 @@
+# Verify Studio — Improvement Roadmap
+
+> Goal: evolve Verify Studio from an LLM-generated "Swiss-army knife" into a **trustworthy configuration workbench _and_ a structured learning environment** for administrators who are new to IBM Verify (SaaS).
+>
+> Principle: *every screen should both do the job and teach the job.* Each module ships with tooling, tests, verified API facts, and a learning path.
+
+---
+
+## 1. Current state (baseline review)
+
+### 1.1 What exists
+- Next.js 15 (App Router, Turbopack), React 19, Tailwind 4, Radix UI, `jose`, `fast-xml-parser`. ~31.5k lines of TS/TSX.
+- 12 modules registered in `src/lib/modules.ts`: App Wizard, Token X-Ray, HAR Autopsy, Verify Sync, Posture Auditor, MCP Server, Directory Console, MFA Rescue, Theme Studio, OAuth 2.1 & Passkey Lab, Flow Linter, CELx Playground.
+- Platform pieces: tenant store (AES-256-GCM, `.verify-workbench/tenants.json`, key in `.env.local`), server-side `client_credentials` token cache, `studioFetch()` + `Cmd+J` API activity drawer, `Cmd+K` command palette, inter-module handoff bus, built-in Demo tenant.
+- Educational seeds: Standard/Guided toggle, 42 concept popovers (`src/lib/concepts.ts`, used in 15 components), Protocol Reference Drawer, per-route guides (`src/lib/module-guides.ts`, ~1000 lines).
+- `tsc --noEmit` passes with 0 errors.
+
+### 1.2 Key findings
+
+| Sev | Finding | Evidence |
+|---|---|---|
+| **Critical** | **Repo not under version control.** Only `README.md` is committed; all of `src/` is untracked. | `git status` |
+| **Critical** | **Safe Mode depends on the client.** The server blocks writes only when the request *carries* `x-verify-safe-mode: true`, so a request without that header can write to Prod. | `src/lib/server/verify-client.ts` `isSafeModeBlocked`, `src/lib/studio-fetch.ts:112` |
+| **Critical** | **No CSRF / origin protection on localhost APIs.** Any web page the admin visits can send requests to `http://localhost:10100/api/*`, including `/api/mcp` and mutating directory/MFA/app routes. No Origin check, session token or content-type enforcement. | `src/app/api/**` |
+| **High** | **Secrets can be sent to arbitrary hosts.** `normalizeTenantUrl` accepts any `http(s)` URL; `test-connection` and the token fetch will POST `client_secret` to it. | `src/lib/utils.ts:48`, `src/app/api/verify/test-connection/route.ts` |
+| **High** | **Incorrect or inconsistent Verify API facts** (see 1.3). This is especially harmful for a teaching tool. | grep of `src/` |
+| **Medium** | **Demo logic woven through live code.** About 300 `isDemo` / demo references in 46 files, so demo and live behaviour drift apart. | `src/app/api/**`, `src/lib/server/demo-crypto.ts` |
+| **Medium** | **Monolithic components** of 1,000–1,700 lines (wizard, HAR, tenants, directory, X-Ray, passkey) and a 1,463-line `har-analyzer.ts`. | `wc -l` |
+| **Medium** | **Zero automated tests**; no CI. | — |
+| **Medium** | **MCP server pinned to protocol `2024-11-05`.** The current spec revision is `2025-11-25`, which adds auth server discovery, incremental scope consent, tool-name guidance, icons and Client ID Metadata Documents. | `src/lib/server/mcp-handler.ts:27` |
+| **Low** | Learning content is hard-coded TS, with no per-claim source citations, no progress tracking, no assessment and no scenarios. | `module-guides.ts`, `concepts.ts` |
+| **Low** | The UI and README still say "IBM Security Verify"; the product is now branded **IBM Verify**. | README, guides |
+
+### 1.3 API fact-check (against docs.verify.ibm.com)
+
+| Used in code | Status | Correct / note |
+|---|---|---|
+| `/v1.0/applications`, `/v1.0/attributes`, `/v1.0/events`, `/v2.0/factors`, `/v2.0/Users`, `/v2.0/Groups`, `/v1.0/apiclients` | ✅ Area confirmed | Paging uses `pagination=` (HTML-encoded, max 1000); verify the code honours it. |
+| `/v5.0/policy/auth`, `/v2.0/policy/access`, `/v1.0/policy/access` (3 different paths!) | ❌ Wrong / inconsistent | Access policies: **`/v5.0/policyvault/accesspolicy`** (docs: *createaccesspolicy*) |
+| `/v1.0/functions` | ❌ Wrong | Attribute functions: **`/v1.0/attributefunctions`** (docs: *attributes* reference) |
+| `/v1.0/flows` vs `/v1.0/workflows` | ⚠️ Inconsistent | Confirm the Flow Designer / workflow API path and export format; pick one. |
+| `/v1.0/branding/themes/...` | ⚠️ Partially confirmed | The branding API exists (`/v1.0/branding/...`, *customization-themes*); confirm the theme CRUD + template paths. |
+| `/v1.0/endpoint/default/grants` | ⚠️ Unverified | Confirm the grants/token management API (the changelog mentions token categories: API client, application, identity source). |
+| `/oidc/endpoint/default/*` vs `/v1.0/endpoint/default/*` | ⚠️ Both used | Both exist historically; standardise on discovery-document URLs rather than hard-coding. |
+| "CELx" expression language | ⚠️ Unverified | The evaluator is home-grown. Confirm the real attribute-function syntax and available helpers before teaching it as "CELx". |
+| Permission names (e.g. "Read access policies", "Manage authenticators") | ⚠️ Unverified | Must be matched to the exact Admin Console API-access permission labels. |
+
+**Verify capabilities with no coverage today** (from the API index and changelog): Lifecycle & governance (recertification campaigns, access requests, provisioning/reconciliation), Data privacy & consent, Identity sources & sign-in options, Developer portal, Adaptive access / risk, device policy conditions, OIDC CORS domain management, MFA activity reports.
+
+---
+
+## 2. Target architecture
+
+```
+┌──────────────────────── UI (Next.js App Router) ────────────────────────┐
+│  Module pages (thin)  ─►  feature components  ─►  shared hooks          │
+│  Learning layer: Guided overlays · Missions · Labs · Quiz · Tutor       │
+└──────────────┬──────────────────────────────────────────────────────────┘
+               │ studioFetch (session token + Origin + JSON)
+┌──────────────▼──────────────── Local API (route handlers) ──────────────┐
+│ guard(): origin check · CSRF token · tenant allow-list · Safe Mode (srv) │
+│ VerifyClient (typed, Zod-validated, paging, retry, rate-limit aware)     │
+└──────────────┬──────────────────────────────┬───────────────────────────┘
+               │ live                         │ sandbox
+        *.verify.ibm.com              Mock tenant (MSW handlers + scenario
+                                      fixtures — same contract as live)
+```
+
+Cross-cutting assets:
+- **`src/lib/verify-api/manifest.ts`**: single source of truth for every endpoint, method, required permission, admin-console path, doc URL and `verifiedAt` date. Code, guides, the Posture Auditor and the MCP server all import from it.
+- **`content/`** (MDX): concepts, module guides, missions, labs and quizzes, with front-matter for sources, level and prerequisites.
+- **Learner store** (local, `.verify-workbench/learning.json` + IndexedDB): progress, badges and spaced-repetition schedule. Exportable.
+
+---
+
+## 3. Phased plan
+
+Each phase has an **exit criterion**. Modules are done **one at a time** using the same *Module Upgrade Checklist* (§4).
+
+### Phase 0 — Safety & truth foundation (blocker; ~1–1.5 weeks)
+1. **Version control**: commit the current tree on a feature branch; add `.gitattributes`; keep secrets ignored (already done).
+2. **Server-authoritative Safe Mode**: Safe Mode is stored *server-side* per tenant. Writes are denied unless the tenant is explicitly unlocked, with a TTL (e.g. 15 min) and a reason. Prod is always locked by default. Remove reliance on the client header.
+3. **Local API hardening** (`src/lib/server/guard.ts`):
+   - Per-launch random session token (cookie `SameSite=Strict` + header double-submit).
+   - Reject requests whose `Origin`/`Host` isn't `localhost:10100`; require `Content-Type: application/json`.
+   - Apply to `/api/mcp` too; the stdio bridge uses the token from a local file.
+   - Bind dev/start to `127.0.0.1`.
+4. **Tenant URL allow-list**: `https://*.verify.ibm.com` (plus `*.ice.ibmcloud.com` if needed) and explicitly user-confirmed vanity domains. HTTPS only. Re-validate on every request.
+5. **Verify API manifest** (§2): fix the wrong paths in §1.3, unify policy/flow/grant paths, and add `verifiedAt` and doc links.
+6. **Test & CI baseline**: Vitest (lib), Playwright smoke test per route (demo tenant), `tsc`, ESLint (flat config), `npm audit`; GitHub Actions.
+7. **Rename** to IBM Verify branding in UI copy.
+
+**Exit:** a security test proves a cross-origin POST is rejected, a Prod write without unlock is rejected, the manifest is used everywhere, and CI is green.
+
+### Phase 1 — Platform: sandbox tenant + learning engine (~2–3 weeks)
+**1A. Sandbox tenant (replace scattered demo branches)**
+- Use MSW (or a local route-handler adapter) implementing the same Verify contract as live; delete per-route `isDemo` branches.
+- **Scenario fixtures**: named tenant states such as `healthy`, `broken-redirect-uri`, `missing-entitlement`, `overprivileged-api-client`, `locked-out-user`, `expired-saml-cert`, `ropc-enabled-app`. Any module can load a scenario.
+- Deterministic seed so lessons are reproducible.
+
+**1B. Learning engine**
+- **Learning paths** (role-based): *Verify Admin 101*, then *SSO Engineer*, then *MFA & Passwordless*, then *Governance & Security*, then *Helpdesk/Operations*, then *Developer Integrations*.
+- **Missions**: goal-based, multi-step tasks with **auto-checks**, evaluated against sandbox state or read-only live state (e.g. "Create an OIDC app with PKCE and get an ID token with a `department` claim").
+- **Break/Fix labs**: load a scenario, diagnose with Studio tools, apply the fix, and get an automatic check. Hints are tiered (nudge, pointer, solution).
+- **Explain-this-screen**: Guided mode overlays every field with *what it is · why it matters · Admin Console location (deep link) · API call · doc link*.
+- **Explain-this-call**: each `Cmd+J` entry gets a plain-language explanation from the manifest.
+- **Retrieval practice**: 3–5 question checks after each mission, plus a spaced-repetition review queue (SM-2 style) for concepts.
+- **Progress & badges**: local and private; export a progress report (PDF/JSON) for managers. Optional "Admin readiness" self-assessment mapped to IBM Verify admin topics.
+- **Glossary 2.0**: migrate the 42 concepts to MDX with levels (beginner/intermediate/expert), diagrams and sources.
+
+**1C. Optional grounded AI tutor** (opt-in, off by default)
+- RAG over the `content/` folder, the API manifest and cached official doc pages; **always cites sources**, and refuses when it has none.
+- Providers: local (Ollama) or user-supplied key; never sends tenant secrets or PII; read-only.
+
+**Exit:** demo mode runs entirely from the sandbox; at least one complete learning path (Admin 101) with 3 missions, 2 labs and a quiz is playable end-to-end.
+
+### Phase 2 — Core onboarding journey (one module at a time)
+| Order | Module | Engineering | Learning content |
+|---|---|---|---|
+| 2.1 | **Tenant Hub & API Clients** (`/`) | Split `tenant-manager.tsx` (1,227 lines); permission-gap checker ("this module needs X, your client has Y"); least-privilege API client builder | *Tenants, API clients, permissions & tokens*; mission: create a least-privilege client; lab: "403 — which permission is missing?" |
+| 2.2 | **App Wizard** (`/wizard`) | Split the 1,675-line wizard into step components + Zod schema per stack preset; validate payloads against the manifest; dry-run diff before create | OIDC vs SAML decision tree; grant types; entitlements & access policies; labs: redirect mismatch, missing entitlement, wrong NameID |
+| 2.3 | **Token X-Ray** (`/xray`) | Split `token-xray.tsx`; interactive sequence diagram (xyflow/React Flow); token diff; replay a step | Step-by-step annotated OIDC/PKCE & SAML flows; labs: nonce replay, wrong `kid`, clock skew, missing scope, CORS for OIDC endpoints |
+
+### Phase 3 — Operations & helpdesk
+| Order | Module | Engineering | Learning content |
+|---|---|---|---|
+| 3.1 | **Directory Console** | Correct SCIM paging/filters; typed SCIM schemas; split component | SCIM filter tutor (build a filter, see the request); users/groups/entitlements visualised |
+| 3.2 | **MFA Rescue** | Server-side audit log of every action; two-step confirmation; caller-verification checklist enforced | Helpdesk playbooks; social-engineering drills (spot the vishing script); factor types explained |
+| 3.3 | **HAR Autopsy** | Split the analyzer; redaction test corpus (tokens, cookies, SAMLResponse, PII); prove zero-upload | "Reading a customer HAR" course with a sample-case library mapped to scenarios |
+
+### Phase 4 — Governance & security
+| Order | Module | Engineering | Learning content |
+|---|---|---|---|
+| 4.1 | **Posture Auditor** | Rules as versioned data (id, severity, rationale, fix, doc link); fix policy paths; history/trend | Every finding links to *why* plus a console fix path; NHI hygiene course |
+| 4.2 | **Verify Sync** | File-based snapshots (GitOps), semantic diff, dry-run plan, then gated apply | Change-management course: Dev → Stage → Prod promotion |
+| 4.3 | **Flow Linter** | Confirm the real flow export format/API; graph view; rule catalogue | Identity orchestration basics; anti-pattern gallery |
+
+### Phase 5 — Experience & logic
+| Order | Module | Engineering | Learning content |
+|---|---|---|---|
+| 5.1 | **Attribute Function Playground** (rename from "CELx" until verified) | Align with the real `/v1.0/attributefunctions` syntax; test-case runner; optional server-side "preview" via the API if available | Graded expression exercises; claim-mapping recipes |
+| 5.2 | **Theme Studio** | Validate theme bundles; strict CSP in the preview; confirm theme APIs | Branding lifecycle; WCAG checks for login pages |
+
+### Phase 6 — Modern protocols & AI
+| Order | Module | Engineering | Learning content |
+|---|---|---|---|
+| 6.1 | **OAuth 2.1 & Passkey Lab** | Probe what the tenant actually supports via discovery; add RAR (RFC 9396), FAPI 2.0 profile checklist, WebAuthn L3 (conditional UI, hybrid), Shared Signals/CAEP explainer | "Modern auth" track: why DPoP/PAR/passkeys, with live demos |
+| 6.2 | **MCP Server** | Upgrade to MCP `2025-11-25`: OAuth-based authorization, tool annotations (`readOnlyHint`), structured output, tool-name guidance; audit log; per-tool scopes | Lesson: securing AI agents that touch your identity tenant (NHI for agents) |
+
+### Phase 7 — New modules (after a docs check)
+- **Access Policy & Adaptive Access Simulator**: "what-if" evaluation of `/v5.0/policyvault/accesspolicy` rules (user, device, risk, network), with a teaching overlay.
+- **Lifecycle & Governance Explorer**: recertification campaigns, access requests, provisioning/reconciliation status.
+- **Identity Sources & Sign-in Options**: visualise federation/identity sources and the end-user login experience.
+- **Consent & Data Privacy Lab**: purposes, policies and consent decisions.
+- **Events & Reports Explorer**: guided query builder over `/v1.0/events` with learning-oriented "what does this event mean?" labels.
+
+---
+
+## 4. Module Upgrade Checklist (applied to every module)
+1. **Facts**: every endpoint/permission/console path comes from the manifest, with a doc link and `verifiedAt`.
+2. **Structure**: page < 150 lines; feature components < 400 lines; business logic in `src/lib/<module>/` with unit tests.
+3. **Safety**: every mutating route goes through `guard()` + server Safe Mode; destructive actions get a confirmation dialog and a dry-run diff.
+4. **Sandbox**: MSW handlers + at least 2 scenario fixtures.
+5. **Tests**: Vitest for logic, a Playwright happy path on the sandbox, and one lab auto-check test.
+6. **Learning**: module guide (MDX), at least 3 concepts, at least 1 mission, at least 1 break/fix lab, a 5-question check, and an explain-this-screen overlay.
+7. **Accessibility**: keyboard navigation, focus management, ARIA labels; axe check in Playwright.
+8. **Docs**: README section plus changelog entry.
+
+---
+
+## 5. Engineering standards & tooling
+- **Validation:** Zod schemas for all Verify payloads; derive types from them.
+- **Data fetching:** TanStack Query (cache, retries, paging) behind `studioFetch`.
+- **Diagrams:** xyflow/React Flow for sequence/flow graphs; Mermaid for static docs.
+- **Testing:** Vitest, Playwright, MSW, axe-core.
+- **Content:** MDX + front-matter; a CI lint fails if a content page lacks `sources`.
+- **Releases:** Conventional Commits; protected `main`; feature branches per module.
+
+---
+
+## 6. Success metrics
+- 0 critical/high security findings (re-audit at the end of Phase 0).
+- 100% of the endpoints used are in the manifest with `verifiedAt` within 90 days.
+- A new admin completes *Verify Admin 101* in at most 2 hours and passes its assessment at 80% or above.
+- Every module meets the §4 checklist.
+- Playwright suite under 5 minutes; CI green on every PR.
+
+---
+
+## 7. Open questions / to verify next
+- Exact Flow Designer API and export format; theme template paths; grants API.
+- Real attribute-function expression syntax (is it CEL-based?).
+- Exact API-access permission labels in the current Admin Console.
+- Whether a shared, team-hosted mode is wanted (that would change the auth model from "localhost + token" to full user auth).
+
+## 8. Sources
+- IBM Verify API documentation index: https://docs.verify.ibm.com/verify/page/api-documentation
+- Access policies (`/v5.0/policyvault/accesspolicy`): https://docs.verify.ibm.com/verify/reference/createaccesspolicy
+- Attributes & attribute functions (`/v1.0/attributefunctions`): https://docs.verify.ibm.com/verify/reference/attributes
+- Branding/themes: https://docs.verify.ibm.com/verify/reference/customization-themes
+- Events: https://docs.verify.ibm.com/verify/reference/events
+- API clients (pagination): https://docs.verify.ibm.com/verify/reference/getapiclients
+- Factors v2.0: https://docs.verify.ibm.com/verify/reference/authentication-factors-20
+- Verify changelog: https://docs.verify.ibm.com/verify/changelog
+- MCP spec 2025-11-25 changelog: https://modelcontextprotocol.io/specification/2025-11-25/changelog

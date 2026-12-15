@@ -1,0 +1,352 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Globe,
+  Laptop,
+  Lock,
+  Play,
+  RotateCcw,
+  Server,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { useStudio } from "@/components/providers/studio-provider";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ConceptPopover } from "@/components/learning/concept-popover";
+import type { ProtocolTraceStep } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+interface ProtocolSequenceDiagramProps {
+  steps: ProtocolTraceStep[];
+  runKey?: string;
+}
+
+const DEFAULT_BLUEPRINT_STEPS: ProtocolTraceStep[] = [
+  {
+    id: "bp-1",
+    stepNumber: 1,
+    title: "Generate PKCE Verifier, Challenge, State & Nonce",
+    from: "app",
+    to: "app",
+    channel: "local",
+    summary: "App creates random code_verifier + SHA-256 code_challenge, state (CSRF), and nonce (replay).",
+    securityCheck: "code_verifier stays private in your app; only its S256 hash is sent to Verify.",
+  },
+  {
+    id: "bp-2",
+    stepNumber: 2,
+    title: "Redirect Browser to IBM Verify /authorize",
+    from: "browser",
+    to: "verify",
+    channel: "front-channel",
+    method: "GET",
+    summary: "Browser navigates to Verify SaaS where the user signs in with Cloud Directory + MFA.",
+    securityCheck: "Verify checks exact Redirect URI match and confirms user application entitlement.",
+  },
+  {
+    id: "bp-3",
+    stepNumber: 3,
+    title: "Verify Redirects Back with Authorization Code",
+    from: "verify",
+    to: "browser",
+    channel: "front-channel",
+    method: "GET",
+    summary: "Verify returns a short-lived single-use authorization code + echoed state to your callback.",
+    securityCheck: "App verifies returned state matches session state before redeeming the code.",
+  },
+  {
+    id: "bp-4",
+    stepNumber: 4,
+    title: "Back-Channel Token Exchange at /token",
+    from: "app",
+    to: "verify",
+    channel: "back-channel",
+    method: "POST",
+    summary: "App sends code + code_verifier (+ client_secret if confidential) directly over TLS.",
+    securityCheck: "Verify validates SHA256(code_verifier) === code_challenge and signs JWTs with RS256.",
+  },
+  {
+    id: "bp-5",
+    stepNumber: 5,
+    title: "Fetch User Claims from /userinfo",
+    from: "app",
+    to: "verify",
+    channel: "back-channel",
+    method: "GET",
+    summary: "App sends Authorization: Bearer <access_token> to retrieve Cloud Directory profile claims.",
+    securityCheck: "Verify checks token validity and filters attributes according to granted scopes.",
+  },
+];
+
+export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagramProps) {
+  const { experienceMode } = useStudio();
+  const [expanded, setExpanded] = useState(experienceMode === "guided");
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
+  const [animatingIdx, setAnimatingIdx] = useState<number>(-1);
+
+  const activeSteps = steps.length > 0 ? steps : DEFAULT_BLUEPRINT_STEPS;
+  const isLiveData = steps.length > 0;
+
+  // Sync default open/closed state when user switches between Standard and Guided mode
+  useEffect(() => {
+    setExpanded(experienceMode === "guided");
+  }, [experienceMode]);
+
+  // Animate step-by-step whenever a new run arrives
+  useEffect(() => {
+    if (!isLiveData || !runKey) return;
+    setAnimatingIdx(0);
+    setSelectedStepId(activeSteps[0]?.id ?? null);
+
+    let current = 0;
+    const timer = setInterval(() => {
+      current += 1;
+      if (current >= activeSteps.length) {
+        clearInterval(timer);
+        setAnimatingIdx(activeSteps.length - 1);
+      } else {
+        setAnimatingIdx(current);
+        setSelectedStepId(activeSteps[current].id);
+      }
+    }, 520);
+
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runKey]);
+
+  const replayAnimation = () => {
+    setExpanded(true);
+    setAnimatingIdx(0);
+    setSelectedStepId(activeSteps[0]?.id ?? null);
+    let current = 0;
+    const timer = setInterval(() => {
+      current += 1;
+      if (current >= activeSteps.length) {
+        clearInterval(timer);
+      } else {
+        setAnimatingIdx(current);
+        setSelectedStepId(activeSteps[current].id);
+      }
+    }, 520);
+  };
+
+  const selectedStep =
+    activeSteps.find((s) => s.id === selectedStepId) ??
+    activeSteps[Math.max(0, animatingIdx)] ??
+    activeSteps[0];
+
+  const channelStyle = (channel: ProtocolTraceStep["channel"]) => {
+    if (channel === "front-channel") {
+      return {
+        badge: "warning" as const,
+        label: "Front-Channel (Browser)",
+        bar: "bg-amber-400/70",
+        text: "text-amber-400 light:text-amber-700",
+      };
+    }
+    if (channel === "back-channel") {
+      return {
+        badge: "success" as const,
+        label: "Back-Channel (Server TLS)",
+        bar: "bg-emerald-400/80",
+        text: "text-emerald-400 light:text-emerald-700",
+      };
+    }
+    return {
+      badge: "info" as const,
+      label: "Local Crypto",
+      bar: "bg-blue-400/80",
+      text: "text-blue-400 light:text-blue-700",
+    };
+  };
+
+  return (
+    <div className="rounded-lg border border-border bg-surface-sunken overflow-hidden">
+      {/* Collapsible Header */}
+      <div className="flex items-center justify-between gap-2 px-4 py-3">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="flex items-center gap-2 text-left text-[13px] font-semibold text-foreground hover:text-primary transition-colors duration-150 cursor-pointer"
+        >
+          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          <span>Interactive protocol sequence diagram</span>
+          <span className="text-xs font-normal text-muted-foreground">
+            ({isLiveData ? `${steps.length} captured steps` : "OIDC PKCE blueprint"})
+          </span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <ConceptPopover term="front_vs_back_channel" label="Front vs back-channel" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={replayAnimation}
+          >
+            {isLiveData ? <RotateCcw className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            {isLiveData ? "Replay" : "Animate"}
+          </Button>
+        </div>
+      </div>
+
+      {expanded ? (
+        <div className="p-4 border-t border-border space-y-4">
+          {/* 3-Party Swimlane Headers */}
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-md border border-border bg-background/70 py-2 px-2 flex items-center justify-center gap-1.5 text-xs font-semibold">
+              <Globe className="h-3.5 w-3.5 text-amber-400" />
+              Browser
+            </div>
+            <div className="rounded-md border border-border bg-background/70 py-2 px-2 flex items-center justify-center gap-1.5 text-xs font-semibold">
+              <Laptop className="h-3.5 w-3.5 text-blue-400" />
+              Your App
+            </div>
+            <div className="rounded-md border border-border bg-background/70 py-2 px-2 flex items-center justify-center gap-1.5 text-xs font-semibold">
+              <Server className="h-3.5 w-3.5 text-emerald-400" />
+              IBM Security Verify
+            </div>
+          </div>
+
+          {/* Interactive Sequence Rows */}
+          <div className="space-y-1.5">
+            {activeSteps.map((step, idx) => {
+              const style = channelStyle(step.channel);
+              const isSelected = selectedStep?.id === step.id;
+              const isReached = animatingIdx === -1 || idx <= animatingIdx;
+              const isCurrentPulse = animatingIdx === idx;
+
+              // Determine horizontal visual span across 3 columns: browser(0), app(1), verify(2)
+              const colMap = { browser: 0, app: 1, verify: 2 } as const;
+              const fromCol = colMap[step.from];
+              const toCol = colMap[step.to];
+              const isRight = toCol >= fromCol;
+
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={() => setSelectedStepId(step.id)}
+                  className={cn(
+                    "w-full rounded-md px-3 py-2.5 text-left transition-colors duration-150 cursor-pointer",
+                    isSelected
+                      ? "border-2 border-border-selected bg-surface-selected shadow-xs"
+                      : "border border-border bg-card hover:bg-secondary/60",
+                    !isReached && "opacity-45"
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={cn(
+                          "h-5 w-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0",
+                          isCurrentPulse
+                            ? "bg-primary text-primary-foreground animate-pulse"
+                            : "bg-secondary text-foreground"
+                        )}
+                      >
+                        {step.stepNumber}
+                      </span>
+                      <span className="text-xs font-medium truncate">{step.title}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {step.durationMs !== undefined ? (
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {step.durationMs}ms
+                        </span>
+                      ) : null}
+                      <Badge variant={style.badge} className="text-[10px]">
+                        {style.label}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {/* Visual arrow track across 3 lanes */}
+                  <div className="grid grid-cols-3 items-center gap-2 text-[10px] font-mono">
+                    <div
+                      className={cn(
+                        "col-span-3 flex items-center gap-2 px-2 py-1 rounded bg-muted/40",
+                        fromCol === 1 && toCol === 2 && "pl-[33%]",
+                        fromCol === 1 && toCol === 1 && "px-[30%]"
+                      )}
+                    >
+                      <span className="uppercase text-[9px] text-muted-foreground shrink-0">
+                        {step.from}
+                      </span>
+                      <div className="flex-1 flex items-center">
+                        {!isRight ? <ArrowLeft className={cn("h-3 w-3 shrink-0", style.text)} /> : null}
+                        <div className={cn("h-[2px] flex-1 rounded-full", style.bar)} />
+                        {isRight ? <ArrowRight className={cn("h-3 w-3 shrink-0", style.text)} /> : null}
+                      </div>
+                      <span className="uppercase text-[9px] text-muted-foreground shrink-0">
+                        {step.to}
+                      </span>
+                      {step.method ? (
+                        <span className={cn("font-semibold shrink-0", style.text)}>
+                          {step.method} {step.status ? `(${step.status})` : ""}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Selected Step Deep-Dive Inspector */}
+          {selectedStep ? (
+            <div className="rounded-lg border border-border bg-background/80 p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="font-semibold text-foreground flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  Step {selectedStep.stepNumber}: {selectedStep.title}
+                </div>
+                {selectedStep.url ? (
+                  <code className="font-mono text-[10px] text-muted-foreground truncate max-w-full">
+                    {selectedStep.method ? `${selectedStep.method} ` : ""}
+                    {selectedStep.url.slice(0, 90)}
+                    {selectedStep.url.length > 90 ? "…" : ""}
+                  </code>
+                ) : null}
+              </div>
+
+              <p className="text-muted-foreground leading-relaxed">{selectedStep.summary}</p>
+
+              <div className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2 flex items-start gap-2 text-emerald-300 light:text-emerald-800">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                <div>
+                  <strong className="font-semibold">Security Check:</strong>{" "}
+                  {selectedStep.securityCheck}
+                </div>
+              </div>
+
+              {selectedStep.params && Object.keys(selectedStep.params).length > 0 ? (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                    <Lock className="h-3 w-3" />
+                    Parameters Exchanged
+                  </div>
+                  <div className="rounded border border-border bg-card p-2 font-mono text-[11px] space-y-1 overflow-x-auto">
+                    {Object.entries(selectedStep.params).map(([k, v]) => (
+                      <div key={k} className="flex gap-2">
+                        <span className="text-primary shrink-0">{k}:</span>
+                        <span className="text-muted-foreground break-all">{v}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
