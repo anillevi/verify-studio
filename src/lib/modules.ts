@@ -1,0 +1,342 @@
+export type ModuleCategory =
+  | "auth-protocols"
+  | "directory-ops"
+  | "config-governance"
+  | "experience-logic";
+
+export type ModuleStatus = "active" | "planned";
+
+export interface StudioModuleDefinition {
+  id: string;
+  name: string;
+  shortName: string;
+  href: string;
+  category: ModuleCategory;
+  status: ModuleStatus;
+  iconName:
+    | "Wand2"
+    | "Radio"
+    | "FileSearch"
+    | "GitCompareArrows"
+    | "ShieldCheck"
+    | "Cpu"
+    | "Terminal"
+    | "LifeBuoy"
+    | "Palette"
+    | "Fingerprint"
+    | "Workflow"
+    | "Braces";
+  tagline: string;
+  complementValue: string;
+  verifyApis: string[];
+  requiredPermissions: string[];
+  verifyAdminPath?: string;
+  supportsMultiTenant?: boolean;
+  mutatesTenant?: boolean;
+  keywords: string[];
+}
+
+export const MODULE_CATEGORIES: Record<
+  ModuleCategory,
+  { label: string; description: string }
+> = {
+  "auth-protocols": {
+    label: "Auth & Protocols",
+    description: "App provisioning, OIDC/SAML debugging, and passwordless testing",
+  },
+  "directory-ops": {
+    label: "Directory & Operations",
+    description: "High-speed user lookups, session revocation, and helpdesk workflows",
+  },
+  "config-governance": {
+    label: "Config & Governance",
+    description: "Cross-tenant diffing, promotion pipelines, and flow linting",
+  },
+  "experience-logic": {
+    label: "Experience & Logic",
+    description: "Theme bundles, CELx attribute expressions, and live previews",
+  },
+};
+
+/**
+ * Single source of truth for all Verify Studio tools.
+ * Dropping in a new module only requires adding its route under src/app/<route>
+ * and flipping status: "active" here — sidebar, Cmd+K, Workbench grid,
+ * permission checks, and Safe Mode guardrails automatically wire up.
+ */
+export const STUDIO_MODULES: StudioModuleDefinition[] = [
+  // --- ACTIVE MODULES ---
+  {
+    id: "app-wizard",
+    name: "OIDC / SAML App Onboarding Wizard",
+    shortName: "App Wizard",
+    href: "/wizard",
+    category: "auth-protocols",
+    status: "active",
+    iconName: "Wand2",
+    tagline: "Opinionated 4-step app provisioning with starter kits & entitlement guardrails.",
+    complementValue:
+      "Eliminates multi-tab Admin Console hunting by combining stack presets, Cloud Directory attribute mapping, live JSON/cURL inspection, and framework starter code generation.",
+    verifyApis: ["POST /v1.0/applications", "GET /v1.0/attributes"],
+    requiredPermissions: ["Manage applications", "Read attributes"],
+    verifyAdminPath: "/ui/admin/applications",
+    mutatesTenant: true,
+    keywords: ["wizard", "oidc", "saml", "onboard", "create app", "react", "nextjs", "spring", "fastapi", "starter"],
+  },
+  {
+    id: "token-xray",
+    name: "Token X-Ray Debugger",
+    shortName: "Token X-Ray",
+    href: "/xray",
+    category: "auth-protocols",
+    status: "active",
+    iconName: "Radio",
+    tagline: "Live OIDC PKCE flow runner, JWKS verifier, SAML inspector & sequence diagram.",
+    complementValue:
+      "Lets developers test real /authorize → /token → /userinfo flows and diagnose opaque tokens, missing scopes, kid/JWKS trust, and SAML validity windows in seconds.",
+    verifyApis: [
+      "GET /v1.0/applications",
+      "GET /oidc/endpoint/default/.well-known/openid-configuration",
+      "GET /oidc/endpoint/default/jwks",
+    ],
+    requiredPermissions: ["Read applications"],
+    verifyAdminPath: "/ui/admin/applications",
+    mutatesTenant: false,
+    keywords: ["xray", "jwt", "token", "pkce", "jwks", "saml", "decode", "signature", "diagnostics", "sequence"],
+  },
+  {
+    id: "har-autopsy",
+    name: "Verify HAR Autopsy & Scenario Replayer",
+    shortName: "HAR Autopsy",
+    href: "/har",
+    category: "auth-protocols",
+    status: "active",
+    iconName: "FileSearch",
+    tagline:
+      "Inspect customer HAR files across all Verify SaaS APIs (SSO, MFA, SCIM, Apps, Flows, Branding), redact secrets, and export triage briefs.",
+    complementValue:
+      "Turns noisy customer HAR files into a domain-filtered Verify API timeline with collapsed MFA/QR polls, CSIA* error & correlation ID extraction, sanitized cURL, live app config diffing, and X-Ray/Wizard replay.",
+    verifyApis: [
+      "All IBM Verify SaaS APIs (SSO, MFA/FIDO2, SCIM, Apps, Policies/Flows, Branding)",
+      "GET /v1.0/events (Server Audit Event Correlator)",
+      "Local browser HAR parsing (zero upload)",
+    ],
+    requiredPermissions: ["Read reports (for server event correlation)", "Read applications (optional)"],
+    verifyAdminPath: "/ui/admin/applications",
+    mutatesTenant: false,
+    keywords: [
+      "har",
+      "autopsy",
+      "customer",
+      "debug",
+      "replay",
+      "sanitize",
+      "redact",
+      "mfa",
+      "scim",
+      "flows",
+      "correlation",
+      "curl",
+    ],
+  },
+
+  // --- PLANNED SWISS-ARMY KNIFE MODULES (PLATFORM READY) ---
+  {
+    id: "verify-sync",
+    name: "Verify Sync — Multi-Tenant Diff & Promotion",
+    shortName: "Verify Sync",
+    href: "/sync",
+    category: "config-governance",
+    status: "active",
+    iconName: "GitCompareArrows",
+    tagline: "Semantic Dev → Stage → Prod config diffing, drift detection & safe promotion.",
+    complementValue:
+      "Verify Admin Console operates one tenant at a time. Verify Sync compares apps, attributes, access policies, and API clients across two tenants or GitOps snapshots with dry-run promotion plans.",
+    verifyApis: [
+      "GET /v1.0/applications",
+      "GET /v1.0/attributes",
+      "GET /v5.0/policy/auth",
+      "GET /v1.0/apiclients",
+    ],
+    requiredPermissions: ["Read applications", "Read attributes", "Read access policies", "Read API clients"],
+    verifyAdminPath: "/ui/admin/applications",
+    supportsMultiTenant: true,
+    mutatesTenant: false,
+    keywords: ["sync", "diff", "promote", "drift", "dev", "stage", "prod", "multi-tenant", "compare"],
+  },
+  {
+    id: "posture-auditor",
+    name: "Tenant Security Posture & NHI Auditor",
+    shortName: "Posture Auditor",
+    href: "/posture",
+    category: "config-governance",
+    status: "active",
+    iconName: "ShieldCheck",
+    tagline: "Read-only audit of API client blast radius, OAuth 2.1 hygiene, policies & 24h failures.",
+    complementValue:
+      "Scans your Verify SaaS tenant for over-privileged Non-Human Identities (API clients), deprecated ROPC/Implicit grants, missing PKCE, and auth failure spikes with Admin Console deep links.",
+    verifyApis: [
+      "GET /v1.0/applications",
+      "GET /v1.0/apiclients",
+      "GET /v5.0/policy/auth",
+      "GET /v1.0/events",
+    ],
+    requiredPermissions: ["Read applications", "Read API clients", "Read access policies", "Read reports"],
+    verifyAdminPath: "/ui/admin/security/api-access",
+    mutatesTenant: false,
+    keywords: ["posture", "security", "audit", "nhi", "api clients", "pkce", "ropc", "score", "risk"],
+  },
+  {
+    id: "mcp-server",
+    name: "Local MCP Server for AI Agents",
+    shortName: "MCP Server",
+    href: "/mcp",
+    category: "config-governance",
+    status: "active",
+    iconName: "Cpu",
+    tagline: "Read-only Model Context Protocol (JSON-RPC 2.0) server & interactive tool playground.",
+    complementValue:
+      "Connect Claude, Cursor, Antigravity, or VS Code to your IBM Security Verify SaaS tenant safely — AI agents can inspect apps, audit events, posture scores, and tokens without ever accessing client secrets.",
+    verifyApis: [
+      "POST /api/mcp (JSON-RPC 2.0 Streamable HTTP)",
+      "stdio bridge (scripts/verify-mcp-stdio.mjs)",
+      "7 read-only Verify SaaS MCP tools",
+    ],
+    requiredPermissions: ["Read-only tenant scopes (zero writes allowed)"],
+    verifyAdminPath: "/ui/admin/security/api-access",
+    mutatesTenant: false,
+    keywords: ["mcp", "ai", "agent", "claude", "cursor", "json-rpc", "stdio", "tools", "server"],
+  },
+  {
+    id: "directory-console",
+    name: "Cmd+K Cloud Directory & Session Super-Console",
+    shortName: "Directory Console",
+    href: "/directory",
+    category: "directory-ops",
+    status: "active",
+    iconName: "Terminal",
+    tagline: "Instant keyboard-first user lookup, group membership audit & session revocation.",
+    complementValue:
+      "Replaces slow multi-click SCIM searching with sub-second Cmd+K user/group inspection, active OAuth grant revocation, and effective app entitlement tracing.",
+    verifyApis: [
+      "GET /v2.0/Users",
+      "GET /v2.0/Groups",
+      "GET/DELETE /v1.0/endpoint/default/grants",
+    ],
+    requiredPermissions: ["Read users", "Read groups", "Manage user sessions"],
+    verifyAdminPath: "/ui/admin/users-and-groups",
+    mutatesTenant: true,
+    keywords: ["directory", "users", "groups", "scim", "sessions", "revoke", "grants", "search", "cmd+k"],
+  },
+  {
+    id: "mfa-rescue",
+    name: "Tier-1 Helpdesk MFA Rescue Kiosk",
+    shortName: "MFA Rescue",
+    href: "/mfa-rescue",
+    category: "directory-ops",
+    status: "active",
+    iconName: "LifeBuoy",
+    tagline: "Focused, zero-clutter helpdesk view for lockout recovery & factor resets.",
+    complementValue:
+      "Gives Tier-1 support a safe, single-purpose console to verify caller identity, inspect enrolled factors (TOTP/FIDO2/SMS/Verify App), and issue temporary bypasses without exposing full admin controls.",
+    verifyApis: [
+      "GET /v2.0/factors",
+      "POST /v2.0/factors/totp",
+      "DELETE /v2.0/factors/{type}/{id}",
+    ],
+    requiredPermissions: ["Manage authenticators", "Read users"],
+    verifyAdminPath: "/ui/admin/security/mfa",
+    mutatesTenant: true,
+    keywords: ["mfa", "helpdesk", "rescue", "lockout", "totp", "sms", "factors", "support", "kiosk"],
+  },
+  {
+    id: "theme-studio",
+    name: "Live No-Code Branding & Theme Bundle Studio",
+    shortName: "Theme Studio",
+    href: "/themes",
+    category: "experience-logic",
+    status: "active",
+    iconName: "Palette",
+    tagline: "Visual editor & live preview for IBM Verify ZIP theme templates and CSS.",
+    complementValue:
+      "Removes the painful download-edit-rezip-upload loop by rendering live Verify login/MFA page previews locally and pushing validated theme bundles directly via API.",
+    verifyApis: [
+      "GET /v1.0/branding/themes",
+      "PUT /v1.0/branding/themes/{themeId}",
+    ],
+    requiredPermissions: ["Manage themes"],
+    verifyAdminPath: "/ui/admin/branding",
+    mutatesTenant: true,
+    keywords: ["branding", "theme", "css", "zip", "login page", "templates", "ui", "custom"],
+  },
+  {
+    id: "passkey-sandbox",
+    name: "OAuth 2.1 Modern Protocol & Passkey Lab",
+    shortName: "OAuth 2.1 & Passkey",
+    href: "/passkey",
+    category: "auth-protocols",
+    status: "active",
+    iconName: "Fingerprint",
+    tagline: "Interactive DPoP (RFC 9449), PAR (RFC 9126), Token Exchange (RFC 8693) & FIDO2/Passkey lab.",
+    complementValue:
+      "Probes live tenant OAuth 2.1 & FIDO2 capabilities, mints cryptographically verified ES256 DPoP proofs, constructs PAR & RFC 8693 Token Exchange requests, and decodes WebAuthn authenticatorData flags.",
+    verifyApis: [
+      "GET /.well-known/openid-configuration (PAR / DPoP / RFC 8693)",
+      "GET /v2.0/factors/fido2/relyingparties",
+      "POST /oidc/endpoint/default/par & /token",
+    ],
+    requiredPermissions: ["Read FIDO2 config (optional)", "OIDC Discovery (public)"],
+    verifyAdminPath: "/ui/admin/security/fido2",
+    mutatesTenant: false,
+    keywords: ["passkey", "fido2", "webauthn", "passwordless", "dpop", "par", "token exchange", "oauth 2.1", "rfc9449", "rfc9126", "rfc8693"],
+  },
+  {
+    id: "flow-linter",
+    name: "Flow Designer Visual Diff & Static Linter",
+    shortName: "Flow Linter",
+    href: "/flows",
+    category: "config-governance",
+    status: "active",
+    iconName: "Workflow",
+    tagline: "Static security analysis, unreachable-node detection & JSON diff for Verify Flows.",
+    complementValue:
+      "Inspects exported or live Verify Identity Orchestration flows for hardcoded secrets, unhandled error branches, and cross-environment flow drift before publishing.",
+    verifyApis: ["GET /v1.0/flows", "GET /v1.0/flows/{flowId}"],
+    requiredPermissions: ["Read flows"],
+    verifyAdminPath: "/ui/admin/flows",
+    supportsMultiTenant: true,
+    mutatesTenant: false,
+    keywords: ["flow", "designer", "orchestration", "lint", "diff", "static analysis", "rules"],
+  },
+  {
+    id: "celx-playground",
+    name: "CELx & Attribute Function Live Playground",
+    shortName: "CELx Playground",
+    href: "/celx",
+    category: "experience-logic",
+    status: "active",
+    iconName: "Braces",
+    tagline: "Real-time expression evaluator & test harness for Verify CELx attribute functions.",
+    complementValue:
+      "Lets admins write and unit-test CELx transformations against real Cloud Directory user JSON payloads before wiring them into OIDC claims, SAML assertions, or access policies.",
+    verifyApis: ["GET /v1.0/attributes", "GET /v1.0/functions"],
+    requiredPermissions: ["Read attributes", "Manage attribute functions"],
+    verifyAdminPath: "/ui/admin/directory/attributes",
+    mutatesTenant: false,
+    keywords: ["celx", "cel", "attributes", "functions", "claims", "expressions", "playground", "test"],
+  },
+];
+
+export function getActiveModules(): StudioModuleDefinition[] {
+  return STUDIO_MODULES.filter((m) => m.status === "active");
+}
+
+export function getPlannedModules(): StudioModuleDefinition[] {
+  return STUDIO_MODULES.filter((m) => m.status === "planned");
+}
+
+export function getVerifyAdminUrl(tenantUrl: string, adminPath = "/ui/admin"): string {
+  const base = tenantUrl.replace(/\/+$/, "");
+  const suffix = adminPath.startsWith("/") ? adminPath : `/${adminPath}`;
+  return `${base}${suffix}`;
+}

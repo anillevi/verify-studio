@@ -1,0 +1,189 @@
+import { NextResponse } from "next/server";
+import {
+  buildVerifyProxyResponseHeaders,
+  verifyApiRequest,
+} from "@/lib/server/verify-client";
+import {
+  buildScimUserFilter,
+  getDemoDirectoryStore,
+  normalizeScimGroup,
+  normalizeScimUser,
+} from "@/lib/server/verify-scim";
+import type { VerifyApiErrorPayload } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const tenantId = searchParams.get("tenantId");
+  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
+  const query = (searchParams.get("q") ?? "").trim();
+  const resource = searchParams.get("resource") === "groups" ? "groups" : "users";
+
+  if (isDemo || !tenantId) {
+    const store = getDemoDirectoryStore();
+    if (resource === "groups") {
+      const q = query.toLowerCase();
+      const groups = q
+        ? store.groups.filter(
+            (g) =>
+              g.displayName.toLowerCase().includes(q) ||
+              (g.description ?? "").toLowerCase().includes(q)
+          )
+        : store.groups;
+      return NextResponse.json({ groups, totalResults: groups.length, isDemo: true });
+    }
+
+    const q = query.toLowerCase();
+    const users = q
+      ? store.users.filter(
+          (u) =>
+            u.userName.toLowerCase().includes(q) ||
+            u.displayName.toLowerCase().includes(q) ||
+            (u.email ?? "").toLowerCase().includes(q) ||
+            (u.department ?? "").toLowerCase().includes(q)
+        )
+      : store.users;
+    return NextResponse.json({ users, totalResults: users.length, isDemo: true });
+  }
+
+  if (resource === "groups") {
+    try {
+      const qs = new URLSearchParams({ count: "50" });
+      if (query) {
+        qs.set("filter", `displayName co "${query.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`);
+      }
+      const { data, headers } = await verifyApiRequest<Record<string, unknown>>(
+        tenantId,
+        `/v2.0/Groups?${qs.toString()}`,
+        { headers: { Accept: "application/scim+json" } }
+      );
+      const list = Array.isArray(data?.Resources)
+        ? (data.Resources as Record<string, unknown>[])
+        : [];
+
+      // IBM Security Verify's GET /v2.0/Groups list endpoint omits members until
+      // each group is hydrated via GET /v2.0/Groups/{id}?memberAttributes=...
+      const memberAttributes = [
+        "userName",
+        "id",
+        "displayName",
+        "emails",
+        "name",
+        "urn:ietf:params:scim:schemas:extension:ibm:2.0:User:realm",
+        "urn:ietf:params:scim:schemas:extension:ibm:2.0:User:userCategory",
+      ].join(",");
+      const hydrateLimit = 25;
+
+      const hydratedList = await Promise.all(
+        list.map(async (rawGroup, idx) => {
+          const groupId = typeof rawGroup.id === "string" ? rawGroup.id.trim() : "";
+          const alreadyHasMembers =
+            Array.isArray(rawGroup.members) && rawGroup.members.length > 0;
+
+          if (!alreadyHasMembers && idx < hydrateLimit && groupId) {
+            try {
+              // Omit membershipType=firstLevelGroups so Verify returns direct user + group members;
+              // fall back to bare /v2.0/Groups/{id} if members array is still empty.
+              const detailQs = new URLSearchParams({
+                memberAttributes,
+                memberCount: "200",
+                limit: "200",
+              });
+              let detail = await verifyApiRequest<Record<string, unknown>>(
+                tenantId,
+                `/v2.0/Groups/${encodeURIComponent(groupId)}?${detailQs.toString()}`,
+                { headers: { Accept: "application/scim+json" } }
+              );
+              const firstMembers = detail.data?.members;
+              const hasFirstMembers = Array.isArray(firstMembers) && firstMembers.length > 0;
+              if (!hasFirstMembers) {
+                const bare = await verifyApiRequest<Record<string, unknown>>(
+                  tenantId,
+                  `/v2.0/Groups/${encodeURIComponent(groupId)}`,
+                  { headers: { Accept: "application/scim+json" } }
+                );
+                if (Array.isArray(bare.data?.members) && bare.data.members.length > 0) {
+                  detail = bare;
+                }
+              }
+              if (detail.data && typeof detail.data === "object") {
+                return { ...rawGroup, ...detail.data, id: groupId };
+              }
+            } catch {
+              // Fall back to summary group record if member hydration fails
+            }
+          }
+          return rawGroup;
+        })
+      );
+
+      const groups = hydratedList.map((g, i) => normalizeScimGroup(g, i));
+      return NextResponse.json(
+        {
+          groups,
+          totalResults: typeof data?.totalResults === "number" ? data.totalResults : groups.length,
+          isDemo: false,
+        },
+        {
+          headers: buildVerifyProxyResponseHeaders(
+            "GET /v2.0/Groups (+ member hydration)",
+            headers
+          ),
+        }
+      );
+    } catch (err) {
+      const apiErr = err as VerifyApiErrorPayload;
+      return NextResponse.json(
+        {
+          messageId: apiErr?.messageId ?? "SCIM_GROUPS_ERROR",
+          messageDescription:
+            apiErr?.messageDescription ??
+            "Failed to query /v2.0/Groups. Ensure Read groups entitlement is enabled on your API client.",
+        },
+        {
+          status: apiErr?.status ?? 502,
+          headers: buildVerifyProxyResponseHeaders("GET /v2.0/Groups", apiErr?.upstreamHeaders),
+        }
+      );
+    }
+  }
+
+  try {
+    const qs = new URLSearchParams({ count: "25" });
+    const filter = buildScimUserFilter(query);
+    if (filter) qs.set("filter", filter);
+
+    const { data, headers } = await verifyApiRequest<Record<string, unknown>>(
+      tenantId,
+      `/v2.0/Users?${qs.toString()}`,
+      { headers: { Accept: "application/scim+json" } }
+    );
+    const list = Array.isArray(data?.Resources)
+      ? (data.Resources as Record<string, unknown>[])
+      : [];
+    const users = list.map((u, i) => normalizeScimUser(u, i));
+    return NextResponse.json(
+      {
+        users,
+        totalResults: typeof data?.totalResults === "number" ? data.totalResults : users.length,
+        isDemo: false,
+      },
+      { headers: buildVerifyProxyResponseHeaders("GET /v2.0/Users", headers) }
+    );
+  } catch (err) {
+    const apiErr = err as VerifyApiErrorPayload;
+    return NextResponse.json(
+      {
+        messageId: apiErr?.messageId ?? "SCIM_USERS_ERROR",
+        messageDescription:
+          apiErr?.messageDescription ??
+          "Failed to query /v2.0/Users. Ensure Read users entitlement is enabled on your API client.",
+      },
+      {
+        status: apiErr?.status ?? 502,
+        headers: buildVerifyProxyResponseHeaders("GET /v2.0/Users", apiErr?.upstreamHeaders),
+      }
+    );
+  }
+}
