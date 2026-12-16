@@ -244,6 +244,39 @@ Original plan:
   - entitlements visualisation;
   - `GET /v2.0/SCIM/capabilities` detection for `memberOf`.
 
+**3.2 status ✅ (branch `feat/phase3-mfa-rescue`):**
+- **Facts from IBM's reference** (checked 2026-12-17):
+  - **Delete endpoints per factor type:**
+    - TOTP, SMS and email OTP: `DELETE /v2.0/factors/{totp|smsotp|emailotp}/{id}`;
+    - passkey: `/v2.0/factors/fido2/registrations/{id}`;
+    - Verify app: `/v1.0/authnmethods/signatures/{id}`;
+    - knowledge questions: `/v2.0/factors/questions/{id}`.
+  - **Entitlement:** every one of these needs `manageEnrollMFAMethodAnyUser` to act on another user.
+  - **Fixed bug:** the old route sent any unknown factor type to `/factors/totp/…`. Unknown types are now refused (`VS_FACTOR_TYPE_UNKNOWN`).
+  - **Unlock:** IBM documents `pwdAccountLockedTime` as read-only and no unlock call. The existing PATCH is kept, but every unlock preview now says it is unverified.
+- **Caller verification on the server:** a reset needs an out-of-band method (callback, video, manager, in person), a ticket number and the device confirmed. Otherwise the server returns `VS_CALLER_NOT_VERIFIED`. Before this, the only check was disabled buttons.
+- **Two-step confirmation:**
+  - A preview returns the exact request, the risk and a single-use confirmation id that expires after 2 minutes and is tied to that action.
+  - High-risk actions also need the username typed: removing the last factor, leaving only fallback methods, or removing a passkey.
+- **Server-side audit log:** every preview, refusal, execution and failure is recorded, in `GET /api/verify/mfa/audit`. Live entries are also written to `.verify-workbench/helpdesk-audit.jsonl` (mode 0600, git-ignored).
+- **Sandbox:**
+  - deletes work only on the documented path for that factor's type;
+  - new scenarios `vishing-drill` and `passkey-only-user`.
+- **Split:** `mfa-rescue-kiosk.tsx` goes from 626 lines to a 108-line shell, plus a state hook, a context and 6 panes.
+- **Learning:**
+  - each factor explained, with a strength badge;
+  - vishing drills (3 calls modelled on CISA AA23-320A; answers stay on the server, and a wrong answer gets a hint, not the answer);
+  - lab: stolen-laptop passkey, with the removal audited;
+  - a 5-question quiz.
+- **Tests:**
+  - 146 unit and 48 E2E;
+  - `/mfa-rescue` is added to the axe checks;
+  - live tenant: preview only, Safe Mode refused execution (and logged it), and the tenant is still read-only.
+- ⏭️ **Carried forward:**
+  - confirm the unlock API with IBM, or switch to an Admin Console deep link;
+  - rotate or export the audit log;
+  - a "who can reset MFA" entitlement check for the active API client.
+
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
 | 3.1 | **Directory Console** | Correct SCIM paging/filters; typed SCIM schemas; split component | SCIM filter tutor (build a filter, see the request); users/groups/entitlements visualised |

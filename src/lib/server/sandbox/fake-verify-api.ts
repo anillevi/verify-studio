@@ -7,6 +7,7 @@
  * 404 like an unknown path on a real tenant. Error messageIds are prefixed
  * SANDBOX_ so they are never mistaken for real IBM Verify error codes.
  */
+import { factorDeletePath } from "@/lib/mfa/rescue-policy";
 import { buildDemoAuditEvents, DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/demo-crypto";
 import { handleApiClients } from "@/lib/server/sandbox/api-clients";
 import { handleApplications } from "@/lib/server/sandbox/applications";
@@ -354,17 +355,22 @@ export function handleSandboxRequest(
       const entries = Object.entries(s.directory.factorsByUser).filter(([k]) => !uid || k === uid);
       return ok(s, { factors: entries.flatMap(([k, list]) => list.map((f) => factorToVerify(k, f))) });
     }
-    if (seg[2] && seg[3] && method === "DELETE") {
-      for (const k of Object.keys(s.directory.factorsByUser)) {
-        const list = s.directory.factorsByUser[k];
-        const idx = list.findIndex((f) => f.id === seg[3]);
-        if (idx !== -1) {
-          list.splice(idx, 1);
-          return done(ok(s, {}, 204));
-        }
+  }
+
+  // Authenticator deletes: only the documented path for the factor's own type works.
+  if (method === "DELETE" && (seg[1] === "factors" || (seg[0] === "v1.0" && seg[1] === "authnmethods"))) {
+    const id = decodeURIComponent(seg[seg.length - 1] ?? "");
+    for (const k of Object.keys(s.directory.factorsByUser)) {
+      const list = s.directory.factorsByUser[k];
+      const idx = list.findIndex((f) => f.id === id);
+      if (idx === -1) continue;
+      if (factorDeletePath(list[idx].type, id) !== path) {
+        return err(s, 404, "SANDBOX_WRONG_FACTOR_PATH", `'${id}' is a ${list[idx].type} enrolment; ${rawPath} is not its delete endpoint.`);
       }
-      return err(s, 404, "SANDBOX_NOT_FOUND", `Authenticator '${seg[3]}' was not found.`);
+      list.splice(idx, 1);
+      return done(ok(s, {}, 204));
     }
+    return err(s, 404, "SANDBOX_NOT_FOUND", `Authenticator '${id}' was not found.`);
   }
 
   return err(s, 404, "SANDBOX_NOT_MODELLED", `The practice tenant does not model ${method} ${rawPath}.`);

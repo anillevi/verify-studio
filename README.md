@@ -72,6 +72,14 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 
 `/directory` → **Filter tutor** builds a `GET /v2.0/Users` SCIM filter from rows (or you type one), explains it in plain English, flags mistakes before anything is sent (including Verify's rule that compare values must be quoted strings), and runs it read-only. The *Directory & SCIM* path on `/learn` has an audit-request lab built on it.
 
+## Helpdesk MFA Rescue (Phase 3.2)
+
+`/mfa-rescue` treats every MFA reset as a security change:
+- **Verification:** the server refuses resets until you record how the caller was verified out of band and enter a ticket.
+- **Two-step confirmation:** each action is previewed (exact request plus risk), then confirmed. Removing a last or only-strong factor needs the username typed.
+- **Audit log:** every attempt is logged on the server; live entries go to `.verify-workbench/helpdesk-audit.jsonl`.
+- **Learning:** factor types are explained in place, and the *Helpdesk MFA Rescue* path on `/learn` adds vishing drills and an audited-removal lab.
+
 ## Testing
 
 ```bash
