@@ -184,6 +184,31 @@ Original plan:
   - `wizard-presets.ts` is 666 lines, mostly starter-kit templates; split it in 2.3;
   - the OIDC/SAML decision tree as an interactive picker (it's only a quiz for now).
 
+**2.3 status ✅ (branch `feat/phase2-token-xray`):**
+- **Split**: `token-xray.tsx` went from 1,179 lines to a 100-line shell. The rest is in 2 state hooks (`use-xray-state`, `use-xray-app-loader`), a context, and 5 panes (live runner, paste inspector, result states, inspection view, case files), all ≤381 lines. JSX and handlers were moved unchanged.
+- **Sequence diagram**: there's now a SAML 2.0 SP-initiated blueprint next to the OIDC + PKCE one, with Prev/Next step-through (stepping cancels any running animation) and an OIDC/SAML switch. The blueprints live in `src/lib/xray/blueprints.ts`. **Not React Flow**: the existing swimlane already shows the three parties and both channels, and adding `@xyflow/react` would bring a new dependency for little teaching gain. Revisit if the diagram needs dragging or zooming.
+- **Expectation-aware diagnostics** (`src/lib/server/xray-expectations.ts`) cover checks that need to know what the app expected:
+  - `nonce-mismatch` / `nonce-match` (OIDC Core §3.1.3.7);
+  - `kid-not-in-jwks`;
+  - `expected-claim-missing`.
+- **Case files**: `/xray?case=<id>` serves a deliberately broken, really-signed token for each case:
+  - replayed nonce;
+  - a key that isn't in the JWKS, as after a rotation;
+  - issuer clock 5 minutes ahead;
+  - missing `email` scope.
+
+  The learner inspects the token, then picks a diagnosis. The server records both, and the lab checks require both. A wrong answer doesn't reveal the right one.
+- **Learning**: new path *Debugging tokens*, with 4 case-file labs and a 4-question quiz. Sources are OIDC Core, RFC 7515, RFC 7519 and the Verify createapplication docs.
+- **Accessibility**: `/xray` is added to the axe checks. Fixed:
+  - `ConceptPopover` with a visible label had an accessible name that didn't include it, which affected every page;
+  - 3 X-Ray selects had no name.
+- **Tests**: 119 unit (case tokens trigger exactly their diagnostic, and a healthy token triggers none) and 42 E2E (4 labs, wrong-then-right answer each; X-Ray smoke test with demo PKCE and SAML step-through).
+- ⏭️ **Carried forward**:
+  - **CORS lab:** dropped, because I found no IBM documentation on Verify's CORS behaviour for OIDC endpoints to cite;
+  - **token diff (compare two tokens side by side)** and "replay a step";
+  - `xray-inspector.ts` (826 lines) and `wizard-presets.ts` (666 lines) still need splitting;
+  - **live-run fallback:** the live runner's demo path still mints tokens in `/api/xray/start` rather than going through the sandbox.
+
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
 | 2.1 | **Tenant Hub & API Clients** (`/`) | Split `tenant-manager.tsx` (1,227 lines); permission-gap checker ("this module needs X, your client has Y"); least-privilege API client builder | *Tenants, API clients, permissions & tokens*; mission: create a least-privilege client; lab: "403 — which permission is missing?" |

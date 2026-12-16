@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConceptPopover } from "@/components/learning/concept-popover";
 import type { ProtocolTraceStep } from "@/lib/types";
+import { OIDC_BLUEPRINT_STEPS, SAML_BLUEPRINT_STEPS } from "@/lib/xray/blueprints";
 import { cn } from "@/lib/utils";
 
 interface ProtocolSequenceDiagramProps {
@@ -27,62 +28,6 @@ interface ProtocolSequenceDiagramProps {
   runKey?: string;
 }
 
-const DEFAULT_BLUEPRINT_STEPS: ProtocolTraceStep[] = [
-  {
-    id: "bp-1",
-    stepNumber: 1,
-    title: "Generate PKCE Verifier, Challenge, State & Nonce",
-    from: "app",
-    to: "app",
-    channel: "local",
-    summary: "App creates random code_verifier + SHA-256 code_challenge, state (CSRF), and nonce (replay).",
-    securityCheck: "code_verifier stays private in your app; only its S256 hash is sent to Verify.",
-  },
-  {
-    id: "bp-2",
-    stepNumber: 2,
-    title: "Redirect Browser to IBM Verify /authorize",
-    from: "browser",
-    to: "verify",
-    channel: "front-channel",
-    method: "GET",
-    summary: "Browser navigates to Verify SaaS where the user signs in with Cloud Directory + MFA.",
-    securityCheck: "Verify checks exact Redirect URI match and confirms user application entitlement.",
-  },
-  {
-    id: "bp-3",
-    stepNumber: 3,
-    title: "Verify Redirects Back with Authorization Code",
-    from: "verify",
-    to: "browser",
-    channel: "front-channel",
-    method: "GET",
-    summary: "Verify returns a short-lived single-use authorization code + echoed state to your callback.",
-    securityCheck: "App verifies returned state matches session state before redeeming the code.",
-  },
-  {
-    id: "bp-4",
-    stepNumber: 4,
-    title: "Back-Channel Token Exchange at /token",
-    from: "app",
-    to: "verify",
-    channel: "back-channel",
-    method: "POST",
-    summary: "App sends code + code_verifier (+ client_secret if confidential) directly over TLS.",
-    securityCheck: "Verify validates SHA256(code_verifier) === code_challenge and signs JWTs with RS256.",
-  },
-  {
-    id: "bp-5",
-    stepNumber: 5,
-    title: "Fetch User Claims from /userinfo",
-    from: "app",
-    to: "verify",
-    channel: "back-channel",
-    method: "GET",
-    summary: "App sends Authorization: Bearer <access_token> to retrieve Cloud Directory profile claims.",
-    securityCheck: "Verify checks token validity and filters attributes according to granted scopes.",
-  },
-];
 
 export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagramProps) {
   const { experienceMode } = useStudio();
@@ -90,8 +35,14 @@ export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagr
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [animatingIdx, setAnimatingIdx] = useState<number>(-1);
 
-  const activeSteps = steps.length > 0 ? steps : DEFAULT_BLUEPRINT_STEPS;
+  const [blueprint, setBlueprint] = useState<"oidc" | "saml">("oidc");
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isLiveData = steps.length > 0;
+  const activeSteps = isLiveData ? steps : blueprint === "saml" ? SAML_BLUEPRINT_STEPS : OIDC_BLUEPRINT_STEPS;
+
+  useEffect(() => () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+  }, []);
 
   // Sync default open/closed state when user switches between Standard and Guided mode
   useEffect(() => {
@@ -124,16 +75,36 @@ export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagr
     setExpanded(true);
     setAnimatingIdx(0);
     setSelectedStepId(activeSteps[0]?.id ?? null);
+    if (timerRef.current) clearInterval(timerRef.current);
     let current = 0;
     const timer = setInterval(() => {
       current += 1;
       if (current >= activeSteps.length) {
         clearInterval(timer);
+        timerRef.current = null;
       } else {
         setAnimatingIdx(current);
         setSelectedStepId(activeSteps[current].id);
       }
     }, 520);
+    timerRef.current = timer;
+  };
+
+  const stepTo = (delta: number) => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+    setAnimatingIdx(-1);
+    const i = Math.max(0, activeSteps.findIndex((x) => x.id === selectedStep?.id));
+    const next = Math.min(activeSteps.length - 1, Math.max(0, i + delta));
+    setSelectedStepId(activeSteps[next].id);
+  };
+
+  const chooseBlueprint = (b: "oidc" | "saml") => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+    setBlueprint(b);
+    setAnimatingIdx(-1);
+    setSelectedStepId(null);
   };
 
   const selectedStep =
@@ -178,11 +149,27 @@ export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagr
           {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           <span>Interactive protocol sequence diagram</span>
           <span className="text-xs font-normal text-muted-foreground">
-            ({isLiveData ? `${steps.length} captured steps` : "OIDC PKCE blueprint"})
+            ({isLiveData ? `${steps.length} captured steps` : blueprint === "saml" ? "SAML 2.0 blueprint" : "OIDC PKCE blueprint"})
           </span>
         </button>
 
         <div className="flex items-center gap-2">
+          {!isLiveData ? (
+            <div role="group" aria-label="Blueprint protocol" className="flex rounded-md border border-border overflow-hidden text-xs">
+              {(["oidc", "saml"] as const).map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  aria-pressed={blueprint === b}
+                  onClick={() => chooseBlueprint(b)}
+                  className={cn("px-2 py-1", blueprint === b ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
+                  data-testid={`blueprint-${b}`}
+                >
+                  {b === "oidc" ? "OIDC" : "SAML"}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <ConceptPopover term="front_vs_back_channel" label="Front vs back-channel" />
           <Button
             type="button"
@@ -304,9 +291,20 @@ export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagr
           {selectedStep ? (
             <div className="rounded-lg border border-border bg-background/80 p-3.5 space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="font-semibold text-foreground flex items-center gap-1.5">
+                <div className="font-semibold text-foreground flex items-center gap-1.5" data-testid="sequence-step-title">
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
                   Step {selectedStep.stepNumber}: {selectedStep.title}
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => stepTo(-1)} aria-label="Previous step">
+                    <ArrowLeft className="h-3 w-3" /> Prev
+                  </Button>
+                  <span className="text-[10px] text-muted-foreground" aria-live="polite">
+                    {activeSteps.findIndex((x) => x.id === selectedStep.id) + 1} / {activeSteps.length}
+                  </span>
+                  <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => stepTo(1)} aria-label="Next step" data-testid="sequence-next">
+                    Next <ArrowRight className="h-3 w-3" />
+                  </Button>
                 </div>
                 {selectedStep.url ? (
                   <code className="font-mono text-[10px] text-muted-foreground truncate max-w-full">

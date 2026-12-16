@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { inspectTokenOrSaml } from "@/lib/server/xray-inspector";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
 import { DEMO_TENANT_URL } from "@/lib/server/demo-crypto";
+import { applyExpectationDiagnostics } from "@/lib/server/xray-expectations";
+import { XRAY_CASES, isXRayCaseId } from "@/lib/server/xray-cases";
+import { getSandboxState } from "@/lib/server/sandbox/state";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +16,10 @@ export async function POST(req: Request) {
       demoMode?: boolean;
       expectedClientId?: string;
       requestedScopes?: string[];
+      expectedNonce?: string;
+      expectedClaims?: string[];
+      /** Token X-Ray case file being worked on (practice only). */
+      caseId?: string;
     };
 
     if (!body.input?.trim()) {
@@ -30,13 +37,22 @@ export async function POST(req: Request) {
       }
     }
 
-    const result = await inspectTokenOrSaml({
+    const caseCtx = isXRayCaseId(body.caseId) ? XRAY_CASES[body.caseId].context : undefined;
+    const inspected = await inspectTokenOrSaml({
       input: body.input,
       activeTenantUrl,
-      expectedClientId: body.expectedClientId,
+      expectedClientId: caseCtx?.expectedClientId ?? body.expectedClientId,
       demoMode: body.demoMode,
-      requestedScopes: body.requestedScopes,
+      requestedScopes: caseCtx?.requestedScopes ?? body.requestedScopes,
     });
+    const result = applyExpectationDiagnostics(inspected, {
+      expectedNonce: caseCtx?.expectedNonce ?? body.expectedNonce,
+      expectedClaims: caseCtx?.expectedClaims ?? body.expectedClaims,
+    });
+    if (caseCtx && isXRayCaseId(body.caseId)) {
+      const seen = getSandboxState().xray.inspected;
+      if (!seen.includes(body.caseId)) seen.push(body.caseId);
+    }
 
     return NextResponse.json({ inspection: result });
   } catch (err) {
