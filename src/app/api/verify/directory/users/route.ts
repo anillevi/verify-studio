@@ -9,6 +9,7 @@ import {
   normalizeScimUser,
 } from "@/lib/server/verify-scim";
 import type { VerifyApiErrorPayload } from "@/lib/types";
+import { normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 
 export const dynamic = "force-dynamic";
@@ -122,14 +123,32 @@ export async function GET(req: Request) {
     }
   }
 
+  // Raw SCIM filter (the filter tutor) takes precedence over the simple search box.
+  const rawFilter = (searchParams.get("filter") ?? "").trim();
+  if (rawFilter) {
+    const parsed = parseScimFilter(rawFilter);
+    if (!parsed.ok) {
+      return NextResponse.json(
+        {
+          messageId: "VS_SCIM_FILTER_INVALID",
+          messageDescription: parsed.issues.find((i) => i.severity === "error")?.message ?? "Invalid SCIM filter.",
+          issues: parsed.issues,
+        },
+        { status: 400 }
+      );
+    }
+  }
+  const page = normalizeScimPage(searchParams.get("startIndex"), searchParams.get("count"), 25, 100);
+
   try {
-    const qs = new URLSearchParams({ count: "25" });
-    const filter = buildScimUserFilter(query);
+    const qs = new URLSearchParams({ startIndex: String(page.startIndex), count: String(page.count) });
+    const filter = rawFilter || buildScimUserFilter(query);
     if (filter) qs.set("filter", filter);
+    const requestPath = `/v2.0/Users?${qs.toString()}`;
 
     const { data, headers } = await verifyApiRequest<Record<string, unknown>>(
       tenantId,
-      `/v2.0/Users?${qs.toString()}`,
+      requestPath,
       { headers: { Accept: "application/scim+json" } }
     );
     const list = Array.isArray(data?.Resources)
@@ -140,6 +159,9 @@ export async function GET(req: Request) {
       {
         users,
         totalResults: typeof data?.totalResults === "number" ? data.totalResults : users.length,
+        startIndex: typeof data?.startIndex === "number" ? data.startIndex : page.startIndex,
+        itemsPerPage: typeof data?.itemsPerPage === "number" ? data.itemsPerPage : users.length,
+        requestPath,
         isDemo,
       },
       { headers: buildVerifyProxyResponseHeaders("GET /v2.0/Users", headers) }

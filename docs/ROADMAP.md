@@ -216,6 +216,34 @@ Original plan:
 | 2.3 | **Token X-Ray** (`/xray`) | Split `token-xray.tsx`; interactive sequence diagram (xyflow/React Flow); token diff; replay a step | Step-by-step annotated OIDC/PKCE & SAML flows; labs: nonce replay, wrong `kid`, clock skew, missing scope, CORS for OIDC endpoints |
 
 ### Phase 3 — Operations & helpdesk
+**3.1 status ✅ (branch `feat/phase3-directory`):**
+- **SCIM facts** (docs: *getusers* / *getgroups*, 2026-12-17):
+  - documented operators are `eq sw ew ge le`;
+  - filters are ≤4096 characters;
+  - `startIndex` is 1-based (values <1 become 1) and a negative `count` becomes 0;
+  - a search returns at most 2,500 records (use User reports beyond that);
+  - `memberOf` is available on large-group tenants;
+  - GET /v2.0/Groups doesn't return members.
+- **Observed on the live tenant (read-only):**
+  - **Booleans:** Verify **rejects non-string compare values**: `active eq true` → CSIAI0058E, while `active eq "true"` works. The tool now explains this before sending.
+  - **Undocumented operators that work:** `co`, `ne` and `pr`. The tutor says they're standard SCIM but not in Verify's docs.
+- **`src/lib/directory/scim-filter.ts`:** SCIM filter parser (RFC 7644 §3.4.2.2 subset, with and/or/not and grouping), formatter, builder, matcher and page normalizer. It has plain-English error messages, and `describe-filter.ts` explains what a filter means.
+- **Users route:** accepts `filter`, `startIndex` and `count`. An invalid filter gets 400 `VS_SCIM_FILTER_INVALID` before any call to Verify. The response includes `startIndex`, `itemsPerPage` and `requestPath`.
+- **Practice tenant fixes:** filters were faked as "contains the first quoted word", and `totalResults` was the page size with `startIndex` ignored. It now evaluates real filters, pages, returns `totalResults` correctly, and returns SCIM 400 `invalidFilter`.
+- **Split:** `directory-console.tsx` goes from 1,223 lines to a 175-line shell, plus a state hook, a context, a list, an inspector, 5 inspector tabs and the groups tab, all ≤360 lines.
+- **Filter tutor tab:** build a filter from rows or type one, see its meaning, any issues and the exact request, and run it read-only.
+- **Learning:** new path *Directory & SCIM*:
+  - lab "answer three audit questions with SCIM filters". Any filter that returns exactly the right set passes; one task requires documented operators.
+  - a 5-question quiz.
+- **Tests:**
+  - 132 unit and 45 E2E;
+  - `/directory` is added to the axe checks.
+- ⏭️ **Carried forward:**
+  - paging controls in the user list (the API supports them; the UI still shows the first 25);
+  - Groups tutor (`displayName` filters);
+  - entitlements visualisation;
+  - `GET /v2.0/SCIM/capabilities` detection for `memberOf`.
+
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
 | 3.1 | **Directory Console** | Correct SCIM paging/filters; typed SCIM schemas; split component | SCIM filter tutor (build a filter, see the request); users/groups/entitlements visualised |

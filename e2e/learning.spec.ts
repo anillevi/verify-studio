@@ -26,6 +26,7 @@ const GOVERNANCE_ITEMS = ["lab-missing-entitlement", "m-least-privilege-client",
 const SSO_ITEMS = ["lab-redirect-mismatch", "lab-not-entitled", "lab-wrong-nameid", "quiz-sso"];
 function pathQuery(itemId: string) {
   if (itemId.startsWith("lab-xray-") || itemId === "quiz-tokens") return "?path=debugging-tokens";
+  if (itemId === "lab-scim-filters" || itemId === "quiz-scim") return "?path=directory-scim";
   if (GOVERNANCE_ITEMS.includes(itemId)) return "?path=governance-security";
   return SSO_ITEMS.includes(itemId) ? "?path=sso-engineer" : "";
 }
@@ -237,3 +238,43 @@ for (const [caseId, answer, diagnostic] of XRAY_CASES) {
     await expectCheck(page, `lab-xray-${caseId}`, true);
   });
 }
+
+test("lab: answer audit questions with SCIM filters in the tutor", async ({ page }) => {
+  await openItem(page, "lab-scim-filters");
+  await page.goto("/directory");
+  await radixTab(page, "Filter tutor");
+  const tutor = page.getByTestId("scim-filter-tutor");
+
+  // A typo is explained before anything is sent.
+  await tutor.getByTestId("scim-filter-text").fill('userName = "x"');
+  await expect(tutor.getByTestId("scim-feedback")).toHaveAttribute("data-ok", "false");
+  await expect(tutor.getByTestId("scim-run")).toBeDisabled();
+
+  const run = async (filter: string, total: number) => {
+    await tutor.getByTestId("scim-filter-text").fill(filter);
+    await expect(tutor.getByTestId("scim-feedback")).toHaveAttribute("data-ok", "true");
+    await tutor.getByTestId("scim-run").click();
+    await expect(tutor.getByTestId("scim-result")).toHaveAttribute("data-total", String(total));
+  };
+  await run('not (emails ew "@acme-corp.com")', 1);
+  await run('urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department sw "Enterprise Sales" and active eq "true"', 1);
+  await expectCheck(page, "lab-scim-filters", false); // 2 of 3
+
+  await page.goto("/directory");
+  await radixTab(page, "Filter tutor");
+  await run('memberOf eq "grp-admins"', 2);
+  await expectCheck(page, "lab-scim-filters", true);
+});
+
+test("filter tutor: rows build the filter and its plain-English meaning", async ({ page }) => {
+  await page.goto("/directory");
+  await radixTab(page, "Filter tutor");
+  const tutor = page.getByTestId("scim-filter-tutor");
+  await tutor.getByTestId("scim-add-row").click();
+  await tutor.getByTestId("scim-attr-1").selectOption("active");
+  await tutor.getByTestId("scim-op-1").selectOption("eq");
+  await tutor.getByTestId("scim-value-1").fill("true");
+  await expect(tutor.getByTestId("scim-filter-text")).toHaveValue('emails ew "@acme-corp.com" and active eq "true"');
+  await expect(tutor.getByTestId("scim-feedback")).toContainText("emails ends with");
+  await expect(tutor.getByTestId("scim-request")).toContainText("/v2.0/Users?filter=");
+});

@@ -73,6 +73,8 @@ export interface SandboxActionRecord {
   at: string;
   method: string;
   path: string;
+  /** Query string of a read (e.g. a SCIM filter), when there was one. */
+  query?: string;
 }
 
 export interface SandboxState {
@@ -104,7 +106,8 @@ export type SandboxScenarioId =
   | "broken-redirect-uri"
   | "app-not-entitled"
   | "wrong-nameid"
-  | "token-debugging";
+  | "token-debugging"
+  | "directory-audit";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -184,6 +187,11 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     title: "Token debugging case files",
     summary: "Four broken tokens from real support tickets: replayed nonce, rotated key, server clock skew, missing scope.",
     injectedProblem: "Token X-Ray serves a deliberately broken ID token for each case file.",
+  },
+  {
+    id: "directory-audit",
+    title: "Directory audit requests",
+    summary: "Security asks three questions about Cloud Directory. Answer each with one SCIM filter.",
   },
 ];
 
@@ -364,6 +372,7 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       removeLostPhone(s);
       s.apps.unshift(clone(CRM_APP));
       break;
+    case "directory-audit":
     case "token-debugging":
       unlockMarcus(s);
       removeLostPhone(s);

@@ -10,6 +10,7 @@
 import { buildDemoAuditEvents, DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/demo-crypto";
 import { handleApiClients } from "@/lib/server/sandbox/api-clients";
 import { handleApplications } from "@/lib/server/sandbox/applications";
+import { matchesScimFilter, normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
 import {
@@ -73,18 +74,39 @@ export function userToScim(u: DirectoryUserSummary): Json {
   };
 }
 
-function scimFilterTerm(filter: string | null): string {
-  if (!filter) return "";
-  const m = filter.match(/"((?:[^"\\]|\\.)*)"/);
-  return m ? m[1].replace(/\\(.)/g, "$1").toLowerCase() : "";
-}
-
-function scimList(resources: Json[]): Json {
-  return {
+/**
+ * SCIM list with a real filter and paging, as on Verify: totalResults is the
+ * number of matches, startIndex is 1-based, count is the page size.
+ * An invalid filter is a 400 (scimType invalidFilter, RFC 7644 §3.12).
+ */
+function scimQuery(s: SandboxState, q: URLSearchParams, all: Json[]): SandboxResponse {
+  const raw = q.get("filter");
+  let matched = all;
+  if (raw) {
+    const parsed = parseScimFilter(raw);
+    if (!parsed.ok || !parsed.ast) {
+      return ok(
+        s,
+        {
+          schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
+          scimType: "invalidFilter",
+          status: "400",
+          detail: parsed.issues.find((i) => i.severity === "error")?.message ?? "Invalid filter.",
+        },
+        400
+      );
+    }
+    matched = all.filter((r) => matchesScimFilter(r, parsed.ast!));
+  }
+  const { startIndex, count } = normalizeScimPage(q.get("startIndex"), q.get("count") ?? 100, 100, 2500);
+  const page = matched.slice(startIndex - 1, startIndex - 1 + count);
+  return ok(s, {
     schemas: ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
-    totalResults: resources.length,
-    Resources: resources,
-  };
+    totalResults: matched.length,
+    startIndex,
+    itemsPerPage: page.length,
+    Resources: page,
+  });
 }
 
 function factorToVerify(userId: string, f: MfaFactorRecord): Json {
@@ -183,7 +205,7 @@ export function handleSandboxRequest(
   };
   const isWrite = method !== "GET" && method !== "HEAD";
   if (!isWrite) {
-    s.reads.push({ at: new Date().toISOString(), method, path: rawPath });
+    s.reads.push({ at: new Date().toISOString(), method, path: rawPath, ...(rawQuery ? { query: rawQuery } : {}) });
     if (s.reads.length > 200) s.reads.splice(0, s.reads.length - 200);
   }
   const done = (r: SandboxResponse) => {
@@ -255,16 +277,18 @@ export function handleSandboxRequest(
   if (seg[0] === "v2.0" && seg[1] === "Users") {
     const users = s.directory.users;
     if (!seg[2] && method === "GET") {
-      const term = scimFilterTerm(q.get("filter"));
-      const count = Number(q.get("count") ?? 100);
-      const matched = term
-        ? users.filter((u) =>
-            [u.userName, u.displayName, u.email, u.givenName, u.familyName, u.department]
-              .filter(Boolean)
-              .some((v) => String(v).toLowerCase().includes(term))
-          )
-        : users;
-      return ok(s, scimList(matched.slice(0, count).map(userToScim)));
+      // memberOf (documented for large-group tenants) is searchable but not returned.
+      const resources = users.map((u) => ({ ...userToScim(u), memberOf: u.groups.map((g) => g.id) }));
+      const res = scimQuery(s, q, resources);
+      if (res.status === 200) {
+        const body = res.data as { Resources: Json[] };
+        body.Resources = body.Resources.map((r) => {
+          const { memberOf, ...rest } = r as Json & { memberOf?: unknown };
+          void memberOf;
+          return rest;
+        });
+      }
+      return res;
     }
     const user = users.find((u) => u.id === seg[2]);
     if (!user) return err(s, 404, "SANDBOX_NOT_FOUND", `User '${seg[2]}' was not found.`);
@@ -292,13 +316,12 @@ export function handleSandboxRequest(
       members: g.members.map((m) => ({ value: m.id, displayName: m.displayName, type: m.type ?? "user" })),
     });
     if (!seg[2]) {
-      const term = scimFilterTerm(q.get("filter"));
-      const list = term
-        ? s.directory.groups.filter(
-            (g) => g.displayName.toLowerCase().includes(term) || (g.description ?? "").toLowerCase().includes(term)
-          )
-        : s.directory.groups;
-      return ok(s, scimList(list.map(toScim)));
+      // The docs say GET /v2.0/Groups doesn't return members; read a group by id for those.
+      return scimQuery(s, q, s.directory.groups.map((g) => {
+        const { members, ...rest } = toScim(g);
+        void members;
+        return rest;
+      }));
     }
     const g = s.directory.groups.find((x) => x.id === seg[2]);
     return g ? ok(s, toScim(g)) : err(s, 404, "SANDBOX_NOT_FOUND", `Group '${seg[2]}' was not found.`);

@@ -212,3 +212,38 @@ describe("App Wizard lab checks", () => {
     expect(runChecks("lab-redirect-mismatch")!.passed).toBe(false);
   });
 });
+
+describe("Directory filter lab checks", () => {
+  const scim = (filter: string) =>
+    handleSandboxRequest("GET", `/v2.0/Users?${new URLSearchParams({ filter, count: "25" }).toString()}`);
+  const results = () => runChecks("lab-scim-filters")!.results.map((r) => r.passed);
+
+  it("any filter that returns exactly the right users passes", () => {
+    start("lab-scim-filters");
+    expect(results()).toEqual([false, false, false]);
+    scim('emails ew "@partner-vendor.io"'); // happens to give the same set: still correct
+    scim('urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department sw "Enterprise Sales" and active eq "true"');
+    scim('memberOf eq "grp-admins"');
+    expect(results()).toEqual([true, true, true]);
+  });
+
+  it("too-broad filters and undocumented operators fail", () => {
+    start("lab-scim-filters");
+    scim('userName pr'); // everyone
+    scim('urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department co "Sales" and active eq "true"'); // right set, 'co'
+    scim('memberOf eq "Verify-Admins"'); // name, not id: nobody
+    expect(results()).toEqual([false, false, false]);
+  });
+
+  it("the practice tenant pages and counts like Verify", () => {
+    start("lab-scim-filters");
+    const p1 = handleSandboxRequest("GET", "/v2.0/Users?count=2").data as { totalResults: number; itemsPerPage: number; startIndex: number };
+    const p2 = handleSandboxRequest("GET", "/v2.0/Users?count=2&startIndex=3").data as { Resources: { id: string }[]; startIndex: number };
+    expect(p1).toMatchObject({ totalResults: 4, itemsPerPage: 2, startIndex: 1 });
+    expect(p2.startIndex).toBe(3);
+    expect(p2.Resources).toHaveLength(2);
+    const bad = handleSandboxRequest("GET", `/v2.0/Users?filter=${encodeURIComponent("userName = x")}`);
+    expect(bad.status).toBe(400);
+    expect((bad.data as { scimType: string }).scimType).toBe("invalidFilter");
+  });
+});

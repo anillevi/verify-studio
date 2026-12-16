@@ -68,6 +68,10 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 
 `/xray` runs a demo or live OIDC + PKCE flow, or inspects a pasted JWT or SAML response, and explains each claim and check. The sequence diagram steps through OIDC + PKCE or SAML 2.0 one message at a time. **Case files** (`/xray?case=nonce-replay`, `unknown-kid`, `clock-skew`, `missing-scope`) load a deliberately broken token for you to diagnose. They are the labs in the *Debugging tokens* path on `/learn`.
 
+## Directory & SCIM filters (Phase 3.1)
+
+`/directory` → **Filter tutor** builds a `GET /v2.0/Users` SCIM filter from rows (or you type one), explains it in plain English, flags mistakes before anything is sent (including Verify's rule that compare values must be quoted strings), and runs it read-only. The *Directory & SCIM* path on `/learn` has an audit-request lab built on it.
+
 ## Testing
 
 ```bash
