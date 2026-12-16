@@ -23,8 +23,10 @@ async function openItem(page: Page, itemId: string) {
 }
 
 const GOVERNANCE_ITEMS = ["lab-missing-entitlement", "m-least-privilege-client", "quiz-api-clients"];
+const SSO_ITEMS = ["lab-redirect-mismatch", "lab-not-entitled", "lab-wrong-nameid", "quiz-sso"];
 function pathQuery(itemId: string) {
-  return GOVERNANCE_ITEMS.includes(itemId) ? "?path=governance-security" : "";
+  if (GOVERNANCE_ITEMS.includes(itemId)) return "?path=governance-security";
+  return SSO_ITEMS.includes(itemId) ? "?path=sso-engineer" : "";
 }
 
 async function expectCheck(page: Page, itemId: string, passed: boolean) {
@@ -55,6 +57,8 @@ test("mission: first OIDC app via the App Wizard", async ({ page }) => {
   await page.getByRole("button", { name: "Continue to Sign-On Config" }).click();
   await page.getByRole("button", { name: /Continue to Claims/ }).click();
   await page.getByRole("button", { name: "Review & Provision", exact: true }).click();
+  await expect(page.getByTestId("wizard-dry-run")).toHaveAttribute("data-can-create", "true");
+  await expect(page.getByTestId("wizard-dry-run")).toContainText("POST /v1.0/applications");
   await page.getByRole("button", { name: "Create on practice tenant" }).click();
   await expect(page.getByText(/client ?id/i).first()).toBeVisible();
 
@@ -147,4 +151,60 @@ test("mission: least-privilege API client via the builder", async ({ page }) => 
   await panel.getByTestId("lp-create").click();
   await expect(panel.getByTestId("api-client-created")).toContainText("Client secret");
   await expectCheck(page, "m-least-privilege-client", true);
+});
+
+async function openEdit(page: Page, appName: string) {
+  await page.goto("/");
+  await page.getByRole("button", { name: `Edit ${appName}` }).click();
+  return page.getByTestId("edit-app-dialog");
+}
+
+test("lab: redirect URI mismatch after a domain move", async ({ page }) => {
+  await openItem(page, "lab-redirect-mismatch");
+  const dlg = await openEdit(page, "Expense Portal");
+  await expect(dlg.getByTestId("edit-redirects")).toHaveValue("https://expenses.acme-corp.com/callback/");
+  await dlg.getByTestId("edit-redirects").fill("https://expenses.acme.com/auth/callback");
+  await dlg.getByTestId("edit-redirects-save").click();
+  await expect(dlg.getByTestId("edit-app-message")).toContainText("saved");
+  await expectCheck(page, "lab-redirect-mismatch", true);
+});
+
+test("lab: user not entitled — entitle the sales group, not everyone", async ({ page }) => {
+  await openItem(page, "lab-not-entitled");
+  const dlg = await openEdit(page, "Sales CRM");
+  await expect(dlg.getByTestId("access-list")).toContainText("Verify-Admins");
+  await dlg.getByTestId("access-birthright").check();
+  await expect(dlg.getByTestId("access-birthright")).toBeChecked();
+  await expectCheck(page, "lab-not-entitled", false);
+
+  const dlg2 = await openEdit(page, "Sales CRM");
+  await dlg2.getByTestId("access-birthright").uncheck();
+  await expect(dlg2.getByTestId("access-birthright")).not.toBeChecked();
+  await dlg2.getByTestId("access-add-group").selectOption({ label: "APP_CRM_USERS" });
+  await dlg2.getByTestId("access-add-group-save").click();
+  await expect(dlg2.locator('[data-entitled="grp-sales"]')).toBeVisible();
+  await expectCheck(page, "lab-not-entitled", true);
+});
+
+test("lab: SAML 'user not found' — fix the NameID", async ({ page }) => {
+  await openItem(page, "lab-wrong-nameid");
+  const dlg = await openEdit(page, "Payroll SaaS");
+  await expect(dlg.getByTestId("edit-nameid-source")).toHaveValue("attr-uid");
+  await dlg.getByTestId("edit-nameid-format").selectOption("urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress");
+  await dlg.getByTestId("edit-nameid-source").selectOption("attr-email");
+  await dlg.getByTestId("edit-nameid-save").click();
+  await expect(dlg.getByTestId("edit-app-message")).toContainText("saved");
+  await expectCheck(page, "lab-wrong-nameid", true);
+});
+
+test("wizard dry run blocks a public client without PKCE", async ({ page }) => {
+  await page.goto("/wizard");
+  await page.getByRole("button", { name: "Continue to Sign-On Config" }).click();
+  await page.getByRole("switch", { name: "Require PKCE (S256)" }).click();
+  await page.getByRole("button", { name: /Continue to Claims/ }).click();
+  await page.getByRole("button", { name: "Review & Provision", exact: true }).click();
+  const dry = page.getByTestId("wizard-dry-run");
+  await expect(dry).toHaveAttribute("data-can-create", "false");
+  await expect(dry.locator('[data-finding="no-pkce"][data-severity="blocker"]')).toBeVisible();
+  await expect(page.getByTestId("wizard-provision")).toBeDisabled();
 });

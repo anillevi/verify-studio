@@ -9,12 +9,11 @@
  */
 import { buildDemoAuditEvents, DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/demo-crypto";
 import { handleApiClients } from "@/lib/server/sandbox/api-clients";
+import { handleApplications } from "@/lib/server/sandbox/applications";
+export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
 import {
   getSandboxState,
-  nextSandboxHex,
-  nextSandboxUuid,
-  type SandboxApp,
   type SandboxState,
 } from "@/lib/server/sandbox/state";
 
@@ -46,134 +45,7 @@ function err(s: SandboxState, status: number, messageId: string, messageDescript
   return ok(s, { messageId, messageDescription }, status);
 }
 
-// ---------- Applications ----------
-
-const flag = (b: boolean | undefined) => (b ? "true" : "false");
-
-export function appToVerifyRecord(a: SandboxApp): Json {
-  const grants = new Set(a.grantTypes ?? []);
-  const providers: Json = {
-    sso: { userOptions: a.protocol === "saml" ? "saml" : "oidc" },
-  };
-  if (a.protocol === "oidc") {
-    providers.oidc = {
-      requirePkceVerification: flag(a.requirePkce),
-      token: {
-        accessTokenExpiry: a.accessTokenExpiry ?? 3600,
-        ...(a.refreshTokenExpiry ? { refreshTokenExpiry: a.refreshTokenExpiry } : {}),
-      },
-      properties: {
-        clientId: a.clientId,
-        redirectUris: a.redirectUris ?? [],
-        doNotGenerateClientSecret: flag(a.isPublicClient),
-        generateRefreshToken: flag(grants.has("refresh_token")),
-        grantTypes: {
-          authorizationCode: flag(grants.has("authorization_code")),
-          clientCredentials: flag(grants.has("client_credentials")),
-          ropc: flag(grants.has("password")),
-          deviceFlow: flag(grants.has("device_code")),
-          implicit: flag(grants.has("implicit")),
-          jwtBearer: flag(grants.has("jwt_bearer")),
-        },
-      },
-    };
-  } else if (a.protocol === "saml") {
-    providers.saml = {
-      properties: {
-        providerId: a.providerId,
-        assertionConsumerServiceUrl: a.acsUrl,
-        signAssertion: flag(a.signAssertion ?? true),
-        signResponse: flag(a.signResponse ?? false),
-      },
-    };
-  }
-  return {
-    _id: a.id,
-    name: a.name,
-    companyName: a.companyName,
-    description: a.description,
-    templateId: a.templateId,
-    applicationState: a.applicationState ?? true,
-    created: a.createdAt,
-    entitlement: a.entitlementType ? { accessType: a.entitlementType } : undefined,
-    providers,
-    _links: { self: { href: `/v1.0/applications/${a.id}` } },
-  };
-}
-
-function truthy(v: unknown): boolean {
-  return v === true || v === "true" || v === 1;
-}
-
-function createApp(s: SandboxState, payload: Json): SandboxResponse {
-  const providers = (payload.providers as Json | undefined) ?? {};
-  const sso = (providers.sso as Json | undefined) ?? {};
-  const oidc = providers.oidc as Json | undefined;
-  const isOidc = String(sso.userOptions ?? (oidc ? "oidc" : "saml")).includes("oidc");
-  const name = String(payload.name ?? "").trim();
-  if (!name) return err(s, 400, "SANDBOX_INVALID_INPUT", "The application name is required.");
-  if (s.apps.some((a) => a.name.toLowerCase() === name.toLowerCase())) {
-    return err(s, 409, "SANDBOX_CONFLICT", `An application named '${name}' already exists.`);
-  }
-
-  const id = `app-sbx-${nextSandboxHex(s)}`;
-  const entitlement = (payload.entitlement as Json | undefined) ?? {};
-  const app: SandboxApp = {
-    id,
-    name,
-    companyName: typeof payload.companyName === "string" ? payload.companyName : undefined,
-    description: typeof payload.description === "string" ? payload.description : "",
-    templateId: String(payload.templateId ?? "1"),
-    protocol: isOidc ? "oidc" : "saml",
-    applicationState: payload.applicationState === undefined ? true : truthy(payload.applicationState),
-    entitlementType:
-      typeof entitlement.accessType === "string" ? entitlement.accessType : "default_entitlement_all",
-    createdAt: new Date().toISOString(),
-    createdByLearner: true,
-    signAssertion: true,
-    signResponse: false,
-  };
-  let clientSecret: string | undefined;
-
-  if (isOidc) {
-    const props = (oidc?.properties as Json | undefined) ?? {};
-    const gt = (props.grantTypes as Json | undefined) ?? {};
-    const grants: string[] = [];
-    if (truthy(gt.authorizationCode)) grants.push("authorization_code");
-    if (truthy(gt.clientCredentials)) grants.push("client_credentials");
-    if (truthy(gt.ropc)) grants.push("password");
-    if (truthy(gt.deviceFlow)) grants.push("device_code");
-    if (truthy(gt.implicit)) grants.push("implicit");
-    if (truthy(gt.jwtBearer)) grants.push("jwt_bearer");
-    if (truthy(props.generateRefreshToken)) grants.push("refresh_token");
-    const redirectUris = Array.isArray(props.redirectUris) ? props.redirectUris.map(String) : [];
-    if (grants.includes("authorization_code") && redirectUris.length === 0) {
-      return err(s, 400, "SANDBOX_INVALID_INPUT", "At least one redirect URI is required for the authorization code grant.");
-    }
-    app.clientId = nextSandboxUuid(s);
-    app.redirectUris = redirectUris;
-    app.grantTypes = grants.length ? grants : ["authorization_code"];
-    app.requirePkce = truthy(oidc?.requirePkceVerification) || truthy(props.requirePkceVerification);
-    app.isPublicClient = truthy(props.doNotGenerateClientSecret);
-    app.accessTokenExpiry = 7200;
-    if (!app.isPublicClient) clientSecret = `sbx_${nextSandboxHex(s, 18)}`;
-  } else {
-    const saml = (providers.saml as Json | undefined) ?? {};
-    const props = (saml.properties as Json | undefined) ?? {};
-    app.providerId = String(props.providerId ?? props.serviceProviderId ?? "");
-    app.acsUrl = String(props.assertionConsumerServiceUrl ?? "");
-    if (!app.providerId || !app.acsUrl) {
-      return err(s, 400, "SANDBOX_INVALID_INPUT", "SAML applications need a provider ID and an assertion consumer service URL.");
-    }
-  }
-
-  s.apps.unshift(app);
-  const record = appToVerifyRecord(app);
-  if (clientSecret) {
-    ((record.providers as Json).oidc as { properties: Json }).properties.clientSecret = clientSecret;
-  }
-  return ok(s, record, 201, { location: `/v1.0/applications/${id}` });
-}
+const truthy = (v: unknown) => v === true || v === "true" || v === 1;
 
 // ---------- Directory (SCIM) ----------
 
@@ -319,22 +191,13 @@ export function handleSandboxRequest(
     return r;
   };
 
-  // /v1.0/applications[/{id}[/entitlements]]
-  if (seg[0] === "v1.0" && seg[1] === "applications") {
-    const id = seg[2];
-    if (!id) {
-      if (method === "GET") return ok(s, { _embedded: { applications: s.apps.map(appToVerifyRecord) }, totalCount: s.apps.length });
-      if (method === "POST") return done(createApp(s, json()));
-    } else {
-      const idx = s.apps.findIndex((a) => a.id === id);
-      if (idx === -1) return err(s, 404, "SANDBOX_NOT_FOUND", `Application '${id}' was not found.`);
-      if (seg[3] === "entitlements" && method === "POST") return done(ok(s, {}, 204));
-      if (!seg[3] && method === "GET") return ok(s, appToVerifyRecord(s.apps[idx]));
-      if (!seg[3] && method === "DELETE") {
-        s.apps.splice(idx, 1);
-        return done(ok(s, {}, 204));
-      }
-    }
+  const appRes = handleApplications(s, method, seg, json());
+  if (appRes) {
+    const r =
+      appRes.status >= 400
+        ? err(s, appRes.status, String((appRes.data as Json).messageId), String((appRes.data as Json).messageDescription))
+        : ok(s, appRes.data, appRes.status, appRes.headers);
+    return isWrite ? done(r) : r;
   }
 
   if (seg[0] === "v1.0" && seg[1] === "apiclients") {

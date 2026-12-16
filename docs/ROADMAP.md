@@ -156,6 +156,34 @@ Original plan:
   - entitlements for factors, events, grants, themes and flows (their doc slugs returned the generic page or 429);
   - Posture Auditor still uses older undocumented ids like `manageApplications` (Phase 4.1);
   - an explain-this-screen overlay for the hub.
+**2.2 status ✅ (branch `feat/phase2-app-wizard`):**
+- **The create-app request now follows IBM's documentation.** `src/lib/verify-api/schemas/application.ts` holds a Zod schema copied from the OpenAPI on docs.verify.ibm.com *createapplication* (2026-12-15); every object is strict. Against it, the old payload:
+  - was missing the required `provisioning` block;
+  - sent undocumented fields (`type`, `signonState`, SAML `nameIdFormat`, `subjectNameIdentifier`, `signatureOption`, `signAssertion`, `signResponse`, `useSaml20`);
+  - had no `assertionConsumerService` array;
+  - used a signature-algorithm URI where the docs list `RSA-SHA256`.
+
+  The builder is fixed; a test checks all 8 presets; the server rejects a non-matching body with `VS_SCHEMA_INVALID` before calling Verify. Claim mappings and the NameID source are sent as attribute **ids** from `GET /v1.0/attributes`, and unresolved ones are left out, never guessed.
+- **Who may sign in** now uses the documented `POST /v1.0/owner/applications/{id}/entitlements` (docs: *updateentitlements*, `manageAppAccessAdmin` or `manageAppAccessOwner`); before it was an undocumented path whose failures were ignored. The wizard can entitle chosen groups, and the user is told if this step fails.
+- **Dry run before create** (`src/lib/wizard/dry-run.ts`): lists the API calls, every setting, schema issues and teaching findings. Blockers (public client without PKCE, wildcard redirect URI, unsigned SAML) disable Create.
+- **Split**: `onboarding-wizard.tsx` went from 1,675 lines to a 350-line shell plus 13 step and helper components (≤331 lines) sharing a `WizardContext`.
+- **Edit an existing app** (hub → Edit): redirect URIs, who may sign in, SAML NameID. Each edit reads the app, changes one thing, keeps only documented fields and PUTs it back (docs: *updateapplication*). Records from the live tenant were checked to round-trip, read-only. The schema keeps grant flags the tenant returns but the docs don't list (`preAuthorizedCode`, `ciba`), so they are not reset.
+- **Practice tenant**: applications moved into `sandbox/applications.ts` (GET/POST/PUT/DELETE, plus entitlements GET/POST, validated with the same schemas). New apps start with nobody entitled, as on a real tenant. Three new scenarios.
+- **Learning**: new path *Connecting applications (SSO)*:
+  - lab "redirect URI mismatch";
+  - lab "Only entitled users can single sign-on";
+  - lab "SAML works but the app says user not found";
+  - a 5-question OIDC-vs-SAML decision quiz.
+
+  Each lab also fails the tempting over-fix: a wildcard redirect, entitling everyone, or turning off signing.
+- **Accessibility**: `/wizard` is added to the axe checks, and five wizard switches got accessible names.
+- **Tests**: 111 unit, 36 E2E.
+- ⏭️ **Carried forward**:
+  - the SAML "sign assertion" choice has no documented request field, so it isn't sent, and the dry run says so;
+  - `sso.domainName` is marked required in the docs but the live tenant accepts and stores apps without it, so it's treated as optional;
+  - `wizard-presets.ts` is 666 lines, mostly starter-kit templates; split it in 2.3;
+  - the OIDC/SAML decision tree as an interactive picker (it's only a quiz for now).
+
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
 | 2.1 | **Tenant Hub & API Clients** (`/`) | Split `tenant-manager.tsx` (1,227 lines); permission-gap checker ("this module needs X, your client has Y"); least-privilege API client builder | *Tenants, API clients, permissions & tokens*; mission: create a least-privilege client; lab: "403 — which permission is missing?" |

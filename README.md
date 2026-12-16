@@ -60,6 +60,10 @@ On the Workbench hub, **API clients & permissions** lists every API client with 
 - **Why 403?** pick a client and a task. It shows which Verify call would be refused and which entitlements would allow it, from each endpoint's IBM doc page.
 - **Least-privilege builder** pick tasks, get the smallest entitlement set and the exact `POST /v1.0/apiclients` body. Create it on the practice tenant, or on a live tenant after unlocking Safe Mode.
 
+## App Wizard (Phase 2.2)
+
+The wizard builds the `POST /v1.0/applications` body from IBM's documented schema and checks it before anything is sent. Step 4 shows a **dry run**: the calls that will be made, every setting, and findings such as "public client without PKCE" or "nobody will be able to sign in yet". On the hub, **Edit** changes an existing app's redirect URIs, who may sign in, or its SAML NameID. The *Connecting applications (SSO)* path on `/learn` has three labs built on these.
+
 ## Testing
 
 ```bash

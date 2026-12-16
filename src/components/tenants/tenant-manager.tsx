@@ -6,6 +6,7 @@ import { useStudio } from "@/components/providers/studio-provider";
 import { ApiClientsPanel } from "@/components/tenants/api-clients-panel";
 import { ApplicationsLedger } from "@/components/tenants/applications-ledger";
 import { DeleteAppDialog } from "@/components/tenants/delete-app-dialog";
+import { EditAppDialog } from "@/components/tenants/edit-app-dialog";
 import { HubIntro } from "@/components/tenants/hub-intro";
 import { TenantConnections } from "@/components/tenants/tenant-connections";
 import { EMPTY_TENANT_FORM, TenantFormDialog, type TenantFormState } from "@/components/tenants/tenant-form-dialog";
@@ -59,6 +60,7 @@ export function TenantManager() {
   const [appToDelete, setAppToDelete] = useState<VerifyApplicationSummary | null>(null);
   const [deletingApp, setDeletingApp] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [appToEdit, setAppToEdit] = useState<VerifyApplicationSummary | null>(null);
 
   const loadApps = async () => {
     if (!activeTenant) {
@@ -298,6 +300,7 @@ export function TenantManager() {
         writeLocked={writeLocked}
         loadApps={loadApps}
         onInspect={handleInspectAppInXRay}
+        onEdit={setAppToEdit}
         onRequestDelete={(app) => {
           setDeleteError(null);
           setAppToDelete(app);
@@ -324,6 +327,8 @@ export function TenantManager() {
         />
         <ToolDirectory />
       </section>
+
+      <EditAppDialog app={appToEdit} onClose={() => setAppToEdit(null)} onSaved={() => void loadApps()} />
 
       <DeleteAppDialog
         appToDelete={appToDelete}

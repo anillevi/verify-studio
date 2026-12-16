@@ -16,6 +16,7 @@ import type {
   VerifyApplicationSummary,
 } from "@/lib/types";
 import { normalizeTenantUrl } from "@/lib/utils";
+import { entitlementUpdateSchema, validateApplicationRequest } from "@/lib/verify-api/schemas/application";
 
 export const dynamic = "force-dynamic";
 
@@ -208,6 +209,7 @@ export async function POST(req: Request) {
       protocol: "oidc" | "saml";
       endpointVersion?: string;
       entitlementMode?: "all_users_and_groups" | "assigned_only";
+      assignedGroupIds?: string[];
       payload: Record<string, unknown>;
     };
 
@@ -220,6 +222,21 @@ export async function POST(req: Request) {
         status: 403,
         headers: { "x-verify-upstream": "POST /v1.0/applications [BLOCKED: SAFE MODE]" },
       });
+    }
+
+    // Never send a body IBM's documented schema would not accept.
+    const check = validateApplicationRequest(body.payload);
+    if (!check.ok) {
+      return NextResponse.json(
+        {
+          messageId: "VS_SCHEMA_INVALID",
+          messageDescription: `The request body doesn't match IBM's documented application schema: ${check.issues
+            .map((i) => `${i.path || "(body)"} — ${i.message}`)
+            .join("; ")}`,
+          issues: check.issues,
+        },
+        { status: 400 }
+      );
     }
 
     const { data, tenant, headers } = await verifyApiRequest<Record<string, unknown>>(
@@ -261,23 +278,27 @@ export async function POST(req: Request) {
       }
     }
 
-    // Best-effort birthright entitlement grant ("Allow access to all users and groups")
-    if (body.entitlementMode === "all_users_and_groups" && id) {
+    // Who may sign in. Documented API: POST /v1.0/owner/applications/{applicationId}/entitlements
+    // (docs: updateentitlements). A failure here does not undo the create, so it is reported back.
+    let entitlementWarning: string | undefined;
+    const groupIds = (body.assignedGroupIds ?? []).filter((g) => typeof g === "string" && g);
+    const entitlementBody =
+      body.entitlementMode === "all_users_and_groups"
+        ? { birthRightAccess: true }
+        : groupIds.length > 0
+          ? { additions: groupIds.map((g) => ({ assignee: { subjectId: g, subjectType: "group" as const } })) }
+          : undefined;
+    if (id && entitlementBody && entitlementUpdateSchema.safeParse(entitlementBody).success) {
       try {
-        await verifyApiRequest(
-          tenantId,
-          `/v1.0/applications/${encodeURIComponent(id)}/entitlements`,
-          {
-            method: "POST",
-            body: JSON.stringify({
-              additions: [],
-              deletions: [],
-              birthRightAccess: true,
-            }),
-          }
-        );
-      } catch {
-        // Entitlement endpoint may require separate entitlement scope; app creation itself succeeded
+        await verifyApiRequest(tenantId, `/v1.0/owner/applications/${encodeURIComponent(id)}/entitlements`, {
+          method: "POST",
+          body: JSON.stringify(entitlementBody),
+        });
+      } catch (e) {
+        const ee = e as VerifyApiErrorPayload;
+        entitlementWarning = `The application was created, but setting who may sign in failed (${ee?.status ?? "error"}${
+          ee?.messageId ? ` ${ee.messageId}` : ""
+        }). Entitle users or groups in the admin console, or check that the API client has manageAppAccessAdmin or manageAppAccessOwner.`;
       }
     }
 
@@ -306,7 +327,7 @@ export async function POST(req: Request) {
         isDemo,
       };
       return NextResponse.json(
-        { application: result },
+        { application: result, entitlementWarning },
         {
           status: 201,
           headers: buildVerifyProxyResponseHeaders("POST /v1.0/applications", headers),
@@ -338,7 +359,7 @@ export async function POST(req: Request) {
         isDemo,
       };
       return NextResponse.json(
-        { application: result },
+        { application: result, entitlementWarning },
         {
           status: 201,
           headers: buildVerifyProxyResponseHeaders("POST /v1.0/applications", headers),

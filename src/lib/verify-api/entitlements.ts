@@ -36,6 +36,7 @@ export const ENTITLEMENTS: Record<string, EntitlementInfo> = Object.fromEntries(
     E("readAPIClients", "Read API clients", "read"),
     E("manageAPIClients", "Manage API clients", "write", true),
     E("manageAppAccessAdmin", "Manage application lifecycle", "write"),
+    E("manageAppAccessOwner", "Manage application entitlements", "write"),
     E("readAccessPolicies", "Read Access Policies", "read"),
     E("manageAccessPolicies", "Manage Access Policies", "write", true),
     { ...E("readAttributes", "Read attributes", "read"), labelFromDocs: false },

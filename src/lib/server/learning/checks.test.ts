@@ -4,6 +4,7 @@ import { CONCEPTS } from "@/lib/concepts";
 import { handleSandboxRequest } from "@/lib/server/sandbox/fake-verify-api";
 import { loadSandboxScenario } from "@/lib/server/sandbox/state";
 import { knownCheckIds, runChecks } from "./checks";
+import { applyEdit, recordToRequest } from "@/lib/server/app-edit";
 
 const start = (itemId: string) => {
   const found = findLearningItem(itemId)!;
@@ -16,6 +17,8 @@ const createApp = (props: Record<string, unknown>, pkce = "true") =>
     "POST",
     "/v1.0/applications",
     JSON.stringify({
+      templateId: "1",
+      provisioning: {},
       name: `App ${Math.random()}`,
       providers: { sso: { userOptions: "oidc" }, oidc: { requirePkceVerification: pkce, properties: props } },
     })
@@ -158,5 +161,54 @@ describe("API-client path checks", () => {
     start("m-least-privilege-client");
     post({ clientName: "Reporting Reader", entitlements: ["readUserGroups"], ipFilterOp: "allow", ipFilters: ["203.0.113.0/24"] });
     expect(runChecks("m-least-privilege-client")!.passed).toBe(true);
+  });
+});
+
+describe("App Wizard lab checks", () => {
+  const edit = (id: string, e: Record<string, unknown>) => {
+    const rec = handleSandboxRequest("GET", `/v1.0/applications/${id}`).data as Record<string, unknown>;
+    const body = applyEdit(recordToRequest(rec), e as never).body!;
+    return handleSandboxRequest("PUT", `/v1.0/applications/${id}`, JSON.stringify(body));
+  };
+  const ent = (id: string, b: unknown) =>
+    handleSandboxRequest("POST", `/v1.0/owner/applications/${id}/entitlements`, JSON.stringify(b));
+
+  it("redirect lab: wildcard fails, keeping the old URI fails, exact fix passes", () => {
+    start("lab-redirect-mismatch");
+    expect(runChecks("lab-redirect-mismatch")!.passed).toBe(false);
+    expect(edit("app-demo-expense", { kind: "redirectUris", redirectUris: ["https://expenses.acme.com/*"] }).status).toBe(200);
+    expect(runChecks("lab-redirect-mismatch")!.passed).toBe(false);
+    edit("app-demo-expense", { kind: "redirectUris", redirectUris: ["https://expenses.acme.com/auth/callback", "https://expenses.acme-corp.com/callback/"] });
+    const r = runChecks("lab-redirect-mismatch")!;
+    expect(r.results.map((x) => x.passed)).toEqual([true, false]);
+    edit("app-demo-expense", { kind: "redirectUris", redirectUris: ["https://expenses.acme.com/auth/callback"] });
+    expect(runChecks("lab-redirect-mismatch")!.passed).toBe(true);
+  });
+
+  it("entitlement lab: birthright over-fix fails, the sales group passes", () => {
+    start("lab-not-entitled");
+    expect(runChecks("lab-not-entitled")!.passed).toBe(false);
+    ent("app-demo-crm", { birthRightAccess: true });
+    const wide = runChecks("lab-not-entitled")!;
+    expect(wide.results.map((x) => x.passed)).toEqual([true, false]);
+    ent("app-demo-crm", { birthRightAccess: false, additions: [{ assignee: { subjectId: "grp-sales", subjectType: "group" } }] });
+    expect(runChecks("lab-not-entitled")!.passed).toBe(true);
+    expect(ent("app-demo-crm", { additions: [{ assignee: { subjectId: "nope", subjectType: "group" } }] }).status).toBe(404);
+    expect(ent("app-demo-crm", { additions: [{ assignee: { subjectId: "x", subjectType: "robot" } }] }).status).toBe(400);
+  });
+
+  it("NameID lab: format alone isn't enough; email format from email passes", () => {
+    start("lab-wrong-nameid");
+    expect(runChecks("lab-wrong-nameid")!.passed).toBe(false);
+    edit("app-demo-payroll", { kind: "samlNameId", defaultNameIdFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress", subjectAttributeId: "attr-uid" });
+    expect(runChecks("lab-wrong-nameid")!.passed).toBe(false);
+    edit("app-demo-payroll", { kind: "samlNameId", defaultNameIdFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress", subjectAttributeId: "attr-email" });
+    expect(runChecks("lab-wrong-nameid")!.passed).toBe(true);
+  });
+
+  it("deleting the broken app does not pass a lab", () => {
+    start("lab-redirect-mismatch");
+    handleSandboxRequest("DELETE", "/v1.0/applications/app-demo-expense");
+    expect(runChecks("lab-redirect-mismatch")!.passed).toBe(false);
   });
 });

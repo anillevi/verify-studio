@@ -5,6 +5,16 @@
  * every time.
  */
 import { INITIAL_DEMO_APPS } from "@/lib/server/demo-crypto";
+import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps";
+export {
+  CRM_APP_ID,
+  EXPENSE_APP_ID,
+  EXPENSE_CORRECT_REDIRECT,
+  NAMEID_EMAIL_URN,
+  NAMEID_PERSISTENT_URN,
+  PAYROLL_APP_ID,
+} from "@/lib/server/sandbox/lab-apps";
+
 import {
   createInitialDemoDir,
   type DemoDirectoryStore,
@@ -17,8 +27,18 @@ export interface SandboxApp extends VerifyApplicationSummary {
   refreshTokenExpiry?: number;
   signAssertion?: boolean;
   signResponse?: boolean;
+  /** SAML: documented defaultNameIdFormat URN. */
+  nameIdFormat?: string;
+  /** SAML: attribute id the subject NameID is taken from (ici_reserved_subjectNameID). */
+  subjectNameIdSource?: string;
+  /** Who may sign in: birthright (everyone) and/or explicit group/user ids. */
+  birthRightAccess?: boolean;
+  entitledGroupIds?: string[];
+  entitledUserIds?: string[];
   /** True when the learner created the app in this session (used by mission checks). */
   createdByLearner?: boolean;
+  /** True once the learner has changed this app with PUT (used by lab checks). */
+  updatedByLearner?: boolean;
 }
 
 export interface SandboxApiClient {
@@ -78,7 +98,10 @@ export type SandboxScenarioId =
   | "lost-mfa-device"
   | "ropc-enabled-app"
   | "overprivileged-api-client"
-  | "missing-entitlement";
+  | "missing-entitlement"
+  | "broken-redirect-uri"
+  | "app-not-entitled"
+  | "wrong-nameid";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -132,6 +155,26 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "Support ticket: the helpdesk bot can read users but its unlock call returns 403.",
     injectedProblem:
       "'Helpdesk Unlock Bot' holds only readUsers, so PATCH /v2.0/Users/{id} is forbidden.",
+  },
+  {
+    id: "broken-redirect-uri",
+    title: "Redirect URI mismatch",
+    summary: "Support ticket: after the move to the new domain, sign-in to the Expense Portal fails before the login page.",
+    injectedProblem:
+      "'Expense Portal' still registers https://expenses.acme-corp.com/callback/ (old trailing slash) instead of https://expenses.acme.com/auth/callback.",
+  },
+  {
+    id: "app-not-entitled",
+    title: "User not entitled to an app",
+    summary: "Support ticket: Marcus Chen (Sales) signs in fine but the CRM says he isn't allowed to use it.",
+    injectedProblem: "'Sales CRM' entitles only the Verify-Admins group, not APP_CRM_USERS.",
+  },
+  {
+    id: "wrong-nameid",
+    title: "Wrong SAML NameID",
+    summary: "Support ticket: Payroll SaaS says 'user not found' for everyone after SSO, but the SAML login itself succeeds.",
+    injectedProblem:
+      "'Payroll SaaS' sends a persistent opaque NameID, but the service provider looks users up by email address.",
   },
 ];
 
@@ -300,6 +343,21 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "missing-entitlement":
       s.apiClients.push(clone(HELPDESK_BOT));
+      break;
+    case "broken-redirect-uri":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.apps.unshift(clone(EXPENSE_APP));
+      break;
+    case "app-not-entitled":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.apps.unshift(clone(CRM_APP));
+      break;
+    case "wrong-nameid":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.apps.unshift(clone(PAYROLL_APP));
       break;
   }
   return s;

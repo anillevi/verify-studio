@@ -5,6 +5,8 @@ import { resolveTenantId, SANDBOX_TENANT_ID } from "./tenant";
 
 const createOidc = (name: string, extra: Record<string, unknown> = {}) =>
   JSON.stringify({
+    templateId: "1",
+    provisioning: {},
     name,
     providers: {
       sso: { userOptions: "oidc" },
@@ -98,6 +100,8 @@ describe("fake Verify API", () => {
     handleSandboxRequest("POST", "/v1.0/applications", createOidc("Dup"));
     expect(handleSandboxRequest("POST", "/v1.0/applications", createOidc("dup")).status).toBe(409);
     const noRedirect = JSON.stringify({
+      templateId: "1",
+      provisioning: {},
       name: "NoRedirect",
       providers: { sso: { userOptions: "oidc" }, oidc: { properties: { grantTypes: { authorizationCode: "true" } } } },
     });

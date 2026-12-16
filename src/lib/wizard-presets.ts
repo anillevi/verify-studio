@@ -3,6 +3,7 @@ import type {
   PresetId,
   ProtocolType,
   ProvisionedAppResult,
+  VerifyDirectoryAttribute,
   WizardConfigState,
 } from "@/lib/types";
 import { normalizeTenantUrl } from "@/lib/utils";
@@ -246,38 +247,61 @@ function deriveApplicationUrl(redirectUris: string[]): string {
   return "https://app.example.com";
 }
 
+export const NAME_ID_FORMAT_URN: Record<WizardConfigState["nameIdFormat"], string> = {
+  email: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+  persistent: "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+  username: "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+};
+
+/** Directory attribute (by name) the SAML subject NameID is taken from. */
+const NAME_ID_SOURCE: Record<WizardConfigState["nameIdFormat"], string> = {
+  email: "email",
+  persistent: "uid",
+  username: "preferred_username",
+};
+
+/** Provisioning off: the same values a tenant stores for a new custom app. */
+const PROVISIONING_DISABLED = {
+  provisioningState: "disabled",
+  policies: { provPolicy: "disabled", deProvPolicy: "disabled", deProvAction: "disabled", passwordSync: "disabled" },
+};
+
+function attributeIdByName(attributes: VerifyDirectoryAttribute[], name: string): string | undefined {
+  return attributes.find((a) => a.name === name)?.id;
+}
+
 /**
- * Constructs the exact IBM Verify SaaS POST /v1.0/applications JSON body
- * matching Verify's Custom Application (templateId: "1") schema.
+ * Builds the POST /v1.0/applications body (IBM's ApplicationRequestBean) for a
+ * custom application (templateId "1").
+ *
+ * Only fields in IBM's documented request schema are sent
+ * (see src/lib/verify-api/schemas/application.ts). Attribute mappings and the
+ * SAML NameID source are sent as attribute ids, resolved from the tenant's
+ * GET /v1.0/attributes list; unresolved names are left out rather than guessed.
  */
-export function buildVerifyApplicationPayload(config: WizardConfigState): Record<string, unknown> {
+export function buildVerifyApplicationPayload(
+  config: WizardConfigState,
+  attributes: VerifyDirectoryAttribute[] = []
+): Record<string, unknown> {
   const cleanRedirects = config.redirectUris.map((u) => u.trim()).filter(Boolean);
-  const companyName = config.companyName.trim() || "Custom";
+  const common = {
+    name: config.appName.trim() || (config.protocol === "oidc" ? "Untitled OIDC App" : "Untitled SAML App"),
+    description: config.description.trim(),
+    templateId: "1",
+    applicationState: true,
+    customization: { themeId: "default" },
+    provisioning: PROVISIONING_DISABLED,
+  };
 
   if (config.protocol === "oidc") {
+    const tokenMappings = config.attributeMappings
+      .map((m) => ({ targetName: m.targetName.trim(), sourceId: attributeIdByName(attributes, m.sourceAttribute) }))
+      .filter((m): m is { targetName: string; sourceId: string } => Boolean(m.targetName && m.sourceId));
     return {
-      name: config.appName.trim() || "Untitled OIDC App",
-      description: config.description.trim(),
-      templateId: "1",
-      type: "Custom Application",
-      applicationState: true,
-      signonState: true,
-      visibleOnLaunchpad:
-        !config.grantTypes.clientCredentials || config.grantTypes.authorizationCode,
-      customization: {
-        themeId: "default",
-      },
+      ...common,
+      visibleOnLaunchpad: !config.grantTypes.clientCredentials || config.grantTypes.authorizationCode,
       providers: {
-        sso: {
-          idpInitiatedSSOSupport: "false",
-          userOptions: "oidc",
-        },
-        saml: {
-          justInTimeProvisioning: "false",
-          properties: {
-            companyName,
-          },
-        },
+        sso: { idpInitiatedSSOSupport: "false", userOptions: "oidc" },
         oidc: {
           applicationUrl: deriveApplicationUrl(cleanRedirects),
           consentAction: "never_prompt",
@@ -286,6 +310,7 @@ export function buildVerifyApplicationPayload(config: WizardConfigState): Record
           scopes: [],
           token: {
             accessTokenType: config.accessTokenType === "jwt" ? "jwt" : "default",
+            ...(tokenMappings.length > 0 ? { attributeMappings: tokenMappings } : {}),
           },
           properties: {
             grantTypes: {
@@ -302,7 +327,7 @@ export function buildVerifyApplicationPayload(config: WizardConfigState): Record
             accessTokenExpiry: config.accessTokenLifetime,
             refreshTokenExpiry: config.refreshTokenLifetime,
             renewRefreshToken: "false",
-            sendAllKnownUserAttributes: "true",
+            sendAllKnownUserAttributes: tokenMappings.length > 0 ? "false" : "true",
             idTokenSigningAlg: "RS256",
             idTokenEncryptAlg: "none",
             idTokenEncryptEnc: "none",
@@ -313,50 +338,25 @@ export function buildVerifyApplicationPayload(config: WizardConfigState): Record
     };
   }
 
-  const nameIdFormatUrn =
-    config.nameIdFormat === "email"
-      ? "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
-      : config.nameIdFormat === "persistent"
-        ? "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
-        : "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified";
-
-  const signatureOption =
-    config.signAssertion && config.signResponse
-      ? "signAssertionAndResponse"
-      : config.signResponse
-        ? "signResponse"
-        : "signAssertion";
-
+  const subjectSourceId = attributeIdByName(attributes, NAME_ID_SOURCE[config.nameIdFormat]);
+  const acsUrl = config.acsUrl.trim();
   return {
-    name: config.appName.trim() || "Untitled SAML App",
-    description: config.description.trim(),
-    templateId: "1",
-    type: "Custom Application",
-    applicationState: true,
-    signonState: true,
+    ...common,
     visibleOnLaunchpad: true,
-    customization: {
-      themeId: "default",
-    },
     providers: {
-      sso: {
-        idpInitiatedSSOSupport: "true",
-        userOptions: "saml",
-      },
+      sso: { idpInitiatedSSOSupport: "true", userOptions: "saml" },
       saml: {
         justInTimeProvisioning: "false",
+        assertionConsumerService: [{ index: 0, url: acsUrl, default: true }],
         properties: {
-          companyName,
+          companyName: config.companyName.trim() || "Custom",
           providerId: config.providerId.trim(),
-          assertionConsumerServiceUrl: config.acsUrl.trim(),
-          subjectNameIdentifier:
-            config.nameIdFormat === "email" ? "email" : "preferred_username",
-          nameIdFormat: nameIdFormatUrn,
-          signatureOption,
-          signAssertion: config.signAssertion ? "true" : "false",
-          signResponse: config.signResponse ? "true" : "false",
-          signatureAlgorithm: "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
-          useSaml20: "true",
+          assertionConsumerServiceUrl: acsUrl,
+          defaultNameIdFormat: NAME_ID_FORMAT_URN[config.nameIdFormat],
+          ...(subjectSourceId ? { ici_reserved_subjectNameID: subjectSourceId } : {}),
+          signAuthnResponse: config.signResponse ? "true" : "false",
+          signatureAlgorithm: "RSA-SHA256",
+          includeAllAttributes: "true",
         },
       },
     },

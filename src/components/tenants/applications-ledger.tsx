@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowUpRight, Loader2, Radio, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Loader2, Radio, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getVerifyAdminUrl } from "@/lib/modules";
@@ -19,6 +19,7 @@ export interface ApplicationsLedgerProps {
   loadApps: () => void | Promise<void>;
   onInspect: (app: VerifyApplicationSummary) => void;
   onRequestDelete: (app: VerifyApplicationSummary) => void;
+  onEdit: (app: VerifyApplicationSummary) => void;
 }
 
 /** Applications on the active tenant, with X-Ray hand-off and delete. */
@@ -32,6 +33,7 @@ export function ApplicationsLedger({
   loadApps,
   onInspect,
   onRequestDelete,
+  onEdit,
 }: ApplicationsLedgerProps) {
   return (
     <>
@@ -155,6 +157,18 @@ export function ApplicationsLedger({
                           >
                             <Radio className="h-3.5 w-3.5" />
                             X-Ray
+                          </Button>
+                        ) : null}
+                        {app.protocol !== "other" ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 px-2.5 text-[13px]"
+                            onClick={() => onEdit(app)}
+                            aria-label={`Edit ${app.name}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
                           </Button>
                         ) : null}
                         <Button
