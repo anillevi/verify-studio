@@ -1020,7 +1020,7 @@ export function TokenXRay() {
                         : "Claim-to-Source Mapping Table"}
                     </CardTitle>
                     <CardDescription>
-                      Decoded claims mapped to their likely IBM Security Verify Cloud Directory
+                      Decoded claims mapped to their likely IBM Verify Cloud Directory
                       source and OIDC scope requirement.
                     </CardDescription>
                   </CardHeader>

@@ -11,7 +11,7 @@ const DEMO_THEMES: VerifyThemeRecord[] = [
   {
     id: "master",
     name: "Master Default Theme",
-    description: "Built-in IBM Security Verify tenant master theme",
+    description: "Built-in IBM Verify tenant master theme",
     isDefault: true,
     lastModified: "2026-11-20T14:00:00Z",
   },

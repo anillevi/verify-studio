@@ -235,7 +235,7 @@ export function deleteDemoApplication(id: string): boolean {
 }
 
 /**
- * Generates realistic IBM Security Verify SaaS /v1.0/events audit records anchored
+ * Generates realistic IBM Verify SaaS /v1.0/events audit records anchored
  * around the requested time window so Demo Mode demonstrates full HAR-to-Server correlation.
  */
 export function buildDemoAuditEvents(anchorMs = Date.now()): VerifyAuditEvent[] {

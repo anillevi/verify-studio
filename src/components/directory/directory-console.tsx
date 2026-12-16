@@ -287,7 +287,7 @@ export function DirectoryConsoleWorkbench() {
         `/api/verify/directory/grants/${encodeURIComponent(grant.id)}?${qs.toString()}`,
         {
           method: "DELETE",
-          verifyLabel: `DELETE /v1.0/endpoint/default/grants/${grant.id}`,
+          verifyLabel: `DELETE /v1.0/appgrants/${grant.id}`,
           demoMode: isDemo,
           safeMode: !isDemo && safeMode,
           mutatesTenant: true,

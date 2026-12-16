@@ -191,7 +191,7 @@ export async function GET(req: Request) {
       url: session.authorizationEndpoint,
       status: 302,
       durationMs: callbackReceivedMs,
-      summary: "User authenticated with IBM Security Verify SaaS in the browser popup.",
+      summary: "User authenticated with IBM Verify SaaS in the browser popup.",
       securityCheck: "Verify checked Redirect URI exact match and application entitlements.",
       params: {
         client_id: session.clientId,

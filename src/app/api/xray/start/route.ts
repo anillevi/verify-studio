@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isEndpointOnTenantHost, validateTenantUrl } from "@/lib/tenant-url";
 import {
   generatePkceBundle,
   savePendingOidcSession,
@@ -7,9 +8,10 @@ import { getTenantWithSecret } from "@/lib/server/tenant-store";
 import { fetchOidcDiscovery } from "@/lib/server/verify-client";
 import { DEMO_DISCOVERY_DOC, mintDemoOidcTokens } from "@/lib/server/demo-crypto";
 import type { LiveOidcRunResult, ProtocolTraceStep } from "@/lib/types";
-import { normalizeTenantUrl } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+
+const ALLOWED_OIDC_PREFIXES = new Set(["/oidc/endpoint/default", "/v1.0/endpoint/default"]);
 
 export async function POST(req: Request) {
   try {
@@ -76,7 +78,7 @@ export async function POST(req: Request) {
           status: 302,
           durationMs: 118,
           summary:
-            "The user's browser is redirected to IBM Security Verify SaaS where Cloud Directory credentials & MFA are verified.",
+            "The user's browser is redirected to IBM Verify SaaS where Cloud Directory credentials & MFA are verified.",
           securityCheck:
             "Verify checks that redirect_uri matches the app's registered list byte-for-byte and confirms user entitlement.",
           params: {
@@ -191,17 +193,28 @@ export async function POST(req: Request) {
       );
     }
 
-    const baseUrl = normalizeTenantUrl(tenant.tenantUrl);
-    const prefix = body.endpointVersion || "/oidc/endpoint/default";
+    const urlCheck = validateTenantUrl(tenant.tenantUrl);
+    if (!urlCheck.ok) {
+      return NextResponse.json(
+        { messageId: "TENANT_URL_NOT_ALLOWED", messageDescription: urlCheck.reason },
+        { status: 400 }
+      );
+    }
+    const baseUrl = urlCheck.url;
+    const prefix = ALLOWED_OIDC_PREFIXES.has(body.endpointVersion ?? "")
+      ? (body.endpointVersion as string)
+      : "/oidc/endpoint/default";
     let authorizationEndpoint = `${baseUrl}${prefix}/authorize`;
     let tokenEndpoint = `${baseUrl}${prefix}/token`;
     let userinfoEndpoint = `${baseUrl}${prefix}/userinfo`;
 
     try {
       const disc = await fetchOidcDiscovery(baseUrl);
-      authorizationEndpoint = disc.discovery.authorization_endpoint || authorizationEndpoint;
-      tokenEndpoint = disc.discovery.token_endpoint || tokenEndpoint;
-      userinfoEndpoint = disc.discovery.userinfo_endpoint || userinfoEndpoint;
+      // Only trust discovered endpoints that live on the tenant's own host.
+      const onHost = (u?: string) => (u && isEndpointOnTenantHost(u, baseUrl) ? u : undefined);
+      authorizationEndpoint = onHost(disc.discovery.authorization_endpoint) || authorizationEndpoint;
+      tokenEndpoint = onHost(disc.discovery.token_endpoint) || tokenEndpoint;
+      userinfoEndpoint = onHost(disc.discovery.userinfo_endpoint) || userinfoEndpoint;
     } catch {
       // Fallback to conventional endpoints
     }

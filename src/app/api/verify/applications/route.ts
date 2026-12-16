@@ -234,7 +234,7 @@ export async function POST(req: Request) {
     const isDemo = body.demoMode || body.tenantId === "__demo__";
     const endpointPrefix = body.endpointVersion || "/oidc/endpoint/default";
 
-    if (isSafeModeBlocked(req, isDemo)) {
+    if (isSafeModeBlocked(body.tenantId, Boolean(isDemo))) {
       return NextResponse.json(safeModeBlockedPayload(), {
         status: 403,
         headers: { "x-verify-upstream": "POST /v1.0/applications [BLOCKED: SAFE MODE]" },

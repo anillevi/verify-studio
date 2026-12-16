@@ -420,7 +420,7 @@ export function generateDiffMarkdownReport(
   target: TenantConfigSnapshot
 ): string {
   const lines: string[] = [
-    `# IBM Security Verify Config Drift Report`,
+    `# IBM Verify Config Drift Report`,
     ``,
     `- **Source (Desired):** ${source.sourceLabel} (\`${source.tenantUrl}\`)`,
     `- **Target (Compared):** ${target.sourceLabel} (\`${target.tenantUrl}\`)`,
@@ -440,7 +440,7 @@ export function generateDiffMarkdownReport(
   const labels: Record<SyncResourceKind, string> = {
     applications: "Applications (`/v1.0/applications`)",
     attributes: "Directory Attributes (`/v1.0/attributes`)",
-    accessPolicies: "Access Policies (`/v2.0/policy/access`)",
+    accessPolicies: "Access Policies (`/v5.0/policyvault/accesspolicy`)",
     apiClients: "API Clients (`/v1.0/apiclients`)",
   };
 
@@ -486,7 +486,7 @@ export function buildPromotionCurlPlan(
   );
 
   const lines: string[] = [
-    `# IBM Security Verify SaaS Promotion Plan (Dry-Run Script)`,
+    `# IBM Verify SaaS Promotion Plan (Dry-Run Script)`,
     `# Target Tenant: ${base}`,
     `# 1. Obtain an OAuth2 access token with Manage applications entitlement:`,
     `ACCESS_TOKEN="<paste-bearer-token-from-${base}/v1.0/endpoint/default/token>"`,

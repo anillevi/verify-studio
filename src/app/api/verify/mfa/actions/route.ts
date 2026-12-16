@@ -32,7 +32,7 @@ export async function POST(req: Request) {
 
     const isDemo = Boolean(body.demoMode) || body.tenantId === "__demo__" || !body.tenantId;
 
-    if (isSafeModeBlocked(req, isDemo)) {
+    if (isSafeModeBlocked(body.tenantId, Boolean(isDemo))) {
       return NextResponse.json(safeModeBlockedPayload(), {
         status: 403,
         headers: {
@@ -114,7 +114,7 @@ export async function POST(req: Request) {
         {
           ok: true,
           action: "unlock_user",
-          message: "Account unlocked and active status restored in IBM Security Verify.",
+          message: "Account unlocked and active status restored in IBM Verify.",
           isDemo: false,
         },
         {

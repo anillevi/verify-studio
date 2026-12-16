@@ -23,7 +23,7 @@ export async function PUT(
 
     const isDemo = Boolean(body.demoMode) || body.tenantId === "__demo__" || !body.tenantId;
 
-    if (isSafeModeBlocked(req, isDemo)) {
+    if (isSafeModeBlocked(body.tenantId, Boolean(isDemo))) {
       return NextResponse.json(safeModeBlockedPayload(), {
         status: 403,
         headers: {
@@ -75,7 +75,7 @@ export async function PUT(
       {
         messageId: apiErr?.messageId ?? "THEME_PUSH_FAILED",
         messageDescription:
-          apiErr?.messageDescription ?? "Unable to upload theme CSS to IBM Security Verify.",
+          apiErr?.messageDescription ?? "Unable to upload theme CSS to IBM Verify.",
       },
       {
         status: apiErr?.status ?? 502,

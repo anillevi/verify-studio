@@ -128,10 +128,11 @@ export async function GET(req: Request) {
       try {
         const res = await verifyApiRequest<Record<string, unknown>>(
           tenantId,
-          "/v1.0/functions"
+          "/v1.0/attributefunctions"
         );
         const list =
           (res.data?.functions as unknown[] | undefined) ??
+          (res.data?.attributeFunctions as unknown[] | undefined) ??
           (Array.isArray(res.data) ? res.data : []);
         functionsCount = list.length;
       } catch {

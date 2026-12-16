@@ -165,7 +165,7 @@ export async function GET(req: Request) {
         messageId: apiErr?.messageId ?? (isForbidden ? "MISSING_READ_REPORTS" : "VERIFY_EVENTS_ERROR"),
         messageDescription: isForbidden
           ? `IBM Verify returned HTTP 403 on GET /v1.0/events. Enable the "Read reports" (readReports) entitlement on your API Client in Security -> API Access.`
-          : apiErr?.messageDescription ?? "Failed to query IBM Security Verify audit events.",
+          : apiErr?.messageDescription ?? "Failed to query IBM Verify audit events.",
         raw: apiErr?.raw,
       },
       {

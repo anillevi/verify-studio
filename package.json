@@ -6,11 +6,14 @@
     "defaults"
   ],
   "scripts": {
-    "dev": "next dev --turbopack -p 10100",
+    "dev": "next dev --turbopack -H 127.0.0.1 -p 10100",
     "build": "next build",
-    "start": "next start -p 10100",
+    "start": "next start -H 127.0.0.1 -p 10100",
     "lint": "next lint",
-    "mcp:stdio": "node scripts/verify-mcp-stdio.mjs"
+    "mcp:stdio": "node scripts/verify-mcp-stdio.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.14",
@@ -31,6 +34,7 @@
     "tailwind-merge": "^3.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.1.11",
     "@types/node": "^22.15.30",
     "@types/react": "^19.1.8",
@@ -38,6 +42,7 @@
     "eslint": "^9.30.1",
     "eslint-config-next": "^15.3.5",
     "tailwindcss": "^4.1.11",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.7"
   }
 }

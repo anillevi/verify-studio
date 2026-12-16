@@ -20,11 +20,11 @@ export async function DELETE(
   const userId = searchParams.get("userId") ?? "";
   const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
 
-  if (isSafeModeBlocked(req, isDemo)) {
+  if (isSafeModeBlocked(tenantId, Boolean(isDemo))) {
     return NextResponse.json(safeModeBlockedPayload(), {
       status: 403,
       headers: {
-        "x-verify-upstream": `DELETE /v1.0/endpoint/default/grants/${grantId} [BLOCKED: SAFE MODE]`,
+        "x-verify-upstream": `DELETE /v1.0/appgrants/${grantId} [BLOCKED: SAFE MODE]`,
       },
     });
   }
@@ -44,14 +44,14 @@ export async function DELETE(
   try {
     const { headers } = await verifyApiRequest(
       tenantId,
-      `/v1.0/endpoint/default/grants/${encodeURIComponent(grantId)}`,
+      `/v1.0/appgrants/${encodeURIComponent(grantId)}`,
       { method: "DELETE" }
     );
     return NextResponse.json(
       { revoked: true, grantId, isDemo: false },
       {
         headers: buildVerifyProxyResponseHeaders(
-          `DELETE /v1.0/endpoint/default/grants/${grantId}`,
+          `DELETE /v1.0/appgrants/${grantId}`,
           headers
         ),
       }
@@ -67,7 +67,7 @@ export async function DELETE(
       {
         status: apiErr?.status ?? 502,
         headers: buildVerifyProxyResponseHeaders(
-          `DELETE /v1.0/endpoint/default/grants/${grantId}`,
+          `DELETE /v1.0/appgrants/${grantId}`,
           apiErr?.upstreamHeaders
         ),
       }

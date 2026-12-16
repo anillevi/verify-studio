@@ -115,7 +115,7 @@ function buildDemoAuthActivity(userId: string): UserAuthActivityRecord[] {
       type: "authentication",
       subtype: "fido2_passkey",
       result: "success",
-      applicationName: "IBM Security Verify",
+      applicationName: "IBM Verify",
       ip: "203.0.113.42",
       location: "Austin, US",
       correlationId: "CORR_ID-DEMO-USER-100",
@@ -225,7 +225,7 @@ export async function GET(
       try {
         const gRes = await verifyApiRequest<Record<string, unknown>>(
           tenantId,
-          `/v1.0/endpoint/default/grants?search=${encodeURIComponent(`userId="${id}"`)}`
+          `/v1.0/appgrants?search=${encodeURIComponent(`userId="${id}"`)}`
         );
         const rawGrants =
           (gRes.data?.grants as Record<string, unknown>[] | undefined) ??

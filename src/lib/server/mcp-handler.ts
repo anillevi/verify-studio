@@ -26,14 +26,14 @@ export const VERIFY_MCP_SERVER_INFO = {
   version: "1.0.0",
   protocolVersion: "2024-11-05",
   description:
-    "Local read-only Model Context Protocol server for IBM Security Verify (SaaS). Exposes tenant apps, attributes, audit events, posture checks, and token diagnostics without ever revealing raw API secrets.",
+    "Local read-only Model Context Protocol server for IBM Verify (SaaS). Exposes tenant apps, attributes, audit events, posture checks, and token diagnostics without ever revealing raw API secrets.",
 };
 
 export const VERIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "verify_list_tenants",
     description:
-      "List configured IBM Security Verify (SaaS) tenants in Verify Studio (metadata only — client secrets are never returned).",
+      "List configured IBM Verify (SaaS) tenants in Verify Studio (metadata only — client secrets are never returned).",
     readOnlyHint: true,
     inputSchema: {
       type: "object",
@@ -43,7 +43,7 @@ export const VERIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "verify_list_applications",
     description:
-      "List hydrated OIDC and SAML applications on an IBM Security Verify SaaS tenant (or __demo__), including client IDs, redirect URIs, grant types, and PKCE enforcement.",
+      "List hydrated OIDC and SAML applications on an IBM Verify SaaS tenant (or __demo__), including client IDs, redirect URIs, grant types, and PKCE enforcement.",
     readOnlyHint: true,
     inputSchema: {
       type: "object",
@@ -80,7 +80,7 @@ export const VERIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "verify_query_audit_events",
     description:
-      "Query IBM Security Verify audit events (GET /v1.0/events) over a recent lookback window to diagnose authentication, MFA, OIDC, or API failures.",
+      "Query IBM Verify audit events (GET /v1.0/events) over a recent lookback window to diagnose authentication, MFA, OIDC, or API failures.",
     readOnlyHint: true,
     inputSchema: {
       type: "object",
@@ -126,7 +126,7 @@ export const VERIFY_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "verify_get_oidc_discovery",
     description:
-      "Fetch the live OIDC discovery document (.well-known/openid-configuration) for a configured IBM Security Verify tenant.",
+      "Fetch the live OIDC discovery document (.well-known/openid-configuration) for a configured IBM Verify tenant.",
     readOnlyHint: true,
     inputSchema: {
       type: "object",

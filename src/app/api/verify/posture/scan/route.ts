@@ -285,7 +285,7 @@ export async function GET(req: Request) {
 
     // 3. Access Policies
     (async () => {
-      for (const ep of ["/v5.0/policy/auth", "/v2.0/policy/access", "/v1.0/policy/access"]) {
+      for (const ep of ["/v5.0/policyvault/accesspolicy", "/v2.0/policy/access", "/v1.0/policy/access"]) {
         try {
           const res = await verifyApiRequest<Record<string, unknown>>(tenantId, ep);
           if (!primaryHeaders) primaryHeaders = res.headers;

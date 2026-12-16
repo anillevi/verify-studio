@@ -46,8 +46,16 @@ interface StudioContextValue {
   // Environment & safety controls
   demoMode: boolean;
   setDemoMode: (enabled: boolean) => void;
+  /** True when the active live tenant is read-only on the server (default). */
   safeMode: boolean;
+  /** Arm read-only (lock) or request an unlock. Unlocking opens a reason dialog. */
   setSafeMode: (enabled: boolean) => void;
+  /** Server-side write-unlock details for the active tenant, if unlocked. */
+  safeModeUnlock: { reason: string; expiresAt: string } | null;
+  safeModeUnlockDialogOpen: boolean;
+  setSafeModeUnlockDialogOpen: (open: boolean) => void;
+  unlockTenantWrites: (reason: string, minutes: number) => Promise<{ ok: boolean; message?: string }>;
+  refreshSafeMode: () => Promise<void>;
   experienceMode: ExperienceMode;
   setExperienceMode: (mode: ExperienceMode) => void;
   theme: "dark" | "light";
@@ -84,7 +92,6 @@ const STORAGE_KEYS = {
   demoMode: "verify-studio:demo-mode",
   activeTenantId: "verify-studio:active-tenant-id",
   compareTenantId: "verify-studio:compare-tenant-id",
-  safeMode: "verify-studio:safe-mode",
   colorScheme: "color-scheme",
 };
 
@@ -94,7 +101,10 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [activeTenantId, setActiveTenantIdState] = useState<string | null>(null);
   const [compareTenantId, setCompareTenantIdState] = useState<string | null>(null);
   const [demoMode, setDemoModeState] = useState<boolean>(true);
-  const [safeMode, setSafeModeState] = useState<boolean>(false);
+  // Live tenants are read-only until the server grants a time-boxed unlock.
+  const [safeMode, setSafeModeState] = useState<boolean>(true);
+  const [safeModeUnlock, setSafeModeUnlock] = useState<{ reason: string; expiresAt: string } | null>(null);
+  const [safeModeUnlockDialogOpen, setSafeModeUnlockDialogOpen] = useState(false);
   const [experienceMode, setExperienceModeState] = useState<ExperienceMode>("standard");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
@@ -166,9 +176,6 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const savedCompareId = localStorage.getItem(STORAGE_KEYS.compareTenantId);
       if (savedCompareId) setCompareTenantIdState(savedCompareId);
 
-      const savedSafe = localStorage.getItem(STORAGE_KEYS.safeMode);
-      if (savedSafe === "true") setSafeModeState(true);
-
       const savedScheme = localStorage.getItem(STORAGE_KEYS.colorScheme);
       applyTheme(savedScheme === "light" ? "light" : "dark");
     } catch {
@@ -219,21 +226,13 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       setActiveTenantIdState(id);
       if (id) {
         setDemoModeState(false);
-        // Automatically arm Read-Only Safe Mode whenever switching to a Prod tenant
-        const target = tenants.find((t) => t.id === id);
-        if (target?.environment === "Prod") {
-          setSafeModeState(true);
-          try {
-            localStorage.setItem(STORAGE_KEYS.safeMode, "true");
-          } catch {}
-        }
         try {
           localStorage.setItem(STORAGE_KEYS.activeTenantId, id);
           localStorage.setItem(STORAGE_KEYS.demoMode, "false");
         } catch {}
       }
     },
-    [tenants]
+    []
   );
 
   const setCompareTenantId = useCallback((id: string | null) => {
@@ -251,12 +250,77 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
-  const setSafeMode = useCallback((enabled: boolean) => {
-    setSafeModeState(enabled);
+  const liveTenantId = demoMode
+    ? null
+    : (tenants.find((t) => t.id === activeTenantId) ?? tenants[0])?.id ?? null;
+
+  const applySafeStatus = useCallback(
+    (status: { readOnly?: boolean; unlock?: { reason: string; expiresAt: string } } | null) => {
+      const readOnly = status?.readOnly !== false;
+      setSafeModeState(readOnly);
+      setSafeModeUnlock(!readOnly && status?.unlock ? { reason: status.unlock.reason, expiresAt: status.unlock.expiresAt } : null);
+    },
+    []
+  );
+
+  const refreshSafeMode = useCallback(async () => {
+    if (!liveTenantId) {
+      applySafeStatus({ readOnly: true });
+      return;
+    }
     try {
-      localStorage.setItem(STORAGE_KEYS.safeMode, String(enabled));
-    } catch {}
-  }, []);
+      const res = await fetch(`/api/safe-mode?tenantId=${encodeURIComponent(liveTenantId)}`, { cache: "no-store" });
+      applySafeStatus(res.ok ? await res.json() : { readOnly: true });
+    } catch {
+      applySafeStatus({ readOnly: true });
+    }
+  }, [liveTenantId, applySafeStatus]);
+
+  // Sync with the server whenever the live tenant changes, and re-check periodically
+  // so an expired unlock re-arms read-only in the UI.
+  useEffect(() => {
+    void refreshSafeMode();
+    const timer = window.setInterval(() => void refreshSafeMode(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [refreshSafeMode]);
+
+  const postSafeMode = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (!liveTenantId) return { ok: false, message: "No live tenant selected." };
+      try {
+        const res = await fetch("/api/safe-mode", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tenantId: liveTenantId, ...payload }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          return { ok: false, message: data?.messageDescription ?? `HTTP ${res.status}` };
+        }
+        applySafeStatus(data);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, message: err instanceof Error ? err.message : "Network error" };
+      }
+    },
+    [liveTenantId, applySafeStatus]
+  );
+
+  const setSafeMode = useCallback(
+    (enabled: boolean) => {
+      if (enabled) {
+        void postSafeMode({ action: "lock" });
+      } else {
+        setSafeModeUnlockDialogOpen(true);
+      }
+    },
+    [postSafeMode]
+  );
+
+  const unlockTenantWrites = useCallback(
+    (reason: string, minutes: number) => postSafeMode({ action: "unlock", reason, minutes }),
+    [postSafeMode]
+  );
 
   const setExperienceMode = useCallback((mode: ExperienceMode) => {
     setExperienceModeState(mode);
@@ -343,6 +407,11 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
         setDemoMode,
         safeMode,
         setSafeMode,
+        safeModeUnlock,
+        safeModeUnlockDialogOpen,
+        setSafeModeUnlockDialogOpen,
+        unlockTenantWrites,
+        refreshSafeMode,
         experienceMode,
         setExperienceMode,
         theme,

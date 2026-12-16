@@ -155,7 +155,7 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     verifyApis: [
       "GET /v1.0/applications",
       "GET /v1.0/attributes",
-      "GET /v5.0/policy/auth",
+      "GET /v5.0/policyvault/accesspolicy",
       "GET /v1.0/apiclients",
     ],
     requiredPermissions: ["Read applications", "Read attributes", "Read access policies", "Read API clients"],
@@ -178,7 +178,7 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     verifyApis: [
       "GET /v1.0/applications",
       "GET /v1.0/apiclients",
-      "GET /v5.0/policy/auth",
+      "GET /v5.0/policyvault/accesspolicy",
       "GET /v1.0/events",
     ],
     requiredPermissions: ["Read applications", "Read API clients", "Read access policies", "Read reports"],
@@ -196,7 +196,7 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     iconName: "Cpu",
     tagline: "Read-only Model Context Protocol (JSON-RPC 2.0) server & interactive tool playground.",
     complementValue:
-      "Connect Claude, Cursor, Antigravity, or VS Code to your IBM Security Verify SaaS tenant safely — AI agents can inspect apps, audit events, posture scores, and tokens without ever accessing client secrets.",
+      "Connect Claude, Cursor, Antigravity, or VS Code to your IBM Verify SaaS tenant safely — AI agents can inspect apps, audit events, posture scores, and tokens without ever accessing client secrets.",
     verifyApis: [
       "POST /api/mcp (JSON-RPC 2.0 Streamable HTTP)",
       "stdio bridge (scripts/verify-mcp-stdio.mjs)",
@@ -221,7 +221,7 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     verifyApis: [
       "GET /v2.0/Users",
       "GET /v2.0/Groups",
-      "GET/DELETE /v1.0/endpoint/default/grants",
+      "GET/DELETE /v1.0/appgrants",
     ],
     requiredPermissions: ["Read users", "Read groups", "Manage user sessions"],
     verifyAdminPath: "/ui/admin/users-and-groups",
@@ -319,7 +319,7 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     tagline: "Real-time expression evaluator & test harness for Verify CELx attribute functions.",
     complementValue:
       "Lets admins write and unit-test CELx transformations against real Cloud Directory user JSON payloads before wiring them into OIDC claims, SAML assertions, or access policies.",
-    verifyApis: ["GET /v1.0/attributes", "GET /v1.0/functions"],
+    verifyApis: ["GET /v1.0/attributes", "GET /v1.0/attributefunctions"],
     requiredPermissions: ["Read attributes", "Manage attribute functions"],
     verifyAdminPath: "/ui/admin/directory/attributes",
     mutatesTenant: false,

@@ -333,7 +333,7 @@ export function VerifySyncWorkbench() {
             Verify Sync — Tenant Diff &amp; Drift Detection
           </h1>
           <p className="text-[14px] text-muted-foreground max-w-2xl">
-            Compare IBM Security Verify SaaS applications, directory attributes, access policies,
+            Compare IBM Verify SaaS applications, directory attributes, access policies,
             and API client entitlements across tenants or against a saved GitOps snapshot.
           </p>
         </div>
@@ -384,7 +384,7 @@ export function VerifySyncWorkbench() {
           <div className="space-y-1">
             <p className="font-semibold">How Verify Sync catches silent production drift</p>
             <p>
-              IBM Security Verify Admin Console only inspects one tenant at a time. Verify Sync
+              IBM Verify Admin Console only inspects one tenant at a time. Verify Sync
               fetches read-only snapshots from two environments (or one live tenant + an exported
               JSON baseline), strips volatile tenant IDs and secrets, and highlights semantic
               configuration drift — flagging security-sensitive mismatches like missing PKCE or

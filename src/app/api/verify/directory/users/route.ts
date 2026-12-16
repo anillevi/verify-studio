@@ -62,7 +62,7 @@ export async function GET(req: Request) {
         ? (data.Resources as Record<string, unknown>[])
         : [];
 
-      // IBM Security Verify's GET /v2.0/Groups list endpoint omits members until
+      // IBM Verify's GET /v2.0/Groups list endpoint omits members until
       // each group is hydrated via GET /v2.0/Groups/{id}?memberAttributes=...
       const memberAttributes = [
         "userName",

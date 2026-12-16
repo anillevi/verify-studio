@@ -27,7 +27,7 @@ const CLAIM_META: Record<
     scope: "openid",
   },
   iss: {
-    plainEnglish: "Exact IBM Security Verify issuer URL that signed this token.",
+    plainEnglish: "Exact IBM Verify issuer URL that signed this token.",
     verifySource: "Verify OIDC Endpoint",
     scope: "openid",
   },
@@ -381,7 +381,7 @@ async function inspectJwtToken(
       title: `Valid ${signatureVerification.algorithm ?? "JWT"} Signature`,
       explanation: `Matched key ID (kid) "${signatureVerification.kid ?? "default"}" in Verify JWKS.`,
       whyItMatters:
-        "Proves IBM Security Verify minted this token and no claims were altered in transit.",
+        "Proves IBM Verify minted this token and no claims were altered in transit.",
     });
   } else if (signatureVerification.status === "invalid") {
     diagnostics.push({
@@ -531,7 +531,7 @@ function inspectOpaqueToken(raw: string, requestedScopes?: string[]): XRayInspec
       explanation:
         "This token does not contain 3 dot-separated Base64URL JWT segments—it is an opaque reference string.",
       whyItMatters:
-        "IBM Security Verify issues opaque access tokens by default to avoid exposing internal claims to clients. Resource servers cannot decode them locally.",
+        "IBM Verify issues opaque access tokens by default to avoid exposing internal claims to clients. Resource servers cannot decode them locally.",
       fix: "Either validate it server-side via POST {tenant}/oidc/endpoint/default/introspect, OR enable JWT Access Tokens in IBM Verify (Application -> Sign-On -> Access Token Format: JWT).",
     },
   ];

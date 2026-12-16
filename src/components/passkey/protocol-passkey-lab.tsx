@@ -701,7 +701,7 @@ export function ProtocolPasskeyLab() {
               </CardTitle>
               <CardDescription>
                 Design zero-trust service-to-service delegation (<code className="font-mono">act</code>{" "}
-                claim chain) or impersonation exchanges against IBM Security Verify.
+                claim chain) or impersonation exchanges against IBM Verify.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

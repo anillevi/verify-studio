@@ -63,7 +63,7 @@ export async function DELETE(
   const tenantId = searchParams.get("tenantId");
   const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
 
-  if (isSafeModeBlocked(req, isDemo)) {
+  if (isSafeModeBlocked(tenantId, Boolean(isDemo))) {
     return NextResponse.json(safeModeBlockedPayload(), {
       status: 403,
       headers: {
@@ -112,7 +112,7 @@ export async function DELETE(
       {
         messageId: apiErr?.messageId ?? "DELETE_FAILED",
         messageDescription:
-          apiErr?.messageDescription ?? "Failed to delete application from IBM Security Verify.",
+          apiErr?.messageDescription ?? "Failed to delete application from IBM Verify.",
         raw: apiErr?.raw,
       },
       {

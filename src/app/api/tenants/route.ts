@@ -58,6 +58,10 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ tenant }, { status: 201 });
   } catch (err) {
+    const urlErr = err as { messageId?: string; messageDescription?: string };
+    if (urlErr?.messageId === "TENANT_URL_NOT_ALLOWED") {
+      return NextResponse.json(urlErr, { status: 400 });
+    }
     return NextResponse.json(
       {
         messageId: "STORE_WRITE_ERROR",

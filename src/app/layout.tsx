@@ -19,9 +19,9 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Verify Studio · IBM Security Verify SaaS Workbench",
+  title: "Verify Studio · IBM Verify SaaS Workbench",
   description:
-    "Local-first OIDC & SAML onboarding wizard and Token X-Ray debugger for IBM Security Verify (SaaS).",
+    "Local-first OIDC & SAML onboarding wizard and Token X-Ray debugger for IBM Verify (SaaS).",
 };
 
 const THEME_INIT_SCRIPT = `

@@ -127,7 +127,7 @@ export async function studioFetch(
     const upstreamPath =
       res.headers.get("x-verify-upstream") || verifyLabel || input.split("?")[0];
 
-    // Prefer real IBM Security Verify upstream response headers (corrid, x-ratelimit-*, etc.)
+    // Prefer real IBM Verify upstream response headers (corrid, x-ratelimit-*, etc.)
     // when forwarded by our proxy; fall back to local proxy headers for Demo/local routes.
     let responseHeaders = redactHeaders(res.headers);
     const upstreamRaw = res.headers.get("x-verify-upstream-headers");

@@ -318,7 +318,7 @@ export function OnboardingWizard() {
           status: res.status,
           messageId: data.messageId,
           messageDescription:
-            data.messageDescription || "IBM Security Verify rejected the application payload.",
+            data.messageDescription || "IBM Verify rejected the application payload.",
         });
         return;
       }
@@ -598,7 +598,7 @@ export function OnboardingWizard() {
             <CardHeader className="pb-3">
               <CardTitle>Application Identity</CardTitle>
               <CardDescription>
-                Basic metadata shown in IBM Security Verify Admin Console and App Launchpad.
+                Basic metadata shown in IBM Verify Admin Console and App Launchpad.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">

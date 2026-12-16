@@ -362,7 +362,7 @@ export function TenantManager() {
             Verify Studio Workbench
           </h1>
           <p className="text-sm text-muted-foreground max-w-[62ch] leading-relaxed">
-            Local-first engineering tools for IBM Security Verify (SaaS). Provision applications,
+            Local-first engineering tools for IBM Verify (SaaS). Provision applications,
             inspect tokens, and manage tenants without leaving your keyboard.
           </p>
         </div>
@@ -927,7 +927,7 @@ export function TenantManager() {
               Workbench tool directory ({activeModules.length})
             </h2>
             <p className="text-[13px] text-muted-foreground leading-relaxed">
-              All {activeModules.length} IBM Security Verify SaaS modules wired into Safe Mode
+              All {activeModules.length} IBM Verify SaaS modules wired into Safe Mode
               guardrails and the <code className="font-mono text-foreground">Cmd+K</code> bus.
             </p>
           </div>
@@ -1060,7 +1060,7 @@ export function TenantManager() {
           <DialogHeader>
             <DialogTitle>{form.id ? "Edit Verify tenant" : "Connect IBM Verify tenant"}</DialogTitle>
             <DialogDescription className="text-[13px]">
-              Create an API Client in IBM Security Verify Admin Console (Security → API Access) with{" "}
+              Create an API Client in IBM Verify Admin Console (Security → API Access) with{" "}
               <code className="font-mono">Manage applications</code> and{" "}
               <code className="font-mono">Read attributes</code>.
             </DialogDescription>
@@ -1197,7 +1197,7 @@ function ConnectionResultBanner({ result }: { result: ConnectionTestResult }) {
       <div className="flex items-center justify-between gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
         <span className="flex items-center gap-1.5">
           <CheckCircle2 className="h-4 w-4" />
-          Connected to IBM Security Verify
+          Connected to IBM Verify
         </span>
         <span className="font-mono text-xs tabular-nums">{result.latencyMs} ms</span>
       </div>

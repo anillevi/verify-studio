@@ -6,6 +6,12 @@ import type {
 } from "@/lib/types";
 import { normalizeTenantUrl } from "@/lib/utils";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
+import { assertAllowedTenantUrl, validateTenantUrl } from "@/lib/tenant-url";
+import {
+  assertTenantWritable,
+  isTenantWritable,
+  safeModeBlockedPayload as serverSafeModeBlockedPayload,
+} from "@/lib/server/safe-mode";
 
 interface CachedToken {
   accessToken: string;
@@ -32,21 +38,23 @@ export function clearCachedToken(tenantId: string): void {
 }
 
 /**
- * Server-side Safe Mode guardrail for all mutating Verify API routes.
- * Blocks writes on live tenants when the user has Read-Only Safe Mode armed.
+ * Server-authoritative Safe Mode check for mutating routes.
+ * Live tenants are read-only unless a time-boxed write unlock is active on the
+ * server (see src/lib/server/safe-mode.ts). Client headers are ignored.
+ * verifyApiRequest() also enforces this for every non-GET call as a backstop.
  */
-export function isSafeModeBlocked(req: Request, isDemo: boolean): boolean {
+export function isSafeModeBlocked(
+  tenantIdOrReq: string | null | undefined | Request,
+  isDemo: boolean
+): boolean {
   if (isDemo) return false;
-  return req.headers.get("x-verify-safe-mode") === "true";
+  const tenantId = typeof tenantIdOrReq === "string" ? tenantIdOrReq : null;
+  if (!tenantId) return true;
+  return !isTenantWritable(tenantId);
 }
 
 export function safeModeBlockedPayload(): VerifyApiErrorPayload {
-  return {
-    status: 403,
-    messageId: "SAFE_MODE_READ_ONLY",
-    messageDescription:
-      "Read-Only Safe Mode is active for this live tenant. Unlock Safe Mode in the top bar before mutating tenant configuration.",
-  };
+  return serverSafeModeBlockedPayload();
 }
 
 const REDACTED_UPSTREAM_HEADER_RE = /^(set-cookie|cookie|authorization|proxy-authorization)$/i;
@@ -64,7 +72,7 @@ export function extractSafeUpstreamHeaders(headers?: Headers): Record<string, st
 }
 
 /**
- * Attaches IBM Security Verify's real upstream response headers (including corrid,
+ * Attaches IBM Verify's real upstream response headers (including corrid,
  * x-global-transaction-id, x-ratelimit-*, etc.) so the Cmd+J Activity Inspector
  * displays upstream Verify headers rather than Next.js proxy headers.
  */
@@ -177,7 +185,7 @@ export async function fetchClientCredentialsToken(params: {
   tokenEndpoint: string;
   upstreamHeaders?: Record<string, string>;
 }> {
-  const baseUrl = normalizeTenantUrl(params.tenantUrl);
+  const baseUrl = assertAllowedTenantUrl(normalizeTenantUrl(params.tenantUrl));
   const tokenEndpoint = `${baseUrl}/v1.0/endpoint/default/token`;
 
   if (params.cacheKey && !params.forceRefresh) {
@@ -251,7 +259,7 @@ export async function fetchOidcDiscovery(tenantUrl: string): Promise<{
   discovery: OidcDiscoveryDoc;
   discoveryEndpoint: string;
 }> {
-  const baseUrl = normalizeTenantUrl(tenantUrl);
+  const baseUrl = assertAllowedTenantUrl(normalizeTenantUrl(tenantUrl));
   const primary = `${baseUrl}/oidc/endpoint/default/.well-known/openid-configuration`;
   const fallback = `${baseUrl}/v1.0/endpoint/default/.well-known/openid-configuration`;
 
@@ -282,7 +290,17 @@ export async function testVerifyTenantConnection(params: {
   clientSecret: string;
   cacheKey?: string;
 }): Promise<ConnectionTestResult & { upstreamHeaders?: Record<string, string> }> {
-  const baseUrl = normalizeTenantUrl(params.tenantUrl);
+  const urlCheck = validateTenantUrl(params.tenantUrl);
+  if (!urlCheck.ok) {
+    return {
+      ok: false,
+      latencyMs: 0,
+      tokenEndpoint: "",
+      scopes: [],
+      error: { status: 400, messageId: "TENANT_URL_NOT_ALLOWED", messageDescription: urlCheck.reason },
+    };
+  }
+  const baseUrl = urlCheck.url;
   const tokenEndpoint = `${baseUrl}/v1.0/endpoint/default/token`;
   const started = performance.now();
 
@@ -360,6 +378,9 @@ export async function verifyApiRequest<T = unknown>(
     throw err;
   }
 
+  // Central Safe Mode backstop: no write reaches a live tenant without a server-side unlock.
+  assertTenantWritable(tenant.id, init?.method);
+
   const token = await fetchClientCredentialsToken({
     tenantUrl: tenant.tenantUrl,
     clientId: tenant.clientId,
@@ -367,7 +388,7 @@ export async function verifyApiRequest<T = unknown>(
     cacheKey: tenant.id,
   });
 
-  const url = `${normalizeTenantUrl(tenant.tenantUrl)}${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
+  const url = `${assertAllowedTenantUrl(normalizeTenantUrl(tenant.tenantUrl))}${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
   const res = await fetch(url, {
     ...init,
     headers: {

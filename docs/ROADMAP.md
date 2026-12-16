@@ -77,7 +77,19 @@ Cross-cutting assets:
 
 Each phase has an **exit criterion**. Modules are done **one at a time** using the same *Module Upgrade Checklist* (§4).
 
-### Phase 0 — Safety & truth foundation (blocker; ~1–1.5 weeks)
+### Phase 0 — Safety & truth foundation ✅ (done on branch `feat/phase0-hardening`)
+
+**Status:**
+- ✅ Baseline committed (`chore/baseline-import`).
+- ✅ Server-authoritative Safe Mode: read-only by default, time-boxed unlock with a reason, enforced in `verifyApiRequest()`; unlock dialog in the UI.
+- ✅ Local API guard: loopback Host, Origin/Sec-Fetch-Site checks, JSON-only writes, local API token for non-browser clients (MCP bridge updated); dev/start bound to 127.0.0.1.
+- ✅ Tenant URL allow-list (+ discovered OIDC endpoints must stay on the tenant host).
+- ✅ Verify API manifest; fixed paths: access policies → `/v5.0/policyvault/accesspolicy`, attribute functions → `/v1.0/attributefunctions`, OIDC grants → `/v1.0/appgrants` (docs mark it deprecated).
+- ✅ Vitest (52 unit tests), Playwright (19 E2E: smoke for all 13 routes, CSRF/guard, Safe Mode UI), GitHub Actions CI.
+- ✅ UI copy renamed to "IBM Verify".
+- ⏭ Carried forward: `npm audit` reports a high-severity postcss advisory bundled in next@15 (fix = Next 16 upgrade); route handlers still contain demo branches (Phase 1A); remaining unverified manifest entries (apps, attributes, SCIM, themes list, flows, FIDO2 RPs); MCP protocol upgrade (Phase 6.2).
+
+Original plan:
 1. **Version control**: commit the current tree on a feature branch; add `.gitattributes`; keep secrets ignored (already done).
 2. **Server-authoritative Safe Mode**: Safe Mode is stored *server-side* per tenant. Writes are denied unless the tenant is explicitly unlocked, with a TTL (e.g. 15 min) and a reason. Prod is always locked by default. Remove reliance on the client header.
 3. **Local API hardening** (`src/lib/server/guard.ts`):

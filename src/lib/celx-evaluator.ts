@@ -1,4 +1,4 @@
-// Safe, zero-eval recursive-descent CELx expression parser & evaluator for IBM Security Verify
+// Safe, zero-eval recursive-descent CELx expression parser & evaluator for IBM Verify
 
 type TokenType =
   | "NUMBER"

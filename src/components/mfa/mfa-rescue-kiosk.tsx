@@ -248,7 +248,7 @@ export function MfaRescueKiosk() {
   const copyTicketSummary = async () => {
     if (!caller) return;
     const summary = [
-      `## IBM Security Verify MFA Rescue Summary`,
+      `## IBM Verify MFA Rescue Summary`,
       `- **Caller:** ${caller.displayName} (\`${caller.userName}\`)`,
       `- **Tenant:** ${demoMode ? "Demo Tenant" : activeTenant?.label ?? "Verify Tenant"}`,
       `- **Account Status:** ${caller.locked ? "Locked" : caller.active ? "Active" : "Disabled"}`,
