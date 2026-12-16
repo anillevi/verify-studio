@@ -4,7 +4,9 @@
  * touch a live tenant.
  */
 import { findLearningItem, isPracticeItem } from "@/lib/learning/content";
-import { getSandboxState, type SandboxApp, type SandboxState } from "@/lib/server/sandbox/state";
+import { getSandboxState, HELPDESK_BOT_ID, type SandboxApp, type SandboxState } from "@/lib/server/sandbox/state";
+import { clientCanCall, describeEntitlement } from "@/lib/verify-api/entitlements";
+import { VERIFY_API } from "@/lib/verify-api/manifest";
 
 export interface CheckResult {
   id: string;
@@ -118,6 +120,48 @@ const CHECKS: Record<string, CheckFn> = {
       : { passed: false, detail: `Still using the password grant: ${bad.map((a) => a.name).join(", ")}` };
   },
 };
+
+function bot(s: SandboxState) {
+  return s.apiClients.find((c) => c.id === HELPDESK_BOT_ID);
+}
+
+function reportingReader(s: SandboxState) {
+  return s.apiClients.find((c) => c.createdByLearner && c.clientName.trim().toLowerCase() === "reporting reader");
+}
+
+const API_CLIENT_CHECKS: Record<string, CheckFn> = {
+  "bot-can-patch-users": (s) => {
+    const b = bot(s);
+    return b && clientCanCall(VERIFY_API.scimUserPatch, b.entitlements)
+      ? { passed: true }
+      : { passed: false, detail: `The bot holds: ${b?.entitlements.join(", ") || "(none)"}. None of them allows PATCH /v2.0/Users/{id}.` };
+  },
+  "bot-can-read-users": (s) => {
+    const b = bot(s);
+    return { passed: Boolean(b && clientCanCall(VERIFY_API.scimUsers, b.entitlements)), detail: b ? undefined : "The bot was deleted." };
+  },
+  "bot-no-high-risk": (s) => {
+    const risky = (bot(s)?.entitlements ?? []).filter((e) => describeEntitlement(e).highRisk);
+    return risky.length
+      ? { passed: false, detail: `High-risk entitlement(s) added: ${risky.join(", ")}. A narrower one also fixes the 403.` }
+      : { passed: true };
+  },
+  "lp-client-created": (s) =>
+    reportingReader(s) ? { passed: true } : { passed: false, detail: "No API client named 'Reporting Reader' created since the mission started." },
+  "lp-client-read-only": (s) => {
+    const c = reportingReader(s);
+    if (!c) return { passed: false };
+    const writes = c.entitlements.filter((e) => describeEntitlement(e).access !== "read");
+    return writes.length || !c.entitlements.length
+      ? { passed: false, detail: writes.length ? `Write entitlement(s): ${writes.join(", ")}` : "It has no entitlements at all." }
+      : { passed: true, detail: c.entitlements.join(", ") };
+  },
+  "lp-client-ip-pinned": (s) => {
+    const c = reportingReader(s);
+    return { passed: Boolean(c && c.ipFilters.length && (c.ipFilterOp ?? "allow") === "allow"), detail: c && !c.ipFilters.length ? "No IP allow-list." : undefined };
+  },
+};
+Object.assign(CHECKS, API_CLIENT_CHECKS);
 
 export function knownCheckIds(): string[] {
   return Object.keys(CHECKS);

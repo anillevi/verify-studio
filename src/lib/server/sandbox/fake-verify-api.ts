@@ -8,6 +8,7 @@
  * SANDBOX_ so they are never mistaken for real IBM Verify error codes.
  */
 import { buildDemoAuditEvents, DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/demo-crypto";
+import { handleApiClients } from "@/lib/server/sandbox/api-clients";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
 import {
   getSandboxState,
@@ -336,19 +337,9 @@ export function handleSandboxRequest(
     }
   }
 
-  if (path === "/v1.0/apiclients" && method === "GET") {
-    return ok(s, {
-      apiClients: s.apiClients.map((c) => ({
-        id: c.id,
-        clientId: c.id,
-        clientName: c.clientName,
-        description: c.description,
-        enabled: c.enabled,
-        entitlements: c.entitlements,
-        ipFilterOp: { ipFilters: c.ipFilters },
-        created: c.created,
-      })),
-    });
+  if (seg[0] === "v1.0" && seg[1] === "apiclients") {
+    const r = handleApiClients(s, method, seg, json());
+    if (r) return done(r.status >= 400 ? err(s, r.status, String((r.data as Json).messageId), String((r.data as Json).messageDescription)) : ok(s, r.data, r.status));
   }
 
   if (path === "/v5.0/policyvault/accesspolicy" && method === "GET") {

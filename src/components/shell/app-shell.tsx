@@ -103,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }
               }}
             >
-              <SelectTrigger className="h-8 w-full min-w-[125px] max-w-[225px] text-[13px] bg-card border-border-strong">
+              <SelectTrigger aria-label="Active tenant" className="h-8 w-full min-w-[125px] max-w-[225px] text-[13px] bg-card border-border-strong">
                 <SelectValue placeholder="Select Verify tenant..." />
               </SelectTrigger>
               <SelectContent>
@@ -256,7 +256,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setActivityDrawerOpen(!activityDrawerOpen)}
             className="hidden sm:inline-flex h-8 px-2 text-[13px] gap-1 tabular-nums"
             title="Toggle Verify API Activity Log (Cmd+J)"
-            aria-label="Toggle Verify API Activity Log"
+            aria-label={`Toggle Verify API Activity Log${apiActivity.length > 0 ? ` ${apiActivity.length}` : ""}`}
           >
             <Activity className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" />
             {apiActivity.length > 0 ? <span>{apiActivity.length}</span> : null}

@@ -16,14 +16,19 @@ async function openItem(page: Page, itemId: string) {
       /* sandboxed frames */
     }
   });
-  await page.goto("/learn");
+  await page.goto(`/learn${pathQuery(itemId)}`);
   await page.getByTestId(`learning-nav-${itemId}`).click();
   await page.getByTestId("learning-start").click();
   await expect(page.getByTestId("learning-check")).toBeEnabled();
 }
 
+const GOVERNANCE_ITEMS = ["lab-missing-entitlement", "m-least-privilege-client", "quiz-api-clients"];
+function pathQuery(itemId: string) {
+  return GOVERNANCE_ITEMS.includes(itemId) ? "?path=governance-security" : "";
+}
+
 async function expectCheck(page: Page, itemId: string, passed: boolean) {
-  await page.goto("/learn");
+  await page.goto(`/learn${pathQuery(itemId)}`);
   await page.getByTestId(`learning-nav-${itemId}`).click();
   await page.getByTestId("learning-check").click();
   if (passed) await expect(page.getByTestId("learning-passed")).toBeVisible();
@@ -104,4 +109,42 @@ test("quiz: missed concept lands in the review queue", async ({ page }) => {
   expect(stored.reviews.pkce.intervalDays).toBe(1);
   expect(stored.reviews.pkce.repetitions).toBe(0);
   expect(stored.items["quiz-admin-101"].status).toBe("completed");
+});
+
+async function radixTab(page: Page, name: RegExp | string) {
+  await page.getByRole("tab", { name }).click();
+}
+
+test("lab: 403 — add the missing entitlement to the helpdesk bot", async ({ page }) => {
+  await openItem(page, "lab-missing-entitlement");
+  await page.goto("/");
+  const panel = page.getByTestId("api-clients-panel");
+  await radixTab(page, "Why 403?");
+  await panel.getByTestId("gap-client").selectOption({ label: "Helpdesk Unlock Bot" });
+  await expect(panel.locator('[data-gap-endpoint="scimUserPatch"][data-ok="false"]')).toContainText("403");
+
+  await radixTab(page, /Inventory/);
+  await panel.getByRole("button", { name: "Edit entitlements of Helpdesk Unlock Bot" }).click();
+  await panel.getByTestId("edit-entitlements-input").fill("readUsers, updateAnyUser");
+  await panel.getByTestId("edit-entitlements-save").click();
+  await expect(panel.locator('[data-api-client="Helpdesk Unlock Bot"]')).toContainText("updateAnyUser");
+
+  await radixTab(page, "Why 403?");
+  await panel.getByTestId("gap-client").selectOption({ label: "Helpdesk Unlock Bot" });
+  await expect(panel.locator('[data-gap-endpoint="scimUserPatch"]')).toHaveAttribute("data-ok", "true");
+  await expectCheck(page, "lab-missing-entitlement", true);
+});
+
+test("mission: least-privilege API client via the builder", async ({ page }) => {
+  await openItem(page, "m-least-privilege-client");
+  await page.goto("/");
+  const panel = page.getByTestId("api-clients-panel");
+  await radixTab(page, "Least-privilege builder");
+  await panel.getByTestId("lp-name").fill("Reporting Reader");
+  await panel.getByTestId("lp-task-directory-read").check();
+  await expect(panel.getByTestId("lp-entitlements")).toContainText("readUserGroups");
+  await panel.getByTestId("lp-ips").fill("203.0.113.0/24");
+  await panel.getByTestId("lp-create").click();
+  await expect(panel.getByTestId("api-client-created")).toContainText("Client secret");
+  await expectCheck(page, "m-least-privilege-client", true);
 });

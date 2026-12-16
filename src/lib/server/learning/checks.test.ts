@@ -33,7 +33,7 @@ describe("learning content", () => {
     const ids = LEARNING_PATHS.flatMap((p) => p.items.map((i) => i.id));
     expect(new Set(ids).size).toBe(ids.length);
     const known = new Set(knownCheckIds());
-    for (const item of ADMIN_101.items) {
+    for (const item of LEARNING_PATHS.flatMap((p) => p.items)) {
       expect(item.sources.length).toBeGreaterThan(0);
       if (isPracticeItem(item)) {
         for (const c of item.checks) expect(known.has(c.id), c.id).toBe(true);
@@ -43,7 +43,7 @@ describe("learning content", () => {
   });
 
   it("quiz answers exist and concept IDs resolve", () => {
-    for (const item of ADMIN_101.items) {
+    for (const item of LEARNING_PATHS.flatMap((p) => p.items)) {
       if (item.kind !== "quiz") continue;
       for (const q of item.questions) {
         expect(q.options.map((o) => o.id)).toContain(q.correct);
@@ -123,5 +123,40 @@ describe("auto-checks", () => {
   it("returns null for quizzes and unknown items", () => {
     expect(runChecks("quiz-admin-101")).toBeNull();
     expect(runChecks("nope")).toBeNull();
+  });
+});
+
+describe("API-client path checks", () => {
+  const putBot = (entitlements: string[]) =>
+    handleSandboxRequest(
+      "PUT",
+      "/v1.0/apiclients/demo-apic-helpdesk",
+      JSON.stringify({ clientName: "Helpdesk Unlock Bot", enabled: true, entitlements, ipFilterOp: "allow", ipFilters: ["198.51.100.20/32"] })
+    );
+
+  it("403 lab: narrow fix passes, high-risk fix and dropped read fail", () => {
+    start("lab-missing-entitlement");
+    expect(runChecks("lab-missing-entitlement")!.passed).toBe(false);
+    putBot(["readUsers", "manageUsers"]);
+    const risky = runChecks("lab-missing-entitlement")!;
+    expect(risky.passed).toBe(false);
+    expect(risky.results.find((r) => r.id === "bot-no-high-risk")!.passed).toBe(false);
+    putBot(["updateAnyUser"]);
+    expect(runChecks("lab-missing-entitlement")!.results.find((r) => r.id === "bot-can-read-users")!.passed).toBe(false);
+    putBot(["readUsers", "updateAnyUser"]);
+    expect(runChecks("lab-missing-entitlement")!.passed).toBe(true);
+  });
+
+  it("least-privilege mission: needs read-only rights and an IP allow-list", () => {
+    start("m-least-privilege-client");
+    const post = (b: Record<string, unknown>) => handleSandboxRequest("POST", "/v1.0/apiclients", JSON.stringify({ enabled: true, ...b }));
+    post({ clientName: "Reporting Reader", entitlements: ["readUserGroups", "manageGroups"] });
+    expect(runChecks("m-least-privilege-client")!.passed).toBe(false);
+    start("m-least-privilege-client");
+    post({ clientName: "Reporting Reader", entitlements: ["readUserGroups"] });
+    expect(runChecks("m-least-privilege-client")!.results.find((r) => r.id === "lp-client-ip-pinned")!.passed).toBe(false);
+    start("m-least-privilege-client");
+    post({ clientName: "Reporting Reader", entitlements: ["readUserGroups"], ipFilterOp: "allow", ipFilters: ["203.0.113.0/24"] });
+    expect(runChecks("m-least-privilege-client")!.passed).toBe(true);
   });
 });

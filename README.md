@@ -54,13 +54,19 @@ To connect a live IBM Verify tenant:
 - **Learn** (`/learn`): *Verify Admin 101* has missions, break/fix labs and a quiz. Do the work in the real modules; **Check my work** grades it against the practice tenant. Progress, hints and the spaced-review queue stay in your browser, and **Export progress** downloads a JSON report.
 - **Explain this call:** open the API Activity log (`Cmd+J`) and expand a call to see what it does, the entitlement it needs and its IBM doc page.
 
+## API clients & permissions (Phase 2.1)
+
+On the Workbench hub, **API clients & permissions** lists every API client with its entitlements and IP filter.
+- **Why 403?** pick a client and a task. It shows which Verify call would be refused and which entitlements would allow it, from each endpoint's IBM doc page.
+- **Least-privilege builder** pick tasks, get the smallest entitlement set and the exact `POST /v1.0/apiclients` body. Create it on the practice tenant, or on a live tenant after unlocking Safe Mode.
+
 ## Testing
 
 ```bash
 npm run typecheck   # TypeScript
 npm run lint        # ESLint
 npm test            # Vitest unit tests
-npm run test:e2e    # Playwright (uses installed Google Chrome; starts the dev server if needed)
+npm run test:e2e    # Playwright + axe accessibility checks (uses installed Google Chrome; starts the dev server if needed)
 ```
 
 ## Running Locally

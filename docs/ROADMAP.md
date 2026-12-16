@@ -141,6 +141,21 @@ Original plan:
 **Exit:** demo mode runs entirely from the sandbox; at least one complete learning path (Admin 101) with 3 missions, 2 labs and a quiz is playable end-to-end.
 
 ### Phase 2 — Core onboarding journey (one module at a time)
+
+**2.1 status ✅ (branch `feat/phase2-tenant-hub`):**
+- **Split**: `tenant-manager.tsx` went from 1,227 lines to 352 lines of state and handlers, plus 9 section components, each under 300 lines.
+- **Entitlements from the docs**: `src/lib/verify-api/entitlements.ts`. 26 entitlement ids and labels copied from docs.verify.ibm.com (2026-12-15). The manifest gained `entitlementsVerified`, and 10 endpoints now carry their documented entitlements: apiclients list/create/update, applications create/delete, SCIM Users list/patch, Groups, access policies and attribute functions. Any one entitlement is enough, as the docs say.
+- **Permission-gap checker** ("Why 403?"): pick an API client and a task to see which call would be refused and which entitlements would fix it, plus rights the task doesn't need.
+- **Least-privilege builder**: tasks → the minimal entitlement set (read before write, low-risk first, reusing one right where it covers several calls) → IP allow-list → the exact `POST /v1.0/apiclients` body. It creates the client through the server route, which honours Safe Mode, and Verify always generates the secret, which is shown once.
+- **Inventory**: entitlements are colour-coded (read / write / high-risk), with the IP filter status, plus an entitlement editor (`PUT /v1.0/apiclients/{clientId}`).
+- **Practice tenant**: `/v1.0/apiclients` GET/POST/PUT/DELETE follows the documented request schema (`src/lib/server/sandbox/api-clients.ts`). New scenario `missing-entitlement`.
+- **Learning**: new path *API clients & least privilege* (lab "403 — which permission is missing?", mission "Create a least-privilege API client", 4-question quiz). New concept `api_client_entitlements`. `/learn` has a path switcher (`?path=`).
+- **Accessibility**: axe (WCAG 2.1 AA, serious/critical) runs in E2E for `/` and `/learn`. Fixed: the unnamed tenant selector, the activity-log button name, the progress bar label, and step links that relied on colour.
+- **Tests**: 93 unit, 31 E2E.
+- ⏭️ **Carried forward**:
+  - entitlements for factors, events, grants, themes and flows (their doc slugs returned the generic page or 429);
+  - Posture Auditor still uses older undocumented ids like `manageApplications` (Phase 4.1);
+  - an explain-this-screen overlay for the hub.
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
 | 2.1 | **Tenant Hub & API Clients** (`/`) | Split `tenant-manager.tsx` (1,227 lines); permission-gap checker ("this module needs X, your client has Y"); least-privilege API client builder | *Tenants, API clients, permissions & tokens*; mission: create a least-privilege client; lab: "403 — which permission is missing?" |

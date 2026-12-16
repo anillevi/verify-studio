@@ -28,7 +28,10 @@ export interface SandboxApiClient {
   enabled: boolean;
   entitlements: string[];
   ipFilters: string[];
+  ipFilterOp?: "allow" | "deny";
   created?: string;
+  /** Created by the learner in this session (used by mission checks). */
+  createdByLearner?: boolean;
 }
 
 export interface SandboxPolicy {
@@ -74,7 +77,8 @@ export type SandboxScenarioId =
   | "locked-out-user"
   | "lost-mfa-device"
   | "ropc-enabled-app"
-  | "overprivileged-api-client";
+  | "overprivileged-api-client"
+  | "missing-entitlement";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -122,6 +126,13 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     injectedProblem:
       "'CI/CD Super Admin Automation' holds six manage-level entitlements and no IP filter.",
   },
+  {
+    id: "missing-entitlement",
+    title: "Missing API permission (403)",
+    summary: "Support ticket: the helpdesk bot can read users but its unlock call returns 403.",
+    injectedProblem:
+      "'Helpdesk Unlock Bot' holds only readUsers, so PATCH /v2.0/Users/{id} is forbidden.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -153,9 +164,12 @@ const OVERPRIVILEGED_CLIENT: SandboxApiClient = {
   clientName: "CI/CD Super Admin Automation",
   description: "Legacy Jenkins pipeline client",
   enabled: true,
+  // "manageApplications" and "manageIdentitySources" are kept for the Posture
+  // Auditor's older rule set (Phase 4.1 re-bases it on documented ids).
   entitlements: [
     "manageAPIClients",
     "manageUsers",
+    "manageAppAccessAdmin",
     "manageApplications",
     "manageGroups",
     "manageIdentitySources",
@@ -169,7 +183,7 @@ const SCOPED_CI_CLIENT: SandboxApiClient = {
   ...OVERPRIVILEGED_CLIENT,
   clientName: "CI/CD App Deployer",
   description: "Pipeline client limited to application management from the build network",
-  entitlements: ["manageApplications"],
+  entitlements: ["manageAppAccessAdmin"],
   ipFilters: ["10.20.0.0/16"],
 };
 
@@ -181,6 +195,19 @@ const SIEM_CLIENT: SandboxApiClient = {
   entitlements: ["readReports"],
   ipFilters: ["192.0.2.10/32", "192.0.2.11/32"],
   created: "2025-06-01T09:00:00.000Z",
+};
+
+export const HELPDESK_BOT_ID = "demo-apic-helpdesk";
+
+const HELPDESK_BOT: SandboxApiClient = {
+  id: HELPDESK_BOT_ID,
+  clientName: "Helpdesk Unlock Bot",
+  description: "ServiceNow integration that looks users up and unlocks accounts",
+  enabled: true,
+  entitlements: ["readUsers"],
+  ipFilters: ["198.51.100.20/32"],
+  ipFilterOp: "allow",
+  created: "2026-09-14T09:00:00.000Z",
 };
 
 function clone<T>(v: T): T {
@@ -270,6 +297,9 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       unlockMarcus(s);
       removeLostPhone(s);
       s.apiClients[0] = clone(OVERPRIVILEGED_CLIENT);
+      break;
+    case "missing-entitlement":
+      s.apiClients.push(clone(HELPDESK_BOT));
       break;
   }
   return s;

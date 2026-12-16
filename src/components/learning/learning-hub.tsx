@@ -9,13 +9,25 @@ import { PracticeItemRunner } from "@/components/learning/practice-item-runner";
 import { QuizRunner } from "@/components/learning/quiz-runner";
 import { useLearningProgress } from "@/components/learning/use-learning-progress";
 import { CONCEPTS } from "@/lib/concepts";
-import { ADMIN_101, LEARNING_PATHS, isPracticeItem } from "@/lib/learning/content";
+import { LEARNING_PATHS, isPracticeItem } from "@/lib/learning/content";
 import { dueReviews, exportProgressReport, reviewConcept } from "@/lib/learning/progress";
 import { cn } from "@/lib/utils";
 
-export function LearningHub() {
+const AVAILABLE_PATHS = LEARNING_PATHS.filter((p) => p.status === "available");
+
+export function LearningHub({ initialPathId }: { initialPathId?: string }) {
   const { progress, loaded, update, reset } = useLearningProgress();
-  const path = ADMIN_101;
+  const [pathId, setPathId] = useState(
+    AVAILABLE_PATHS.some((p) => p.id === initialPathId) ? initialPathId! : AVAILABLE_PATHS[0].id
+  );
+  const path = AVAILABLE_PATHS.find((p) => p.id === pathId) ?? AVAILABLE_PATHS[0];
+  const choosePath = (id: string) => {
+    setPathId(id);
+    setSelectedId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("path", id);
+    window.history.replaceState(null, "", url);
+  };
   const firstOpen = path.items.find((i) => progress.items[i.id]?.status !== "completed") ?? path.items[0];
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = path.items.find((i) => i.id === (selectedId ?? firstOpen.id)) ?? path.items[0];
@@ -62,6 +74,31 @@ export function LearningHub() {
         </div>
       </div>
 
+      <div role="tablist" aria-label="Learning paths" className="flex flex-wrap gap-1.5">
+        {AVAILABLE_PATHS.map((p) => {
+          const done = p.items.filter((i) => progress.items[i.id]?.status === "completed").length;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={p.id === path.id}
+              onClick={() => choosePath(p.id)}
+              data-testid={`learning-path-${p.id}`}
+              className={cn(
+                "rounded-md border px-3 py-1.5 text-[13px] font-medium cursor-pointer transition-colors",
+                p.id === path.id ? "border-primary bg-card" : "border-border text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {p.title}{" "}
+              <span className="text-xs text-muted-foreground">
+                {done}/{p.items.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="space-y-1.5" aria-label="Path progress">
         <div className="flex justify-between text-xs text-muted-foreground">
           <span data-testid="learning-progress-label">
@@ -72,6 +109,7 @@ export function LearningHub() {
         <div
           className="h-2 rounded-full bg-secondary overflow-hidden"
           role="progressbar"
+          aria-label={`${path.title} progress`}
           aria-valuemin={0}
           aria-valuemax={path.items.length}
           aria-valuenow={completed}

@@ -1,5 +1,6 @@
 import { LearningHub } from "@/components/learning/learning-hub";
 
-export default function LearnPage() {
-  return <LearningHub />;
+export default async function LearnPage({ searchParams }: { searchParams: Promise<{ path?: string }> }) {
+  const { path } = await searchParams;
+  return <LearningHub initialPathId={path} />;
 }

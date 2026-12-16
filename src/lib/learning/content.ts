@@ -328,11 +328,150 @@ export const ADMIN_101: LearningPath = {
   ],
 };
 
+export const GOVERNANCE_101: LearningPath = {
+  id: "governance-security",
+  title: "API clients & least privilege",
+  audience: "Admins who create or review API clients",
+  summary:
+    "Every tool and script that calls the Verify API is an API client with entitlements. Learn to read a 403, grant only what a task needs, and pin callers to known IPs.",
+  status: "available",
+  items: [
+    {
+      id: "lab-missing-entitlement",
+      kind: "lab",
+      title: "Lab: 403 — which permission is missing?",
+      minutes: 6,
+      scenario: "missing-entitlement",
+      ticket:
+        "INC-2207 · ServiceNow's 'Helpdesk Unlock Bot' finds users fine, but every unlock fails with HTTP 403. Fix the bot without giving it more than it needs.",
+      why: "A 403 from the Verify API almost always means the API client lacks an entitlement for that endpoint. Each endpoint's doc page lists the entitlements that allow it; any one of them is enough.",
+      steps: [
+        { text: "Open the hub's API clients panel and use 'Why 403?' with the bot and the 'Look up and unlock users' task.", href: "/" },
+        { text: "Note which call fails and which entitlements would allow it." },
+        { text: "Edit the bot's entitlements: add the narrowest one that works, and don't remove what it already uses." },
+        { text: "Run the check." },
+      ],
+      checks: [
+        { id: "bot-can-patch-users", label: "The bot can now call PATCH /v2.0/Users/{id}" },
+        { id: "bot-can-read-users", label: "It can still look users up (GET /v2.0/Users)" },
+        { id: "bot-no-high-risk", label: "No high-risk entitlement was added (e.g. manageUsers, manageAPIClients)" },
+      ],
+      hints: {
+        nudge: "Reading users and changing users are different permissions. Which call is the bot failing on?",
+        pointer: "PATCH /v2.0/Users/{id} accepts any one of six entitlements. Two are scoped narrower than 'Manage all users'.",
+        solution:
+          "API clients → Helpdesk Unlock Bot → Edit entitlements → add updateAnyUser (or manageUserStandardGroups) and keep readUsers → Save.",
+      },
+      adminConsolePath: "Security → API access → select the client → Edit → Entitlements",
+      takeaway:
+        "Read the endpoint's doc page for its entitlement list, then pick the narrowest. 'Manage all users' would also fix the 403, but a leaked bot secret could then create or delete anyone.",
+      sources: [
+        { label: "Verify API: Patch user (lists the entitlements)", url: `${DOCS}/reference/patchuser` },
+        { label: "Verify API: Update API client", url: `${DOCS}/reference/updateapiclient` },
+      ],
+    },
+    {
+      id: "m-least-privilege-client",
+      kind: "mission",
+      title: "Create a least-privilege API client",
+      minutes: 6,
+      scenario: "healthy",
+      why: "A new integration is the cheapest moment to get permissions right. Removing rights later breaks things; adding them later is easy.",
+      steps: [
+        { text: "Open the hub's API clients panel → Least-privilege builder.", href: "/" },
+        { text: "Name it 'Reporting Reader' and tick only 'Browse users and groups (read-only)'." },
+        { text: "Add an IP allow-list for the reporting server, e.g. 203.0.113.0/24." },
+        { text: "Create it, then run the check." },
+      ],
+      checks: [
+        { id: "lp-client-created", label: "You created an API client named 'Reporting Reader'" },
+        { id: "lp-client-read-only", label: "It holds only read entitlements" },
+        { id: "lp-client-ip-pinned", label: "It has an IP allow-list" },
+      ],
+      hints: {
+        nudge: "The builder works out the entitlements from the task. Your job is to pick the right task and add the IPs.",
+        pointer: "Only 'Browse users and groups (read-only)' should be ticked. Fill the IP box before creating.",
+        solution: "Builder → name 'Reporting Reader' → tick the read-only directory task → IPs 203.0.113.0/24 → Create API client.",
+      },
+      adminConsolePath: "Security → API access → Add API client",
+      takeaway:
+        "Start from the task, not from a list of checkboxes. Read-only rights plus an IP allow-list mean a leaked secret can't change your tenant or be used from elsewhere.",
+      sources: [{ label: "Verify API: Create API client (request schema)", url: `${DOCS}/reference/createapiclient` }],
+    },
+    {
+      id: "quiz-api-clients",
+      kind: "quiz",
+      title: "Check your understanding",
+      minutes: 3,
+      why: "Retrieval practice locks in what you just did.",
+      passMark: 3,
+      sources: [{ label: "Verify API: Get API clients", url: `${DOCS}/reference/getapiclients` }],
+      questions: [
+        {
+          id: "q-403",
+          prompt: "Your script gets HTTP 403 from GET /v1.0/apiclients but its token request succeeded. What's the most likely cause?",
+          options: [
+            { id: "a", text: "The client secret is wrong" },
+            { id: "b", text: "The API client lacks readAPIClients (or manageAPIClients)" },
+            { id: "c", text: "The tenant URL is wrong" },
+            { id: "d", text: "The access token has expired" },
+          ],
+          correct: "b",
+          explanation:
+            "A wrong secret fails at the token endpoint, and an expired token returns 401. A valid token that isn't allowed this endpoint gets 403: an entitlement is missing.",
+          conceptId: "api_client_entitlements",
+        },
+        {
+          id: "q-anyof",
+          prompt: "An endpoint's doc page says 'readUsers, or manageUsers, or …'. How many of these does a client need?",
+          options: [
+            { id: "a", text: "Any one of them" },
+            { id: "b", text: "All of them" },
+            { id: "c", text: "At least two, one read and one manage" },
+            { id: "d", text: "Only the first one listed works" },
+          ],
+          correct: "a",
+          explanation: "The docs list alternatives. Holding any one is enough, so choose the narrowest.",
+          conceptId: "api_client_entitlements",
+        },
+        {
+          id: "q-ip",
+          prompt: "What does an IP allow-list on an API client protect against?",
+          options: [
+            { id: "a", text: "A leaked client secret being used from an attacker's machine" },
+            { id: "b", text: "Users signing in from unknown countries" },
+            { id: "c", text: "Cross-site scripting in the admin console" },
+            { id: "d", text: "The client being given too many entitlements" },
+          ],
+          correct: "a",
+          explanation:
+            "IP filters apply to the API client's own calls. With an allow-list, a stolen secret only works from the listed addresses.",
+          conceptId: "api_client_ip_filter",
+        },
+        {
+          id: "q-blast",
+          prompt: "Why should one automation client not hold both manageAPIClients and manageUsers?",
+          options: [
+            { id: "a", text: "Verify rejects that combination" },
+            { id: "b", text: "A leaked secret could mint new admin clients and take over users — tenant-wide control" },
+            { id: "c", text: "It makes tokens expire faster" },
+            { id: "d", text: "It disables IP filtering" },
+          ],
+          correct: "b",
+          explanation:
+            "manageAPIClients lets the holder create more clients with any rights. Combined with user management, one leaked secret becomes full tenant takeover.",
+          conceptId: "nhi_blast_radius",
+        },
+      ],
+    },
+  ],
+};
+
 export const LEARNING_PATHS: LearningPath[] = [
   ADMIN_101,
+  GOVERNANCE_101,
   { id: "sso-engineer", title: "SSO Engineer", audience: "Admins connecting apps", summary: "OIDC and SAML in depth: claims, attribute mapping, token debugging.", status: "planned", items: [] },
   { id: "mfa-passwordless", title: "MFA & Passwordless", audience: "Admins rolling out MFA", summary: "Factors, access policies and passkeys.", status: "planned", items: [] },
-  { id: "governance-security", title: "Governance & Security", audience: "Security owners", summary: "API clients, least privilege, posture and drift.", status: "planned", items: [] },
   { id: "helpdesk-ops", title: "Helpdesk & Operations", audience: "Support teams", summary: "Lockouts, lost devices, and reading the event log.", status: "planned", items: [] },
   { id: "developer-integrations", title: "Developer Integrations", audience: "App developers", summary: "SDKs, APIs and the MCP server.", status: "planned", items: [] },
 ];

@@ -19,8 +19,13 @@ export interface VerifyApiEndpoint {
   method: HttpMethod;
   path: string;
   summary: string;
-  /** Entitlement identifiers as named in the Verify docs (e.g. readAccessPolicies). */
+  /**
+   * Entitlement identifiers as named in the Verify docs (e.g. readAccessPolicies).
+   * Any ONE of them is enough ("anyOf"), matching how the docs phrase it.
+   */
   entitlements: string[];
+  /** True when `entitlements` was copied from the doc page (empty = not yet known). */
+  entitlementsVerified?: boolean;
   docUrl: string;
   status: "verified" | "unverified";
   verifiedAt?: string;
@@ -36,6 +41,7 @@ export const VERIFY_API = {
     method: "GET",
     path: "/v5.0/policyvault/accesspolicy",
     summary: "List predefined and tenant-specific access policies (search, sort, pagination).",
+    entitlementsVerified: true,
     entitlements: ["readAccessPolicies", "manageAccessPolicies"],
     docUrl: `${DOCS}/listaccesspolicies`,
     status: "verified",
@@ -47,7 +53,8 @@ export const VERIFY_API = {
     method: "GET",
     path: "/v1.0/attributefunctions",
     summary: "List attribute functions configured for the tenant.",
-    entitlements: [],
+    entitlementsVerified: true,
+    entitlements: ["readAttributes", "manageAttributes"],
     docUrl: `${DOCS}/getallattributefunctions`,
     status: "verified",
     verifiedAt: "2026-05-21",
@@ -78,7 +85,8 @@ export const VERIFY_API = {
     method: "GET",
     path: "/v1.0/apiclients",
     summary: "List API clients (pagination= prefix, max limit 1000).",
-    entitlements: [],
+    entitlementsVerified: true,
+    entitlements: ["readAPIClients", "manageAPIClients"],
     docUrl: `${DOCS}/getapiclients`,
     status: "verified",
     verifiedAt: "2026-05-21",
@@ -88,7 +96,8 @@ export const VERIFY_API = {
     method: "DELETE",
     path: "/v1.0/applications/{applicationId}",
     summary: "Delete an application.",
-    entitlements: [],
+    entitlementsVerified: true,
+    entitlements: ["manageAppAccessAdmin"],
     docUrl: `${DOCS}/deleteapplication`,
     status: "verified",
     verifiedAt: "2026-05-21",
@@ -137,9 +146,11 @@ export const VERIFY_API = {
     method: "POST",
     path: "/v1.0/applications",
     summary: "Create an OIDC or SAML application.",
-    entitlements: [],
-    docUrl: `${DOCS}/application-access`,
-    status: "unverified",
+    entitlementsVerified: true,
+    entitlements: ["manageAppAccessAdmin"],
+    docUrl: `${DOCS}/createapplication`,
+    status: "verified",
+    verifiedAt: "2026-12-15",
   },
   attributesList: {
     id: "attributesList",
@@ -155,18 +166,22 @@ export const VERIFY_API = {
     method: "GET",
     path: "/v2.0/Users",
     summary: "SCIM 2.0 user search.",
-    entitlements: [],
-    docUrl: `${DOCS}/user-self-care-api`,
-    status: "unverified",
+    entitlementsVerified: true,
+    entitlements: ["readUserGroups", "manageUserGroups", "manageAllUserGroups", "manageUserStandardGroups", "readUsers", "readUsersGroupMembership", "readUsersStandardGroupMembership", "manageUsers", "manageUsersInStandardGroups"],
+    docUrl: `${DOCS}/getusers`,
+    status: "verified",
+    verifiedAt: "2026-12-15",
   },
   scimGroups: {
     id: "scimGroups",
     method: "GET",
     path: "/v2.0/Groups",
     summary: "SCIM 2.0 group search.",
-    entitlements: [],
-    docUrl: `${DOCS}/user-self-care-api`,
-    status: "unverified",
+    entitlementsVerified: true,
+    entitlements: ["readUserGroups", "manageUserGroups", "manageAllUserGroups", "manageUserStandardGroups", "readGroups", "readStandardGroups", "readGroupMembers", "readStandardGroupMembers", "manageGroups", "manageStandardGroups", "manageGroupMembers", "manageStandardGroupMembers"],
+    docUrl: `${DOCS}/getgroups`,
+    status: "verified",
+    verifiedAt: "2026-12-15",
   },
   themesList: {
     id: "themesList",
@@ -194,6 +209,40 @@ export const VERIFY_API = {
     entitlements: [],
     docUrl: `${DOCS}/authentication-factors-20`,
     status: "unverified",
+  },
+  apiClientCreate: {
+    id: "apiClientCreate",
+    method: "POST",
+    path: "/v1.0/apiclients",
+    summary: "Create an API client. Required body fields: clientName, enabled, entitlements. Omit clientSecret to have one generated.",
+    entitlementsVerified: true,
+    entitlements: ["manageAPIClients"],
+    docUrl: `${DOCS}/createapiclient`,
+    status: "verified",
+    verifiedAt: "2026-12-15",
+    notes: "ipFilterOp is 'allow' or 'deny' with an ipFilters list; null (the default) disables IP filtering.",
+  },
+  apiClientUpdate: {
+    id: "apiClientUpdate",
+    method: "PUT",
+    path: "/v1.0/apiclients/{clientId}",
+    summary: "Replace an API client's configuration, including its entitlements (204 on success).",
+    entitlementsVerified: true,
+    entitlements: ["manageAPIClients"],
+    docUrl: `${DOCS}/updateapiclient`,
+    status: "verified",
+    verifiedAt: "2026-12-15",
+  },
+  scimUserPatch: {
+    id: "scimUserPatch",
+    method: "PATCH",
+    path: "/v2.0/Users/{id}",
+    summary: "SCIM PATCH a user (e.g. unlock an account or change attributes).",
+    entitlementsVerified: true,
+    entitlements: ["manageUserGroups", "manageAllUserGroups", "manageUserStandardGroups", "updateAnyUser", "manageUsers", "manageUsersInStandardGroups"],
+    docUrl: `${DOCS}/patchuser`,
+    status: "verified",
+    verifiedAt: "2026-12-15",
   },
 } as const satisfies Record<string, VerifyApiEndpoint>;
 

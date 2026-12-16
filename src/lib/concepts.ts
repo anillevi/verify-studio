@@ -175,6 +175,17 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     inVerify:
       "A top Verify gotcha: new apps default to restricted access. Without setting 'All users and groups' or assigning specific users/groups, sign-in fails with 'Only entitled users can single sign-on to the application'.",
   },
+  api_client_entitlements: {
+    id: "api_client_entitlements",
+    term: "API Client Entitlements",
+    category: "Verify SaaS",
+    whatItIs:
+      "Named permissions (e.g. readUsers, manageAPIClients) attached to an API client. They decide which Verify REST endpoints the client's access token may call.",
+    whyItMatters:
+      "A call without a matching entitlement fails with 403. Granting more than a task needs widens the damage if the client secret leaks.",
+    inVerify:
+      "Set under Security → API access when creating or editing a client. Each endpoint's API reference page lists the entitlements that allow it; any one of them is enough.",
+  },
   endpoint_version: {
     id: "endpoint_version",
     term: "Verify Endpoint Prefix (/oidc vs /v1.0)",

@@ -144,7 +144,7 @@ export function PracticeItemRunner({
             <li key={i}>
               {s.text}{" "}
               {s.href ? (
-                <Link href={s.href} className="text-primary underline-offset-4 hover:underline">
+                <Link href={s.href} className="text-primary underline underline-offset-4">
                   Open →
                 </Link>
               ) : null}
