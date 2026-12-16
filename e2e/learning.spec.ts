@@ -27,6 +27,7 @@ const SSO_ITEMS = ["lab-redirect-mismatch", "lab-not-entitled", "lab-wrong-namei
 function pathQuery(itemId: string) {
   if (itemId.startsWith("lab-xray-") || itemId === "quiz-tokens") return "?path=debugging-tokens";
   if (itemId === "lab-scim-filters" || itemId === "quiz-scim") return "?path=directory-scim";
+  if (["lab-vishing-drills", "lab-passkey-stolen", "quiz-helpdesk"].includes(itemId)) return "?path=helpdesk-rescue";
   if (GOVERNANCE_ITEMS.includes(itemId)) return "?path=governance-security";
   return SSO_ITEMS.includes(itemId) ? "?path=sso-engineer" : "";
 }
@@ -39,15 +40,25 @@ async function expectCheck(page: Page, itemId: string, passed: boolean) {
   else await expect(page.locator('[data-passed="false"]').first()).toBeVisible();
 }
 
-async function verifyCaller(page: Page, name: string) {
+async function verifyCaller(page: Page, name: string, ticket = "INC-1043") {
   await page.goto("/mfa-rescue");
   await page.getByRole("button", { name: new RegExp(name) }).first().click();
-  // Wait for the caller's profile and authenticators to load before ticking the identity checks.
+  // Wait for the caller's profile and authenticators to load before recording verification.
   await expect(page.getByText(`Verify caller identity — ${name}`)).toBeVisible();
   await expect(page.getByText(/Enrolled MFA authenticators \(\d+\)/)).toBeVisible();
-  const boxes = page.locator('input[type="checkbox"]');
-  await expect(boxes).toHaveCount(3);
-  for (const cb of await boxes.all()) await cb.check();
+  await page.getByLabel(/Called back on the number in the HR record/).check();
+  await page.getByTestId("verification-ticket").fill(ticket);
+  await page.getByLabel("The caller confirmed which device is lost or broken").check();
+  await expect(page.getByTestId("caller-verification")).toHaveAttribute("data-verified", "true");
+}
+
+/** Two-step confirmation: the dialog shows the request, then Confirm runs it. */
+async function confirmRescue(page: Page, typedUserName?: string) {
+  const dialog = page.getByTestId("rescue-confirm");
+  await expect(dialog).toBeVisible();
+  if (typedUserName) await dialog.getByTestId("rescue-typed-name").fill(typedUserName);
+  await dialog.getByTestId("rescue-confirm-button").click();
+  await expect(dialog).toHaveCount(0);
 }
 
 test("mission: first OIDC app via the App Wizard", async ({ page }) => {
@@ -80,6 +91,8 @@ test("lab: locked-out user is unlocked in MFA Rescue", async ({ page }) => {
   await expectCheck(page, "lab-locked-out", false);
   await verifyCaller(page, "Marcus Chen");
   await page.getByRole("button", { name: "Unlock account" }).click();
+  await expect(page.getByTestId("rescue-request")).toContainText("PATCH /v2.0/Users/");
+  await confirmRescue(page);
   await expect(page.getByText("Account unlocked").first()).toBeVisible();
   await expectCheck(page, "lab-locked-out", true);
 });
@@ -87,8 +100,12 @@ test("lab: locked-out user is unlocked in MFA Rescue", async ({ page }) => {
 test("lab: lost device — only the lost TOTP is removed", async ({ page }) => {
   await openItem(page, "lab-lost-device");
   await verifyCaller(page, "Marcus Chen");
-  const row = page.locator("div", { hasText: /^Lost iPhone 15 Pro/ }).filter({ has: page.getByRole("button", { name: "Reset factor" }) }).last();
-  await row.getByRole("button", { name: "Reset factor" }).click();
+  await page.getByRole("button", { name: "Reset factor: Lost iPhone 15 Pro (TOTP)" }).click();
+  await expect(page.getByTestId("rescue-request")).toContainText("DELETE /v2.0/factors/totp/fac-marcus-totp");
+  // Only SMS and email would remain: high risk, so the username must be typed.
+  await expect(page.getByTestId("rescue-confirm")).toHaveAttribute("data-risk", "high");
+  await expect(page.getByTestId("rescue-confirm")).toContainText("only fallback methods");
+  await confirmRescue(page, "marcus.chen@acme-corp.com");
   await expect(page.getByText("Lost iPhone 15 Pro")).toHaveCount(0);
   await expectCheck(page, "lab-lost-device", true);
 });
@@ -277,4 +294,48 @@ test("filter tutor: rows build the filter and its plain-English meaning", async 
   await expect(tutor.getByTestId("scim-filter-text")).toHaveValue('emails ew "@acme-corp.com" and active eq "true"');
   await expect(tutor.getByTestId("scim-feedback")).toContainText("emails ends with");
   await expect(tutor.getByTestId("scim-request")).toContainText("/v2.0/Users?filter=");
+});
+
+test("lab: vishing drills — wrong answers get a hint, safe ones pass", async ({ page }) => {
+  await openItem(page, "lab-vishing-drills");
+  await page.goto("/mfa-rescue");
+  const decide = async (id: string, label: RegExp, correct: boolean) => {
+    const drill = page.getByTestId(`drill-${id}`);
+    await drill.getByLabel(label).check();
+    await drill.getByTestId(`drill-submit-${id}`).click();
+    await expect(drill.getByTestId(`drill-verdict-${id}`)).toHaveAttribute("data-correct", String(correct));
+  };
+  await decide("urgent-exec", /go ahead with the reset/, false);
+  await expect(page.getByTestId("drill-verdict-urgent-exec")).not.toContainText("call back");
+  await decide("urgent-exec", /call back on the number in the HR record/, true);
+  await decide("second-call", /Refuse the reset and escalate/, true);
+  await decide("verified-callback", /go ahead with the reset/, true);
+  await expectCheck(page, "lab-vishing-drills", true);
+});
+
+test("lab: stolen passkey — preview, type the username, and it's logged", async ({ page }) => {
+  await openItem(page, "lab-passkey-stolen");
+  await page.goto("/mfa-rescue");
+  // The server refuses without verification, even though buttons are disabled in the UI.
+  const refused = await page.evaluate(async () => {
+    const r = await fetch("/api/verify/mfa/actions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ demoMode: true, action: "delete_factor", userId: "demo-u-elena", factorId: "fac-elena-fido2" }),
+    });
+    return (await r.json()).messageId;
+  });
+  expect(refused).toBe("VS_CALLER_NOT_VERIFIED");
+
+  await verifyCaller(page, "Elena Rostova", "INC-1187");
+  await page.getByRole("button", { name: /Reset factor: Stolen MacBook Pro/ }).click();
+  const dialog = page.getByTestId("rescue-confirm");
+  await expect(dialog).toHaveAttribute("data-risk", "high");
+  await expect(dialog.getByTestId("rescue-request")).toContainText("DELETE /v2.0/factors/fido2/registrations/fac-elena-fido2");
+  await expect(dialog.getByTestId("rescue-confirm-button")).toBeDisabled();
+  await confirmRescue(page, "elena.rostova@acme-corp.com");
+  await expect(page.getByTestId("rescue-notice")).toContainText("INC-1187");
+  await expect(page.getByTestId("factor-fac-elena-totp")).toBeVisible();
+  await expect(page.getByTestId("helpdesk-audit").locator('[data-phase="executed"]')).toContainText("INC-1187");
+  await expectCheck(page, "lab-passkey-stolen", true);
 });

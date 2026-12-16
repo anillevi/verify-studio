@@ -93,6 +93,8 @@ export interface SandboxState {
   reads: SandboxActionRecord[];
   /** Token X-Ray labs: the learner's answer per case, and which cases they inspected. */
   xray: { inspected: string[]; diagnoses: Record<string, string> };
+  /** MFA Rescue: server-side audit log and vishing-drill answers. */
+  helpdesk: { audit: import("@/lib/server/helpdesk-audit").AuditEntry[]; drills: Record<string, string> };
 }
 
 export type SandboxScenarioId =
@@ -107,7 +109,9 @@ export type SandboxScenarioId =
   | "app-not-entitled"
   | "wrong-nameid"
   | "token-debugging"
-  | "directory-audit";
+  | "directory-audit"
+  | "vishing-drill"
+  | "passkey-only-user";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -192,6 +196,16 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     id: "directory-audit",
     title: "Directory audit requests",
     summary: "Security asks three questions about Cloud Directory. Answer each with one SCIM filter.",
+  },
+  {
+    id: "vishing-drill",
+    title: "Helpdesk calls: real or vishing?",
+    summary: "Three recorded helpdesk calls asking for MFA resets. Decide which to act on, which to refuse, and why.",
+  },
+  {
+    id: "passkey-only-user",
+    title: "Lost the only passkey",
+    summary: "Elena lost her laptop with her only passkey. Her TOTP app is fine. Remove the right one, with a full audit trail.",
   },
 ];
 
@@ -315,6 +329,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     actions: [],
     reads: [],
     xray: { inspected: [], diagnoses: {} },
+    helpdesk: { audit: [], drills: {} },
   };
 }
 
@@ -373,10 +388,19 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       s.apps.unshift(clone(CRM_APP));
       break;
     case "directory-audit":
+    case "vishing-drill":
     case "token-debugging":
       unlockMarcus(s);
       removeLostPhone(s);
       break;
+    case "passkey-only-user": {
+      unlockMarcus(s);
+      removeLostPhone(s);
+      // Elena's laptop (with her passkey) was stolen; her TOTP app still works.
+      const passkey = (s.directory.factorsByUser["demo-u-elena"] ?? []).find((f) => f.id === "fac-elena-fido2");
+      if (passkey) passkey.label = "Stolen MacBook Pro — Touch ID passkey";
+      break;
+    }
     case "wrong-nameid":
       unlockMarcus(s);
       removeLostPhone(s);

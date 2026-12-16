@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ADMIN_101, LEARNING_PATHS, findLearningItem, isPracticeItem } from "@/lib/learning/content";
 import { CONCEPTS } from "@/lib/concepts";
 import { handleSandboxRequest } from "@/lib/server/sandbox/fake-verify-api";
-import { loadSandboxScenario } from "@/lib/server/sandbox/state";
+import { getSandboxState, loadSandboxScenario } from "@/lib/server/sandbox/state";
 import { knownCheckIds, runChecks } from "./checks";
 import { applyEdit, recordToRequest } from "@/lib/server/app-edit";
 
@@ -245,5 +245,30 @@ describe("Directory filter lab checks", () => {
     const bad = handleSandboxRequest("GET", `/v2.0/Users?filter=${encodeURIComponent("userName = x")}`);
     expect(bad.status).toBe(400);
     expect((bad.data as { scimType: string }).scimType).toBe("invalidFilter");
+  });
+});
+
+describe("Helpdesk lab checks", () => {
+  it("passkey lab: only the stolen passkey, with ticket and callback in the server log", () => {
+    start("lab-passkey-stolen");
+    const res = () => runChecks("lab-passkey-stolen")!.results.map((r) => r.passed);
+    expect(res()).toEqual([false, true, false]);
+    // Deleting via the wrong documented path is refused by the practice tenant.
+    expect(handleSandboxRequest("DELETE", "/v2.0/factors/totp/fac-elena-fido2").status).toBe(404);
+    handleSandboxRequest("DELETE", "/v2.0/factors/fido2/registrations/fac-elena-fido2");
+    expect(res()).toEqual([true, true, false]); // not in the helpdesk log
+    getSandboxState().helpdesk.audit.push({
+      at: new Date().toISOString(), tenantId: "__demo__", sandbox: true, phase: "executed", action: "delete_factor",
+      userId: "demo-u-elena", factorId: "fac-elena-fido2", ticket: "INC-1187",
+      verification: "Called back on the number in the HR record (not the number they called from)",
+    });
+    expect(res()).toEqual([true, true, true]);
+  });
+
+  it("drills pass only on the safe decision", () => {
+    start("lab-vishing-drills");
+    const st = getSandboxState();
+    st.helpdesk.drills = { "urgent-exec": "proceed", "second-call": "refuse-escalate", "verified-callback": "proceed" };
+    expect(runChecks("lab-vishing-drills")!.results.map((r) => r.passed)).toEqual([false, true, true]);
   });
 });
