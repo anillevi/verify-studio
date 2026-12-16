@@ -5,9 +5,31 @@
  * to Verify Studio's local read-only MCP endpoint at http://localhost:10100/api/mcp.
  */
 import readline from "node:readline";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Local API token: required by Verify Studio's API guard for non-browser clients.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+function readLocalToken() {
+  if (process.env.VERIFY_STUDIO_API_TOKEN) return process.env.VERIFY_STUDIO_API_TOKEN.trim();
+  const candidates = [
+    process.env.VERIFY_STUDIO_TOKEN_FILE,
+    path.join(process.cwd(), ".verify-workbench", "api-token"),
+    path.join(__dirname, "..", ".verify-workbench", "api-token"),
+  ].filter(Boolean);
+  for (const file of candidates) {
+    try {
+      const t = fs.readFileSync(file, "utf8").trim();
+      if (t) return t;
+    } catch {}
+  }
+  return "";
+}
+const API_TOKEN = readLocalToken();
 
 const MCP_ENDPOINT =
-  process.env.VERIFY_STUDIO_MCP_URL || "http://localhost:10100/api/mcp";
+  process.env.VERIFY_STUDIO_MCP_URL || "http://127.0.0.1:10100/api/mcp";
 
 const rl = readline.createInterface({
   input: process.stdin,
@@ -35,7 +57,10 @@ rl.on("line", async (line) => {
   try {
     const res = await fetch(MCP_ENDPOINT, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(API_TOKEN ? { "x-verify-studio-token": API_TOKEN } : {}),
+      },
       body: JSON.stringify(msg),
     });
 

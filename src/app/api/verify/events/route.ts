@@ -3,7 +3,7 @@ import {
   buildVerifyProxyResponseHeaders,
   verifyApiRequest,
 } from "@/lib/server/verify-client";
-import { buildDemoAuditEvents } from "@/lib/server/demo-crypto";
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload, VerifyAuditEvent } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -66,8 +66,8 @@ function normalizeVerifyEvent(raw: Record<string, unknown>, idx: number): Verify
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
   const sizeParam = searchParams.get("size") || "100";
@@ -79,41 +79,6 @@ export async function GET(req: Request) {
     fromParam && Number.isFinite(Number(fromParam))
       ? Number(fromParam)
       : toMs - 24 * 60 * 60 * 1000;
-
-  if (isDemo) {
-    // Anchor demo events around the middle of the requested window (or now) so correlation works cleanly
-    const anchorMs = fromParam && toParam ? Math.round((fromMs + toMs) / 2) : nowMs;
-    const allDemo = buildDemoAuditEvents(anchorMs);
-    const filtered = eventType
-      ? allDemo.filter((e) =>
-          eventType
-            .split(",")
-            .map((t) => t.trim().toLowerCase())
-            .includes(e.type.toLowerCase())
-        )
-      : allDemo;
-
-    return NextResponse.json(
-      {
-        events: filtered,
-        totalEvents: filtered.length,
-        fromMs,
-        toMs,
-        isDemo: true,
-      },
-      { headers: { "x-verify-upstream": "GET /v1.0/events (demo)" } }
-    );
-  }
-
-  if (!tenantId) {
-    return NextResponse.json(
-      {
-        messageId: "MISSING_TENANT",
-        messageDescription: "Select a Verify tenant or enable Demo Mode to query audit events.",
-      },
-      { status: 400 }
-    );
-  }
 
   const qs = new URLSearchParams({
     from: String(Math.floor(fromMs)),
@@ -153,7 +118,7 @@ export async function GET(req: Request) {
         totalEvents,
         fromMs,
         toMs,
-        isDemo: false,
+        isDemo,
       },
       { headers: buildVerifyProxyResponseHeaders("GET /v1.0/events", headers) }
     );
@@ -165,7 +130,7 @@ export async function GET(req: Request) {
         messageId: apiErr?.messageId ?? (isForbidden ? "MISSING_READ_REPORTS" : "VERIFY_EVENTS_ERROR"),
         messageDescription: isForbidden
           ? `IBM Verify returned HTTP 403 on GET /v1.0/events. Enable the "Read reports" (readReports) entitlement on your API Client in Security -> API Access.`
-          : apiErr?.messageDescription ?? "Failed to query IBM Security Verify audit events.",
+          : apiErr?.messageDescription ?? "Failed to query IBM Verify audit events.",
         raw: apiErr?.raw,
       },
       {

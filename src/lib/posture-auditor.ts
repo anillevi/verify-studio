@@ -600,7 +600,7 @@ export function runPostureAudit(input: PostureScanInput): PostureScanReport {
 
 export function generatePostureMarkdownReport(report: PostureScanReport): string {
   const lines = [
-    `# IBM Security Verify Posture & NHI Audit Report`,
+    `# IBM Verify Posture & NHI Audit Report`,
     ``,
     `- **Tenant:** ${report.tenantLabel} (\`${report.tenantUrl}\`)`,
     `- **Scanned At:** ${report.scannedAt}`,

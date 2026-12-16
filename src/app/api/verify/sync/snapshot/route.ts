@@ -395,9 +395,9 @@ export async function GET(req: Request) {
       }
     })(),
 
-    // 3. Access Policies (try /v5.0/policy/auth -> /v2.0/policy/access -> /v1.0/policy/access)
+    // 3. Access Policies (verified: /v5.0/policyvault/accesspolicy; legacy fallbacks /v2.0 & /v1.0 policy/access)
     (async () => {
-      const endpoints = ["/v5.0/policy/auth", "/v2.0/policy/access", "/v1.0/policy/access"];
+      const endpoints = ["/v5.0/policyvault/accesspolicy", "/v2.0/policy/access", "/v1.0/policy/access"];
       let lastErr = "Requires Read access policies entitlement";
       for (const ep of endpoints) {
         try {

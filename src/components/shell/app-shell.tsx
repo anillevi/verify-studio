@@ -35,6 +35,7 @@ import { ProtocolReferenceDrawer } from "@/components/learning/protocol-referenc
 import { CommandPalette } from "@/components/shell/command-palette";
 import { ApiActivityDrawer } from "@/components/shell/api-activity-drawer";
 import { ModuleBlueprintDialog } from "@/components/shell/module-blueprint-dialog";
+import { SafeModeUnlockDialog } from "@/components/shell/safe-mode-unlock-dialog";
 import { ModuleIcon } from "@/components/shell/module-icon";
 import {
   getActiveModules,
@@ -53,6 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setDemoMode,
     safeMode,
     setSafeMode,
+    safeModeUnlock,
     experienceMode,
     setExperienceMode,
     theme,
@@ -101,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }
               }}
             >
-              <SelectTrigger className="h-8 w-full min-w-[125px] max-w-[225px] text-[13px] bg-card border-border-strong">
+              <SelectTrigger aria-label="Active tenant" className="h-8 w-full min-w-[125px] max-w-[225px] text-[13px] bg-card border-border-strong">
                 <SelectValue placeholder="Select Verify tenant..." />
               </SelectTrigger>
               <SelectContent>
@@ -178,7 +180,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               title={
                 safeMode
                   ? "Read-Only Safe Mode armed. Mutating API calls are blocked. Click to unlock."
-                  : "Write access enabled. Click to arm Read-Only Safe Mode."
+                  : "Writes unlocked on the server (time-boxed). Click to re-arm Read-Only Safe Mode."
               }
               className={cn(
                 "h-8 px-2.5 rounded-md border text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer",
@@ -190,7 +192,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             >
               {safeMode ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
-              <span className="hidden lg:inline">{safeMode ? "Read-only" : "Write OK"}</span>
+              <span className="hidden lg:inline" data-testid="safe-mode-label">
+                {safeMode
+                  ? "Read-only"
+                  : `Write OK${safeModeUnlock ? ` · until ${new Date(safeModeUnlock.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`}
+              </span>
             </button>
           ) : null}
 
@@ -250,7 +256,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setActivityDrawerOpen(!activityDrawerOpen)}
             className="hidden sm:inline-flex h-8 px-2 text-[13px] gap-1 tabular-nums"
             title="Toggle Verify API Activity Log (Cmd+J)"
-            aria-label="Toggle Verify API Activity Log"
+            aria-label={`Toggle Verify API Activity Log${apiActivity.length > 0 ? ` ${apiActivity.length}` : ""}`}
           >
             <Activity className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" />
             {apiActivity.length > 0 ? <span>{apiActivity.length}</span> : null}
@@ -289,7 +295,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>
               <strong>Read-only Safe Mode</strong> is active on{" "}
               <code className="font-mono">{activeTenant?.label}</code>. Read requests work normally;
-              all write and delete calls are blocked on the server.
+              all write and delete calls are blocked on the server until you unlock with a reason.
             </span>
           </span>
           <button
@@ -352,6 +358,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Home className="h-4 w-4 shrink-0" />
                 {!sidebarCollapsed ? <span className="truncate">Workbench hub</span> : null}
+              </Link>
+
+              <Link
+                href="/learn"
+                title="Learn IBM Verify"
+                data-testid="nav-learn"
+                className={cn(
+                  "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors duration-150",
+                  sidebarCollapsed && "justify-center px-0",
+                  pathname === "/learn"
+                    ? "bg-card text-foreground shadow-xs border-l-2 border-l-primary"
+                    : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                )}
+              >
+                <GraduationCap className="h-4 w-4 shrink-0" />
+                {!sidebarCollapsed ? <span className="truncate">Learn</span> : null}
               </Link>
 
               {activeModules.map((mod) => {
@@ -508,6 +530,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <ProtocolReferenceDrawer />
       <ApiActivityDrawer />
       <ModuleBlueprintDialog />
+      <SafeModeUnlockDialog />
     </div>
   );
 }

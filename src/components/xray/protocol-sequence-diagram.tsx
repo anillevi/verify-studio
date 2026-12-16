@@ -211,7 +211,7 @@ export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagr
             </div>
             <div className="rounded-md border border-border bg-background/70 py-2 px-2 flex items-center justify-center gap-1.5 text-xs font-semibold">
               <Server className="h-3.5 w-3.5 text-emerald-400" />
-              IBM Security Verify
+              IBM Verify
             </div>
           </div>
 

@@ -1,0 +1,397 @@
+/**
+ * Practice-tenant state: an in-memory model of the slice of an IBM Verify
+ * tenant that Verify Studio reads and writes. Each named scenario builds a
+ * reproducible state (fixed seed) so lessons and labs behave the same way
+ * every time.
+ */
+import { INITIAL_DEMO_APPS } from "@/lib/server/demo-crypto";
+import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps";
+export {
+  CRM_APP_ID,
+  EXPENSE_APP_ID,
+  EXPENSE_CORRECT_REDIRECT,
+  NAMEID_EMAIL_URN,
+  NAMEID_PERSISTENT_URN,
+  PAYROLL_APP_ID,
+} from "@/lib/server/sandbox/lab-apps";
+
+import {
+  createInitialDemoDir,
+  type DemoDirectoryStore,
+} from "@/lib/server/verify-scim";
+import type { VerifyApplicationSummary } from "@/lib/types";
+
+export interface SandboxApp extends VerifyApplicationSummary {
+  isPublicClient?: boolean;
+  accessTokenExpiry?: number;
+  refreshTokenExpiry?: number;
+  signAssertion?: boolean;
+  signResponse?: boolean;
+  /** SAML: documented defaultNameIdFormat URN. */
+  nameIdFormat?: string;
+  /** SAML: attribute id the subject NameID is taken from (ici_reserved_subjectNameID). */
+  subjectNameIdSource?: string;
+  /** Who may sign in: birthright (everyone) and/or explicit group/user ids. */
+  birthRightAccess?: boolean;
+  entitledGroupIds?: string[];
+  entitledUserIds?: string[];
+  /** True when the learner created the app in this session (used by mission checks). */
+  createdByLearner?: boolean;
+  /** True once the learner has changed this app with PUT (used by lab checks). */
+  updatedByLearner?: boolean;
+}
+
+export interface SandboxApiClient {
+  id: string;
+  clientName: string;
+  description?: string;
+  enabled: boolean;
+  entitlements: string[];
+  ipFilters: string[];
+  ipFilterOp?: "allow" | "deny";
+  created?: string;
+  /** Created by the learner in this session (used by mission checks). */
+  createdByLearner?: boolean;
+}
+
+export interface SandboxPolicy {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface SandboxTheme {
+  id: string;
+  name: string;
+  description?: string;
+  isDefault: boolean;
+  lastModified?: string;
+  customCssBytes?: number;
+}
+
+export interface SandboxActionRecord {
+  at: string;
+  method: string;
+  path: string;
+}
+
+export interface SandboxState {
+  scenarioId: SandboxScenarioId;
+  seed: number;
+  loadedAt: string;
+  rngCounter: number;
+  apps: SandboxApp[];
+  apiClients: SandboxApiClient[];
+  policies: SandboxPolicy[];
+  themes: SandboxTheme[];
+  directory: DemoDirectoryStore;
+  /** Writes the learner made since the scenario was loaded. */
+  actions: SandboxActionRecord[];
+  /** Recent reads (capped), so missions like "look up a user" can be checked. */
+  reads: SandboxActionRecord[];
+}
+
+export type SandboxScenarioId =
+  | "demo-classic"
+  | "healthy"
+  | "locked-out-user"
+  | "lost-mfa-device"
+  | "ropc-enabled-app"
+  | "overprivileged-api-client"
+  | "missing-entitlement"
+  | "broken-redirect-uri"
+  | "app-not-entitled"
+  | "wrong-nameid";
+
+export interface SandboxScenarioInfo {
+  id: SandboxScenarioId;
+  title: string;
+  summary: string;
+  /** What is deliberately wrong in this tenant (shown only after the lab, or in Guided mode). */
+  injectedProblem?: string;
+}
+
+export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
+  {
+    id: "demo-classic",
+    title: "Acme Corp tour",
+    summary:
+      "The default practice tenant: a few apps, users and groups, with a mix of good and risky settings to explore.",
+  },
+  {
+    id: "healthy",
+    title: "Healthy tenant",
+    summary: "A clean baseline with no known problems. Use it for build-it-yourself missions.",
+  },
+  {
+    id: "locked-out-user",
+    title: "Locked-out user",
+    summary: "Helpdesk ticket: Marcus Chen cannot sign in.",
+    injectedProblem: "Marcus Chen's account is locked after too many failed TOTP attempts.",
+  },
+  {
+    id: "lost-mfa-device",
+    title: "Lost MFA device",
+    summary: "Helpdesk ticket: Marcus Chen lost his phone and wants it removed as a sign-in method.",
+    injectedProblem: "Marcus still has a TOTP authenticator enrolled on a lost iPhone.",
+  },
+  {
+    id: "ropc-enabled-app",
+    title: "Legacy password-grant app",
+    summary: "Security review: an old mobile app still uses a risky OAuth grant.",
+    injectedProblem:
+      "'Legacy Mobile ROPC Client' has the Resource Owner Password Credentials grant enabled.",
+  },
+  {
+    id: "overprivileged-api-client",
+    title: "Over-privileged API client",
+    summary: "Security review: an automation API client can do far more than it needs.",
+    injectedProblem:
+      "'CI/CD Super Admin Automation' holds six manage-level entitlements and no IP filter.",
+  },
+  {
+    id: "missing-entitlement",
+    title: "Missing API permission (403)",
+    summary: "Support ticket: the helpdesk bot can read users but its unlock call returns 403.",
+    injectedProblem:
+      "'Helpdesk Unlock Bot' holds only readUsers, so PATCH /v2.0/Users/{id} is forbidden.",
+  },
+  {
+    id: "broken-redirect-uri",
+    title: "Redirect URI mismatch",
+    summary: "Support ticket: after the move to the new domain, sign-in to the Expense Portal fails before the login page.",
+    injectedProblem:
+      "'Expense Portal' still registers https://expenses.acme-corp.com/callback/ (old trailing slash) instead of https://expenses.acme.com/auth/callback.",
+  },
+  {
+    id: "app-not-entitled",
+    title: "User not entitled to an app",
+    summary: "Support ticket: Marcus Chen (Sales) signs in fine but the CRM says he isn't allowed to use it.",
+    injectedProblem: "'Sales CRM' entitles only the Verify-Admins group, not APP_CRM_USERS.",
+  },
+  {
+    id: "wrong-nameid",
+    title: "Wrong SAML NameID",
+    summary: "Support ticket: Payroll SaaS says 'user not found' for everyone after SSO, but the SAML login itself succeeds.",
+    injectedProblem:
+      "'Payroll SaaS' sends a persistent opaque NameID, but the service provider looks users up by email address.",
+  },
+];
+
+export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
+const DEFAULT_SEED = 20260521;
+
+export function isSandboxScenarioId(v: unknown): v is SandboxScenarioId {
+  return SANDBOX_SCENARIOS.some((s) => s.id === v);
+}
+
+const LEGACY_ROPC_APP: SandboxApp = {
+  id: "app-demo-legacy-ropc",
+  name: "Legacy Mobile ROPC Client",
+  companyName: "Acme Cloud Corp",
+  description: "2019 mobile app that collects the user's password itself.",
+  templateId: "1001",
+  protocol: "oidc",
+  applicationState: true,
+  clientId: "c0ffee00-ropc-4b1d-9981-legacymobile",
+  redirectUris: ["http://legacy-app.acme.internal/callback"],
+  grantTypes: ["password", "authorization_code"],
+  requirePkce: false,
+  accessTokenExpiry: 14400,
+  entitlementType: "default_entitlement_all",
+  createdAt: "2019-03-02T10:00:00.000Z",
+};
+
+const OVERPRIVILEGED_CLIENT: SandboxApiClient = {
+  id: "demo-apic-1",
+  clientName: "CI/CD Super Admin Automation",
+  description: "Legacy Jenkins pipeline client",
+  enabled: true,
+  // "manageApplications" and "manageIdentitySources" are kept for the Posture
+  // Auditor's older rule set (Phase 4.1 re-bases it on documented ids).
+  entitlements: [
+    "manageAPIClients",
+    "manageUsers",
+    "manageAppAccessAdmin",
+    "manageApplications",
+    "manageGroups",
+    "manageIdentitySources",
+    "readReports",
+  ],
+  ipFilters: [],
+  created: "2024-02-11T09:00:00.000Z",
+};
+
+const SCOPED_CI_CLIENT: SandboxApiClient = {
+  ...OVERPRIVILEGED_CLIENT,
+  clientName: "CI/CD App Deployer",
+  description: "Pipeline client limited to application management from the build network",
+  entitlements: ["manageAppAccessAdmin"],
+  ipFilters: ["10.20.0.0/16"],
+};
+
+const SIEM_CLIENT: SandboxApiClient = {
+  id: "demo-apic-2",
+  clientName: "Splunk SIEM Audit Reader",
+  description: "Read-only event ingestion",
+  enabled: true,
+  entitlements: ["readReports"],
+  ipFilters: ["192.0.2.10/32", "192.0.2.11/32"],
+  created: "2025-06-01T09:00:00.000Z",
+};
+
+export const HELPDESK_BOT_ID = "demo-apic-helpdesk";
+
+const HELPDESK_BOT: SandboxApiClient = {
+  id: HELPDESK_BOT_ID,
+  clientName: "Helpdesk Unlock Bot",
+  description: "ServiceNow integration that looks users up and unlocks accounts",
+  enabled: true,
+  entitlements: ["readUsers"],
+  ipFilters: ["198.51.100.20/32"],
+  ipFilterOp: "allow",
+  created: "2026-09-14T09:00:00.000Z",
+};
+
+function clone<T>(v: T): T {
+  return structuredClone(v);
+}
+
+function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
+  return {
+    scenarioId,
+    seed,
+    loadedAt: new Date().toISOString(),
+    rngCounter: 0,
+    apps: clone(INITIAL_DEMO_APPS).map((a) => ({
+      ...a,
+      accessTokenExpiry: 3600,
+      signAssertion: true,
+      signResponse: false,
+    })),
+    apiClients: [clone(SCOPED_CI_CLIENT), clone(SIEM_CLIENT)],
+    policies: [
+      { id: "pol-default", name: "Default Policy", description: "Built-in default access policy" },
+      {
+        id: "pol-mfa-always",
+        name: "Require MFA for admins",
+        description: "Always require a second factor for members of Verify-Admins",
+      },
+    ],
+    themes: [
+      {
+        id: "master",
+        name: "Master Default Theme",
+        description: "Built-in IBM Verify tenant master theme",
+        isDefault: true,
+        lastModified: "2026-11-20T14:00:00Z",
+      },
+      {
+        id: "theme-partner-portal",
+        name: "Partner Portal Branded Theme",
+        description: "Custom cobalt branding for external partner SSO",
+        isDefault: false,
+        lastModified: "2026-12-01T09:30:00Z",
+      },
+    ],
+    directory: createInitialDemoDir(),
+    actions: [],
+    reads: [],
+  };
+}
+
+function unlockMarcus(s: SandboxState) {
+  const m = s.directory.users.find((u) => u.id === "demo-u-marcus");
+  if (m) {
+    m.locked = false;
+    m.pwdAccountLockedTime = undefined;
+  }
+}
+
+function removeLostPhone(s: SandboxState) {
+  s.directory.factorsByUser["demo-u-marcus"] = (
+    s.directory.factorsByUser["demo-u-marcus"] ?? []
+  ).filter((f) => f.id !== "fac-marcus-totp");
+}
+
+export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): SandboxState {
+  const s = baseState(id, seed);
+  switch (id) {
+    case "demo-classic":
+      s.apps.push(clone(LEGACY_ROPC_APP));
+      s.apiClients[0] = clone(OVERPRIVILEGED_CLIENT);
+      break;
+    case "healthy":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      break;
+    case "locked-out-user":
+      removeLostPhone(s);
+      break;
+    case "lost-mfa-device":
+      unlockMarcus(s);
+      break;
+    case "ropc-enabled-app":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.apps.push(clone(LEGACY_ROPC_APP));
+      break;
+    case "overprivileged-api-client":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.apiClients[0] = clone(OVERPRIVILEGED_CLIENT);
+      break;
+    case "missing-entitlement":
+      s.apiClients.push(clone(HELPDESK_BOT));
+      break;
+    case "broken-redirect-uri":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.apps.unshift(clone(EXPENSE_APP));
+      break;
+    case "app-not-entitled":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.apps.unshift(clone(CRM_APP));
+      break;
+    case "wrong-nameid":
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.apps.unshift(clone(PAYROLL_APP));
+      break;
+  }
+  return s;
+}
+
+const globalForSandbox = globalThis as unknown as { __verifyStudioSandbox?: SandboxState };
+
+export function getSandboxState(): SandboxState {
+  if (!globalForSandbox.__verifyStudioSandbox) {
+    globalForSandbox.__verifyStudioSandbox = buildScenario(DEFAULT_SCENARIO);
+  }
+  return globalForSandbox.__verifyStudioSandbox;
+}
+
+export function loadSandboxScenario(id: SandboxScenarioId, seed?: number): SandboxState {
+  globalForSandbox.__verifyStudioSandbox = buildScenario(id, seed);
+  return globalForSandbox.__verifyStudioSandbox;
+}
+
+/** Deterministic pseudo-random hex (mulberry32), so generated IDs repeat per seed. */
+export function nextSandboxHex(s: SandboxState, bytes = 4): string {
+  let out = "";
+  while (out.length < bytes * 2) {
+    s.rngCounter += 1;
+    let t = (s.seed + s.rngCounter * 0x6d2b79f5) >>> 0;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    const n = ((t ^ (t >>> 14)) >>> 0).toString(16).padStart(8, "0");
+    out += n;
+  }
+  return out.slice(0, bytes * 2);
+}
+
+export function nextSandboxUuid(s: SandboxState): string {
+  const h = nextSandboxHex(s, 16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}

@@ -196,7 +196,7 @@ export function PostureAuditorWorkbench() {
             Tenant Security Posture &amp; NHI Auditor
           </h1>
           <p className="text-[14px] text-muted-foreground max-w-2xl">
-            Read-only security audit of your IBM Security Verify SaaS tenant: Non-Human Identity
+            Read-only security audit of your IBM Verify SaaS tenant: Non-Human Identity
             (API client) blast radius, OAuth 2.1 / SAML hygiene, access policies, and 24h failure
             telemetry.
           </p>

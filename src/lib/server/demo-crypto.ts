@@ -1,3 +1,4 @@
+import { getSandboxState } from "@/lib/server/sandbox/state";
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
 import type {
   OidcDiscoveryDoc,
@@ -21,7 +22,6 @@ interface DemoKeyBundle {
 // Preserve keypair across Next.js hot reloads in dev mode
 const globalForDemo = globalThis as unknown as {
   __verifyStudioDemoKeys?: Promise<DemoKeyBundle>;
-  __verifyStudioDemoApps?: VerifyApplicationSummary[];
 };
 
 export async function getDemoKeyBundle(): Promise<DemoKeyBundle> {
@@ -147,7 +147,7 @@ export const DEMO_DIRECTORY_ATTRIBUTES: VerifyDirectoryAttribute[] = [
   },
 ];
 
-const INITIAL_DEMO_APPS: VerifyApplicationSummary[] = [
+export const INITIAL_DEMO_APPS: VerifyApplicationSummary[] = [
   {
     id: "app-demo-react-01",
     name: "Partner Portal SPA (React + Vite)",
@@ -214,28 +214,16 @@ const INITIAL_DEMO_APPS: VerifyApplicationSummary[] = [
   },
 ];
 
+/**
+ * Practice-tenant applications. Reads the shared sandbox state lazily so this
+ * module stays import-cycle free (sandbox/state imports INITIAL_DEMO_APPS).
+ */
 export function getDemoApplications(): VerifyApplicationSummary[] {
-  if (!globalForDemo.__verifyStudioDemoApps) {
-    globalForDemo.__verifyStudioDemoApps = [...INITIAL_DEMO_APPS];
-  }
-  return globalForDemo.__verifyStudioDemoApps;
-}
-
-export function addDemoApplication(app: VerifyApplicationSummary): void {
-  const apps = getDemoApplications();
-  apps.unshift(app);
-}
-
-export function deleteDemoApplication(id: string): boolean {
-  const apps = getDemoApplications();
-  const idx = apps.findIndex((a) => a.id === id);
-  if (idx === -1) return false;
-  apps.splice(idx, 1);
-  return true;
+  return getSandboxState().apps;
 }
 
 /**
- * Generates realistic IBM Security Verify SaaS /v1.0/events audit records anchored
+ * Generates realistic IBM Verify SaaS /v1.0/events audit records anchored
  * around the requested time window so Demo Mode demonstrates full HAR-to-Server correlation.
  */
 export function buildDemoAuditEvents(anchorMs = Date.now()): VerifyAuditEvent[] {

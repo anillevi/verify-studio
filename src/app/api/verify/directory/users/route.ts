@@ -5,47 +5,20 @@ import {
 } from "@/lib/server/verify-client";
 import {
   buildScimUserFilter,
-  getDemoDirectoryStore,
   normalizeScimGroup,
   normalizeScimUser,
 } from "@/lib/server/verify-scim";
 import type { VerifyApiErrorPayload } from "@/lib/types";
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
   const query = (searchParams.get("q") ?? "").trim();
   const resource = searchParams.get("resource") === "groups" ? "groups" : "users";
-
-  if (isDemo || !tenantId) {
-    const store = getDemoDirectoryStore();
-    if (resource === "groups") {
-      const q = query.toLowerCase();
-      const groups = q
-        ? store.groups.filter(
-            (g) =>
-              g.displayName.toLowerCase().includes(q) ||
-              (g.description ?? "").toLowerCase().includes(q)
-          )
-        : store.groups;
-      return NextResponse.json({ groups, totalResults: groups.length, isDemo: true });
-    }
-
-    const q = query.toLowerCase();
-    const users = q
-      ? store.users.filter(
-          (u) =>
-            u.userName.toLowerCase().includes(q) ||
-            u.displayName.toLowerCase().includes(q) ||
-            (u.email ?? "").toLowerCase().includes(q) ||
-            (u.department ?? "").toLowerCase().includes(q)
-        )
-      : store.users;
-    return NextResponse.json({ users, totalResults: users.length, isDemo: true });
-  }
 
   if (resource === "groups") {
     try {
@@ -62,7 +35,7 @@ export async function GET(req: Request) {
         ? (data.Resources as Record<string, unknown>[])
         : [];
 
-      // IBM Security Verify's GET /v2.0/Groups list endpoint omits members until
+      // IBM Verify's GET /v2.0/Groups list endpoint omits members until
       // each group is hydrated via GET /v2.0/Groups/{id}?memberAttributes=...
       const memberAttributes = [
         "userName",
@@ -123,7 +96,7 @@ export async function GET(req: Request) {
         {
           groups,
           totalResults: typeof data?.totalResults === "number" ? data.totalResults : groups.length,
-          isDemo: false,
+          isDemo,
         },
         {
           headers: buildVerifyProxyResponseHeaders(
@@ -167,7 +140,7 @@ export async function GET(req: Request) {
       {
         users,
         totalResults: typeof data?.totalResults === "number" ? data.totalResults : users.length,
-        isDemo: false,
+        isDemo,
       },
       { headers: buildVerifyProxyResponseHeaders("GET /v2.0/Users", headers) }
     );

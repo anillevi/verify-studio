@@ -128,7 +128,7 @@ export function FlowLinterWorkbench() {
 
   const copyMarkdown = async () => {
     const lines = [
-      `# IBM Security Verify Flow Lint Report — ${lintReport.flowName}`,
+      `# IBM Verify Flow Lint Report — ${lintReport.flowName}`,
       `- **Score:** ${lintReport.score}/100 | **Nodes:** ${lintReport.nodeCount} | **Edges:** ${lintReport.edgeCount}`,
       ``,
       ...lintReport.findings.map(
@@ -168,7 +168,7 @@ export function FlowLinterWorkbench() {
             Flow Designer Visual Diff &amp; Static Linter
           </h1>
           <p className="text-[14px] text-muted-foreground max-w-2xl">
-            Statically analyze IBM Security Verify Identity Orchestration flows for hardcoded
+            Statically analyze IBM Verify Identity Orchestration flows for hardcoded
             secrets, plaintext HTTP connectors, missing error branches, orphan nodes, and Dev vs
             Prod drift.
           </p>

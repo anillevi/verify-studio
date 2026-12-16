@@ -41,9 +41,9 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     title: "Workbench Hub Guide",
     subtitle: "Multi-tenant connections, Safe Mode & live app ledger",
     purpose:
-      "Central control plane for managing your IBM Security Verify (SaaS) tenant profiles, testing OAuth2 API Client connectivity, arming Read-Only Safe Mode, and launching all 12 specialized workbench tools.",
+      "Central control plane for managing your IBM Verify (SaaS) tenant profiles, testing OAuth2 API Client connectivity, arming Read-Only Safe Mode, and launching all 12 specialized workbench tools.",
     howToSteps: [
-      "Click Add tenant to connect a Dev, Stage, or Prod IBM Security Verify SaaS tenant using an API Client ID & Secret (encrypted locally with AES-256-GCM).",
+      "Click Add tenant to connect a Dev, Stage, or Prod IBM Verify SaaS tenant using an API Client ID & Secret (encrypted locally with AES-256-GCM).",
       "Click Test on any tenant row to verify OAuth2 client_credentials token issuance, latency, scopes, and OIDC discovery.",
       "Keep Read-only Safe Mode armed in the top bar when inspecting live tenants to block all mutating POST/PUT/DELETE requests server-side.",
       "Use the Applications ledger to jump straight into Token X-Ray for any OIDC app, or press Cmd+K to switch modules or search loaded users.",
@@ -72,13 +72,13 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     ],
     links: [
       {
-        title: "IBM Security Verify SaaS — Getting Started with API Clients",
+        title: "IBM Verify SaaS — Getting Started with API Clients",
         url: "https://docs.verify.ibm.com/verify/docs/create-api-client",
         source: "IBM Verify Docs",
         summary: "How to create least-privilege API Clients and assign entitlements in Security -> API access.",
       },
       {
-        title: "IBM Security Verify REST API Reference",
+        title: "IBM Verify REST API Reference",
         url: "https://docs.verify.ibm.com/verify/reference",
         source: "IBM Verify API",
         summary: "Complete SaaS API reference covering Applications, SCIM 2.0, MFA Factors, Events, and Branding.",
@@ -228,7 +228,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     ],
     links: [
       {
-        title: "IBM Security Verify Reports & Events API",
+        title: "IBM Verify Reports & Events API",
         url: "https://docs.verify.ibm.com/verify/reference/getevents",
         source: "IBM Verify API",
         summary: "Querying authentication, SSO, MFA, and management audit events via GET /v1.0/events.",
@@ -258,7 +258,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     verifyApis: [
       "GET /v1.0/applications (+ detail hydration)",
       "GET /v1.0/attributes",
-      "GET /v5.0/policy/auth (or /v2.0/policy/access)",
+      "GET /v5.0/policyvault/accesspolicy",
       "GET /v1.0/apiclients",
     ],
     requiredEntitlements: [
@@ -281,13 +281,13 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     ],
     links: [
       {
-        title: "IBM Security Verify Application Management API",
+        title: "IBM Verify Application Management API",
         url: "https://docs.verify.ibm.com/verify/reference/getapplications",
         source: "IBM Verify API",
         summary: "Reading and provisioning OIDC/SAML application configurations via REST.",
       },
       {
-        title: "IBM Security Verify API Client Management",
+        title: "IBM Verify API Client Management",
         url: "https://docs.verify.ibm.com/verify/docs/manage-api-clients",
         source: "IBM Verify Docs",
         summary: "Auditing API client entitlements and IP allowlists across environments.",
@@ -331,7 +331,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     title: "Security Posture & NHI Auditor Guide",
     subtitle: "Read-only risk scoring & Non-Human Identity governance",
     purpose:
-      "Audits your IBM Security Verify SaaS tenant completely read-only across 4 security pillars: Non-Human Identity (API client) blast radius, OAuth 2.1 / SAML app hygiene, access policy coverage, and 24-hour auth failure spikes.",
+      "Audits your IBM Verify SaaS tenant completely read-only across 4 security pillars: Non-Human Identity (API client) blast radius, OAuth 2.1 / SAML app hygiene, access policy coverage, and 24-hour auth failure spikes.",
     howToSteps: [
       "Select a live tenant in the top bar (or Demo Mode) — the scanner automatically grades posture 0–100 (A through F) across all 4 pillars.",
       "Use the Severity (Critical / High / Medium) and Pillar filters to triage high-impact risks first.",
@@ -341,7 +341,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     verifyApis: [
       "GET /v1.0/applications (+ detail hydration)",
       "GET /v1.0/apiclients",
-      "GET /v5.0/policy/auth",
+      "GET /v5.0/policyvault/accesspolicy",
       "GET /v1.0/events (24h window)",
     ],
     requiredEntitlements: [
@@ -502,7 +502,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     title: "Directory Console Guide",
     subtitle: "SCIM 2.0 Cloud Directory & User 360° Inspector",
     purpose:
-      "Provides keyboard-first SCIM 2.0 search across IBM Security Verify Cloud Directory users and groups, plus a unified User 360° Inspector combining full SCIM profile attributes, group memberships, 7-day authentication activity, enrolled MFA factors, and active OAuth grants.",
+      "Provides keyboard-first SCIM 2.0 search across IBM Verify Cloud Directory users and groups, plus a unified User 360° Inspector combining full SCIM profile attributes, group memberships, 7-day authentication activity, enrolled MFA factors, and active OAuth grants.",
     howToSteps: [
       "Press / anywhere on the page to jump straight into the SCIM search box; search by username, email, given name, or family name.",
       "Select any user to open the User 360° Inspector on the right and switch between Full profile, Groups, Auth activity (7d), MFA & sessions, and Raw SCIM tabs.",
@@ -513,7 +513,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
       "GET /v2.0/Users & GET /v2.0/Users/{id} (Accept: application/scim+json)",
       "GET /v2.0/Groups & GET /v2.0/Groups/{id}?memberAttributes=...",
       "GET /v1.0/events (7-day user auth activity)",
-      "GET /v2.0/factors & GET/DELETE /v1.0/endpoint/default/grants",
+      "GET /v2.0/factors & GET/DELETE /v1.0/appgrants",
     ],
     requiredEntitlements: [
       "Read users & Read groups (required for directory search)",
@@ -524,7 +524,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
       {
         title: "SCIM 2.0 Media Type Requirement",
         detail:
-          "IBM Security Verify SCIM /v2.0/Users and /v2.0/Groups require Accept: application/scim+json (sending application/json returns HTTP 406 CSIAI0211E).",
+          "IBM Verify SCIM /v2.0/Users and /v2.0/Groups require Accept: application/scim+json (sending application/json returns HTTP 406 CSIAI0211E).",
       },
       {
         title: "Hydrating Group Members",
@@ -539,13 +539,13 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     ],
     links: [
       {
-        title: "IBM Security Verify SCIM 2.0 Users API",
+        title: "IBM Verify SCIM 2.0 Users API",
         url: "https://docs.verify.ibm.com/verify/reference/getusers",
         source: "IBM Verify API",
         summary: "Filtering, pagination, and IBM/Enterprise SCIM user extensions on /v2.0/Users.",
       },
       {
-        title: "IBM Security Verify SCIM 2.0 Groups API",
+        title: "IBM Verify SCIM 2.0 Groups API",
         url: "https://docs.verify.ibm.com/verify/reference/getgroups",
         source: "IBM Verify API",
         summary: "Listing groups and retrieving hydrated member attributes on /v2.0/Groups/{id}.",
@@ -622,7 +622,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     ],
     links: [
       {
-        title: "IBM Security Verify Multi-Factor Authentication APIs",
+        title: "IBM Verify Multi-Factor Authentication APIs",
         url: "https://docs.verify.ibm.com/verify/reference/getfactors",
         source: "IBM Verify API",
         summary: "Listing, validating, and removing enrolled TOTP, SMS, Email, FIDO2, and Verify Push factors.",
@@ -672,7 +672,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     title: "Theme Studio Guide",
     subtitle: "No-code branding, WCAG contrast checks & Verify ZIP export",
     purpose:
-      "Eliminates the slow download-edit-rezip-upload loop for IBM Security Verify login branding by providing live sandboxed previews of Login, MFA Challenge, and OIDC Consent screens with real-time WCAG AA contrast validation and one-click ZIP export.",
+      "Eliminates the slow download-edit-rezip-upload loop for IBM Verify login branding by providing live sandboxed previews of Login, MFA Challenge, and OIDC Consent screens with real-time WCAG AA contrast validation and one-click ZIP export.",
     howToSteps: [
       "Select a live theme target loaded from GET /v1.0/branding/themes (e.g., default) or start from one of the 4 curated WCAG-verified presets.",
       "Adjust brand headline, subtitle, footer copy, colors, corner radius, and optional custom CSS while watching the live sandboxed preview update immediately.",
@@ -698,7 +698,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     ],
     links: [
       {
-        title: "IBM Security Verify Branding & Theme Customization",
+        title: "IBM Verify Branding & Theme Customization",
         url: "https://docs.verify.ibm.com/verify/docs/manage-themes",
         source: "IBM Verify Docs",
         summary: "Directory structure of Verify theme ZIP bundles, templates/common/styles.css, and theme registration.",
@@ -743,7 +743,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     title: "OAuth 2.1 & Passkey Lab Guide",
     subtitle: "DPoP (RFC 9449), PAR (RFC 9126), Token Exchange & FIDO2",
     purpose:
-      "Interactive cryptographic lab for testing next-generation OAuth 2.1 and phishing-resistant FIDO2/Passkey capabilities against your live IBM Security Verify tenant.",
+      "Interactive cryptographic lab for testing next-generation OAuth 2.1 and phishing-resistant FIDO2/Passkey capabilities against your live IBM Verify tenant.",
     howToSteps: [
       "Review the Live Tenant Protocol Readiness matrix at the top to see which OAuth 2.1 features (PKCE S256, PAR, DPoP, Token Exchange, FIDO2) your active tenant advertises.",
       "DPoP tab: Pick ES256 or RS256 and click Mint & verify DPoP proof JWT to generate an ephemeral keypair, RFC 7638 jkt thumbprint, verified dpop+jwt proof, and ready-to-run cURL.",
@@ -835,7 +835,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     title: "Flow Linter & Visual Diff Guide",
     subtitle: "Static security analysis & topology diff for Verify Flows",
     purpose:
-      "Statically analyzes live or exported IBM Security Verify Identity Orchestration flows for hardcoded credentials, plaintext HTTP callouts, unhandled error branches, unreachable orphan nodes, and Dev vs Prod drift.",
+      "Statically analyzes live or exported IBM Verify Identity Orchestration flows for hardcoded credentials, plaintext HTTP callouts, unhandled error branches, unreachable orphan nodes, and Dev vs Prod drift.",
     howToSteps: [
       "Choose a live tenant flow, select one of the built-in sample flows (Dev Draft vs Prod Hardened), or click Import Flow JSON to load an exported Verify Flow file.",
       "Inspect the interactive SVG Topology Graph — red borders flag nodes with lint errors and dashed borders flag unreachable orphan nodes.",
@@ -861,13 +861,13 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     ],
     links: [
       {
-        title: "IBM Security Verify Flow Designer Overview",
+        title: "IBM Verify Flow Designer Overview",
         url: "https://docs.verify.ibm.com/verify/docs/flow-designer",
         source: "IBM Verify Docs",
         summary: "Building, versioning, and publishing Identity Orchestration journeys in Verify SaaS.",
       },
       {
-        title: "IBM Security Verify Flow Designer HTTP & Webhook Tasks",
+        title: "IBM Verify Flow Designer HTTP & Webhook Tasks",
         url: "https://docs.verify.ibm.com/verify/docs/flow-designer-tasks",
         source: "IBM Verify Docs",
         summary: "Configuring external callouts, error handling branches, and secret references.",
@@ -922,7 +922,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     verifyApis: [
       "GET /v1.0/attributes (live Cloud Directory schema)",
       "GET /v2.0/Users?count=5 (sanitized live user personas)",
-      "GET /v1.0/functions (attribute functions count)",
+      "GET /v1.0/attributefunctions (attribute functions count)",
     ],
     requiredEntitlements: [
       "Read attributes",
@@ -942,7 +942,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     ],
     links: [
       {
-        title: "IBM Security Verify Attribute Functions & CEL Expressions",
+        title: "IBM Verify Attribute Functions & CEL Expressions",
         url: "https://docs.verify.ibm.com/verify/docs/manage-attribute-functions",
         source: "IBM Verify Docs",
         summary: "Using CELx attribute functions to transform Cloud Directory values for SSO claims and policies.",

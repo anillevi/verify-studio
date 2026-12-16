@@ -183,7 +183,7 @@ export function ProtocolReferenceDrawer() {
             <div className="rounded-lg border border-border-strong bg-card/90 overflow-hidden text-xs">
               <div className="px-3 py-2 bg-surface-terminal text-surface-terminal-foreground border-b border-[#24324d] flex items-center gap-1.5 font-mono text-[11px] font-semibold">
                 <Terminal className="h-3.5 w-3.5 text-emerald-400" />
-                IBM Security Verify SaaS APIs
+                IBM Verify SaaS APIs
               </div>
               <div className="p-3 bg-surface-terminal/95 space-y-1.5">
                 {guide.verifyApis.map((api) => (
@@ -229,7 +229,7 @@ export function ProtocolReferenceDrawer() {
           {/* TAB 2: TAILORED EDUCATIONAL & DOC LINKS */}
           <TabsContent value="learn" className="space-y-3.5 mt-0">
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Curated IBM Security Verify SaaS documentation and open standards for{" "}
+              Curated IBM Verify SaaS documentation and open standards for{" "}
               <strong className="text-foreground">{guide.title.replace(" Guide", "")}</strong>.
             </p>
 

@@ -146,7 +146,7 @@ export function CelxPlaygroundWorkbench() {
             CELx &amp; Attribute Function Live Playground
           </h1>
           <p className="text-[14px] text-muted-foreground max-w-2xl">
-            Write and unit-test IBM Security Verify CELx claim transformations and policy rules
+            Write and unit-test IBM Verify CELx claim transformations and policy rules
             against real Cloud Directory attributes and live user personas — zero{" "}
             <code className="font-mono">eval()</code>.
           </p>
@@ -173,7 +173,7 @@ export function CelxPlaygroundWorkbench() {
           <div className="space-y-1">
             <p className="font-semibold">Test Verify CELx expressions before touching production apps</p>
             <p>
-              IBM Security Verify uses CELx expressions inside OIDC custom claims, SAML attribute
+              IBM Verify uses CELx expressions inside OIDC custom claims, SAML attribute
               mappings, attribute functions, and adaptive access rules. Click any recipe below or
               pick a live user persona from your connected tenant to validate edge cases (null
               fields, empty groups, external users) instantaneously.

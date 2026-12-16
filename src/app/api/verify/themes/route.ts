@@ -3,39 +3,15 @@ import {
   buildVerifyProxyResponseHeaders,
   verifyApiRequest,
 } from "@/lib/server/verify-client";
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import type { VerifyThemeRecord } from "@/lib/theme-studio";
 
 export const dynamic = "force-dynamic";
 
-const DEMO_THEMES: VerifyThemeRecord[] = [
-  {
-    id: "master",
-    name: "Master Default Theme",
-    description: "Built-in IBM Security Verify tenant master theme",
-    isDefault: true,
-    lastModified: "2026-11-20T14:00:00Z",
-  },
-  {
-    id: "theme-partner-portal",
-    name: "Partner Portal Branded Theme",
-    description: "Custom cobalt branding for external partner SSO",
-    isDefault: false,
-    lastModified: "2026-12-01T09:30:00Z",
-  },
-];
-
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
-
-  if (isDemo || !tenantId) {
-    return NextResponse.json({
-      themes: DEMO_THEMES,
-      accessible: true,
-      isDemo: true,
-    });
-  }
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
 
   try {
     const { data, headers } = await verifyApiRequest<Record<string, unknown>>(
@@ -56,7 +32,7 @@ export async function GET(req: Request) {
     }));
 
     return NextResponse.json(
-      { themes, accessible: true, isDemo: false },
+      { themes, accessible: true, isDemo },
       { headers: buildVerifyProxyResponseHeaders("GET /v1.0/branding/themes", headers) }
     );
   } catch (err) {
@@ -69,7 +45,7 @@ export async function GET(req: Request) {
         themes: [],
         accessible: false,
         warning: msg,
-        isDemo: false,
+        isDemo,
       },
       { headers: buildVerifyProxyResponseHeaders("GET /v1.0/branding/themes") }
     );

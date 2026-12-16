@@ -937,7 +937,7 @@ export function analyzeHarDocument(
     diagnostics.push({
       id: "har-no-verify-hops",
       severity: "warning",
-      title: "No IBM Security Verify requests detected",
+      title: "No IBM Verify requests detected",
       explanation: `Parsed ${entries.length} browser requests, but none matched IBM Verify hosts or auth/API paths.`,
       whyItMatters:
         "If 'Preserve log' was unchecked in DevTools, redirects across Verify are wiped before exporting.",
@@ -973,7 +973,7 @@ export function analyzeHarDocument(
         fh.verifyMessageDescription ||
         `${fh.verifyMessageId ? `[${fh.verifyMessageId}] ` : ""}Caller lacks required Verify permission for this endpoint.`,
       whyItMatters:
-        "IBM Security Verify enforces granular API Client and admin entitlements per REST resource.",
+        "IBM Verify enforces granular API Client and admin entitlements per REST resource.",
       fix: `Grant the "${missingEnt}" entitlement to the calling API Client or admin role in Security -> API Access.`,
     });
   }
@@ -1086,7 +1086,7 @@ export function analyzeHarDocument(
       title: `Verify returned error: ${scenario.errorCode}`,
       explanation: scenario.errorDescription || "An error response was captured in the HAR trace.",
       whyItMatters:
-        "This is the exact error identifier returned by IBM Security Verify SaaS during the customer's session.",
+        "This is the exact error identifier returned by IBM Verify SaaS during the customer's session.",
       fix: "Inspect the highlighted red hop and attach its Correlation ID if escalating.",
     });
   }
@@ -1358,7 +1358,7 @@ export function buildIncidentBriefMarkdown(
     .join(", ");
 
   const lines: string[] = [
-    `## IBM Security Verify HAR Autopsy Brief`,
+    `## IBM Verify HAR Autopsy Brief`,
     `- **HAR File:** \`${report.filename}\``,
     `- **Verify Host:** \`${report.scenario.verifyHost ?? "unknown"}\``,
     `- **Domains Observed:** ${domains || "None"}`,

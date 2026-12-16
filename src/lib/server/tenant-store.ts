@@ -6,7 +6,7 @@ import type {
   TenantProfilePublic,
   TenantProfileStored,
 } from "@/lib/types";
-import { normalizeTenantUrl } from "@/lib/utils";
+import { assertAllowedTenantUrl } from "@/lib/tenant-url";
 
 const WORKBENCH_DIR = path.join(process.cwd(), ".verify-workbench");
 const TENANTS_FILE = path.join(WORKBENCH_DIR, "tenants.json");
@@ -147,7 +147,7 @@ export async function createTenant(input: TenantFormInput): Promise<TenantProfil
     id: crypto.randomUUID(),
     label: input.label.trim(),
     environment: input.environment,
-    tenantUrl: normalizeTenantUrl(input.tenantUrl),
+    tenantUrl: assertAllowedTenantUrl(input.tenantUrl),
     clientId: input.clientId.trim(),
     clientSecret: (input.clientSecret ?? "").trim(),
     hasClientSecret: Boolean(input.clientSecret?.trim()),
@@ -177,7 +177,7 @@ export async function updateTenant(
     ...existing,
     label: input.label.trim(),
     environment: input.environment,
-    tenantUrl: normalizeTenantUrl(input.tenantUrl),
+    tenantUrl: assertAllowedTenantUrl(input.tenantUrl),
     clientId: input.clientId.trim(),
     clientSecret: nextSecret,
     hasClientSecret: Boolean(nextSecret),

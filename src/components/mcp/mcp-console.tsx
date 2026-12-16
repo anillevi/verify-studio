@@ -162,6 +162,9 @@ export function McpServerConsole() {
       mcpServers: {
         "verify-studio": {
           url: "http://localhost:10100/api/mcp",
+          headers: {
+            "x-verify-studio-token": "<contents of .verify-workbench/api-token>",
+          },
         },
       },
     },
@@ -174,9 +177,10 @@ export function McpServerConsole() {
       mcpServers: {
         "verify-studio": {
           command: "node",
-          args: ["scripts/verify-mcp-stdio.mjs"],
+          args: ["/absolute/path/to/verify-studio/scripts/verify-mcp-stdio.mjs"],
           env: {
             VERIFY_STUDIO_MCP_URL: "http://localhost:10100/api/mcp",
+            VERIFY_STUDIO_TOKEN_FILE: "/absolute/path/to/verify-studio/.verify-workbench/api-token",
           },
         },
       },

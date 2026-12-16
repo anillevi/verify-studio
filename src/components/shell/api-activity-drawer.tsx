@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ApiActivityEntry } from "@/lib/types";
+import { explainCall } from "@/lib/verify-api/manifest";
 import { cn } from "@/lib/utils";
 
 /**
@@ -312,6 +313,41 @@ export function ApiActivityDrawer() {
   );
 }
 
+/** Plain-language "what is this call?" panel, sourced from the Verify API manifest. */
+function ExplainCallPanel({ endpoint }: { endpoint: string }) {
+  const info = explainCall(endpoint.replace(/\s*\(.*$|\s*\[.*$/, ""));
+  if (!info) return null;
+  return (
+    <div
+      className="mb-3 rounded border border-[#2a3b5c] bg-[#101a2e] px-3 py-2 text-[12px] text-[#dce6f7] space-y-1"
+      data-testid="explain-call"
+    >
+      <div className="flex items-center gap-2">
+        <span className="font-semibold text-blue-300">What this call does</span>
+        <span
+          className={cn(
+            "rounded px-1.5 py-0.5 text-[10px]",
+            info.status === "verified" ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300"
+          )}
+          title={info.status === "verified" ? `Checked against IBM docs on ${info.verifiedAt}` : "Not yet checked against IBM docs"}
+        >
+          {info.status === "verified" ? `verified ${info.verifiedAt}` : "unverified"}
+        </span>
+      </div>
+      <p>{info.summary}</p>
+      {info.entitlements.length ? (
+        <p className="text-[#9fb0cc]">
+          API client needs: <code className="font-mono">{info.entitlements.join(" or ")}</code>
+        </p>
+      ) : null}
+      {info.notes ? <p className="text-[#9fb0cc]">{info.notes}</p> : null}
+      <a href={info.docUrl} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">
+        IBM Verify API reference →
+      </a>
+    </div>
+  );
+}
+
 function InlineHttpDetail({
   entry,
   copiedKey,
@@ -358,6 +394,8 @@ function InlineHttpDetail({
           </button>
         </div>
       ) : null}
+
+      <ExplainCallPanel endpoint={entry.endpoint} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {/* LEFT: Request Details */}

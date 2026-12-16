@@ -4,10 +4,10 @@ import {
   verifyApiRequest,
 } from "@/lib/server/verify-client";
 import {
-  getDemoDirectoryStore,
   normalizeScimUser,
   type MfaFactorRecord,
 } from "@/lib/server/verify-scim";
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -71,32 +71,15 @@ function normalizeFactor(raw: Record<string, unknown>, idx: number): MfaFactorRe
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
+  const tenantId = resolveTenantIdFromSearch(searchParams);
   const userId = searchParams.get("userId")?.trim();
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
+  const isDemo = isSandboxTenantId(tenantId);
 
   if (!userId) {
     return NextResponse.json(
       { messageId: "MISSING_USER_ID", messageDescription: "Missing userId parameter." },
       { status: 400 }
     );
-  }
-
-  if (isDemo || !tenantId) {
-    const store = getDemoDirectoryStore();
-    const user = store.users.find((u) => u.id === userId);
-    if (!user) {
-      return NextResponse.json(
-        { messageId: "USER_NOT_FOUND", messageDescription: "Demo user not found." },
-        { status: 404 }
-      );
-    }
-    return NextResponse.json({
-      user,
-      factors: store.factorsByUser[userId] ?? [],
-      factorsAccessible: true,
-      isDemo: true,
-    });
   }
 
   let primaryHeaders: Headers | undefined;
@@ -157,7 +140,7 @@ export async function GET(req: Request) {
       factors,
       factorsAccessible,
       factorsWarning,
-      isDemo: false,
+      isDemo,
     },
     {
       headers: buildVerifyProxyResponseHeaders(

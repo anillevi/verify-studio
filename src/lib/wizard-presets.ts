@@ -3,6 +3,7 @@ import type {
   PresetId,
   ProtocolType,
   ProvisionedAppResult,
+  VerifyDirectoryAttribute,
   WizardConfigState,
 } from "@/lib/types";
 import { normalizeTenantUrl } from "@/lib/utils";
@@ -29,7 +30,7 @@ export const STACK_PRESETS: StackPresetDefinition[] = [
     defaults: {
       protocol: "oidc",
       appName: "My React SPA",
-      description: "Browser single-page app authenticated via IBM Security Verify OIDC + PKCE.",
+      description: "Browser single-page app authenticated via IBM Verify OIDC + PKCE.",
       grantTypes: { authorizationCode: true, refreshToken: true, clientCredentials: false },
       requirePkce: true,
       isPublicClient: true,
@@ -146,7 +147,7 @@ export const STACK_PRESETS: StackPresetDefinition[] = [
     defaults: {
       protocol: "oidc",
       appName: "Custom OIDC App",
-      description: "Custom OpenID Connect 1.0 application in IBM Security Verify.",
+      description: "Custom OpenID Connect 1.0 application in IBM Verify.",
       grantTypes: { authorizationCode: true, refreshToken: true, clientCredentials: false },
       requirePkce: true,
       isPublicClient: false,
@@ -246,38 +247,61 @@ function deriveApplicationUrl(redirectUris: string[]): string {
   return "https://app.example.com";
 }
 
+export const NAME_ID_FORMAT_URN: Record<WizardConfigState["nameIdFormat"], string> = {
+  email: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+  persistent: "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+  username: "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+};
+
+/** Directory attribute (by name) the SAML subject NameID is taken from. */
+const NAME_ID_SOURCE: Record<WizardConfigState["nameIdFormat"], string> = {
+  email: "email",
+  persistent: "uid",
+  username: "preferred_username",
+};
+
+/** Provisioning off: the same values a tenant stores for a new custom app. */
+const PROVISIONING_DISABLED = {
+  provisioningState: "disabled",
+  policies: { provPolicy: "disabled", deProvPolicy: "disabled", deProvAction: "disabled", passwordSync: "disabled" },
+};
+
+function attributeIdByName(attributes: VerifyDirectoryAttribute[], name: string): string | undefined {
+  return attributes.find((a) => a.name === name)?.id;
+}
+
 /**
- * Constructs the exact IBM Security Verify SaaS POST /v1.0/applications JSON body
- * matching Verify's Custom Application (templateId: "1") schema.
+ * Builds the POST /v1.0/applications body (IBM's ApplicationRequestBean) for a
+ * custom application (templateId "1").
+ *
+ * Only fields in IBM's documented request schema are sent
+ * (see src/lib/verify-api/schemas/application.ts). Attribute mappings and the
+ * SAML NameID source are sent as attribute ids, resolved from the tenant's
+ * GET /v1.0/attributes list; unresolved names are left out rather than guessed.
  */
-export function buildVerifyApplicationPayload(config: WizardConfigState): Record<string, unknown> {
+export function buildVerifyApplicationPayload(
+  config: WizardConfigState,
+  attributes: VerifyDirectoryAttribute[] = []
+): Record<string, unknown> {
   const cleanRedirects = config.redirectUris.map((u) => u.trim()).filter(Boolean);
-  const companyName = config.companyName.trim() || "Custom";
+  const common = {
+    name: config.appName.trim() || (config.protocol === "oidc" ? "Untitled OIDC App" : "Untitled SAML App"),
+    description: config.description.trim(),
+    templateId: "1",
+    applicationState: true,
+    customization: { themeId: "default" },
+    provisioning: PROVISIONING_DISABLED,
+  };
 
   if (config.protocol === "oidc") {
+    const tokenMappings = config.attributeMappings
+      .map((m) => ({ targetName: m.targetName.trim(), sourceId: attributeIdByName(attributes, m.sourceAttribute) }))
+      .filter((m): m is { targetName: string; sourceId: string } => Boolean(m.targetName && m.sourceId));
     return {
-      name: config.appName.trim() || "Untitled OIDC App",
-      description: config.description.trim(),
-      templateId: "1",
-      type: "Custom Application",
-      applicationState: true,
-      signonState: true,
-      visibleOnLaunchpad:
-        !config.grantTypes.clientCredentials || config.grantTypes.authorizationCode,
-      customization: {
-        themeId: "default",
-      },
+      ...common,
+      visibleOnLaunchpad: !config.grantTypes.clientCredentials || config.grantTypes.authorizationCode,
       providers: {
-        sso: {
-          idpInitiatedSSOSupport: "false",
-          userOptions: "oidc",
-        },
-        saml: {
-          justInTimeProvisioning: "false",
-          properties: {
-            companyName,
-          },
-        },
+        sso: { idpInitiatedSSOSupport: "false", userOptions: "oidc" },
         oidc: {
           applicationUrl: deriveApplicationUrl(cleanRedirects),
           consentAction: "never_prompt",
@@ -286,6 +310,7 @@ export function buildVerifyApplicationPayload(config: WizardConfigState): Record
           scopes: [],
           token: {
             accessTokenType: config.accessTokenType === "jwt" ? "jwt" : "default",
+            ...(tokenMappings.length > 0 ? { attributeMappings: tokenMappings } : {}),
           },
           properties: {
             grantTypes: {
@@ -302,7 +327,7 @@ export function buildVerifyApplicationPayload(config: WizardConfigState): Record
             accessTokenExpiry: config.accessTokenLifetime,
             refreshTokenExpiry: config.refreshTokenLifetime,
             renewRefreshToken: "false",
-            sendAllKnownUserAttributes: "true",
+            sendAllKnownUserAttributes: tokenMappings.length > 0 ? "false" : "true",
             idTokenSigningAlg: "RS256",
             idTokenEncryptAlg: "none",
             idTokenEncryptEnc: "none",
@@ -313,50 +338,25 @@ export function buildVerifyApplicationPayload(config: WizardConfigState): Record
     };
   }
 
-  const nameIdFormatUrn =
-    config.nameIdFormat === "email"
-      ? "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress"
-      : config.nameIdFormat === "persistent"
-        ? "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
-        : "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified";
-
-  const signatureOption =
-    config.signAssertion && config.signResponse
-      ? "signAssertionAndResponse"
-      : config.signResponse
-        ? "signResponse"
-        : "signAssertion";
-
+  const subjectSourceId = attributeIdByName(attributes, NAME_ID_SOURCE[config.nameIdFormat]);
+  const acsUrl = config.acsUrl.trim();
   return {
-    name: config.appName.trim() || "Untitled SAML App",
-    description: config.description.trim(),
-    templateId: "1",
-    type: "Custom Application",
-    applicationState: true,
-    signonState: true,
+    ...common,
     visibleOnLaunchpad: true,
-    customization: {
-      themeId: "default",
-    },
     providers: {
-      sso: {
-        idpInitiatedSSOSupport: "true",
-        userOptions: "saml",
-      },
+      sso: { idpInitiatedSSOSupport: "true", userOptions: "saml" },
       saml: {
         justInTimeProvisioning: "false",
+        assertionConsumerService: [{ index: 0, url: acsUrl, default: true }],
         properties: {
-          companyName,
+          companyName: config.companyName.trim() || "Custom",
           providerId: config.providerId.trim(),
-          assertionConsumerServiceUrl: config.acsUrl.trim(),
-          subjectNameIdentifier:
-            config.nameIdFormat === "email" ? "email" : "preferred_username",
-          nameIdFormat: nameIdFormatUrn,
-          signatureOption,
-          signAssertion: config.signAssertion ? "true" : "false",
-          signResponse: config.signResponse ? "true" : "false",
-          signatureAlgorithm: "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
-          useSaml20: "true",
+          assertionConsumerServiceUrl: acsUrl,
+          defaultNameIdFormat: NAME_ID_FORMAT_URN[config.nameIdFormat],
+          ...(subjectSourceId ? { ici_reserved_subjectNameID: subjectSourceId } : {}),
+          signAuthnResponse: config.signResponse ? "true" : "false",
+          signatureAlgorithm: "RSA-SHA256",
+          includeAllAttributes: "true",
         },
       },
     },
@@ -375,7 +375,7 @@ TOKEN=$(curl -s -X POST "${base}/v1.0/endpoint/default/token" \\
   -d "grant_type=client_credentials&client_id=$VERIFY_API_CLIENT_ID&client_secret=$VERIFY_API_CLIENT_SECRET" \\
   | jq -r '.access_token')
 
-# 2. Provision the application in IBM Security Verify SaaS
+# 2. Provision the application in IBM Verify SaaS
 curl -X POST "${base}/v1.0/applications" \\
   -H "Authorization: Bearer $TOKEN" \\
   -H "Content-Type: application/json" \\
@@ -409,14 +409,14 @@ export function generateStarterKit(
       codeLanguage: "typescript",
       installHint: "npm install @node-saml/passport-saml",
       envFilename: ".env.local",
-      envContent: `# IBM Security Verify SaaS — SAML 2.0 Configuration
+      envContent: `# IBM Verify SaaS — SAML 2.0 Configuration
 SAML_IDP_SSO_URL=${app.samlSsoUrl || `${base}/saml/sps/saml20ip/saml20/login`}
 SAML_IDP_ISSUER=${app.issuer || `${base}/saml/sps/saml20ip/saml20`}
 SAML_IDP_METADATA_URL=${app.samlMetadataUrl || `${base}/v1.0/saml/federations/saml20ip/metadata?appId=${app.id}`}
 SAML_SP_ENTITY_ID=${config.providerId}
 SAML_SP_ACS_URL=${config.acsUrl}
 `,
-      code: `// SAML 2.0 Service Provider configuration for IBM Security Verify (SaaS)
+      code: `// SAML 2.0 Service Provider configuration for IBM Verify (SaaS)
 // Download the X.509 signing certificate from SAML_IDP_METADATA_URL above.
 import { Strategy as SamlStrategy } from "@node-saml/passport-saml";
 
@@ -452,7 +452,7 @@ export const verifySamlStrategy = new SamlStrategy(
         codeLanguage: "typescript",
         installHint: "npm install oidc-client-ts react-oidc-context",
         envFilename: ".env.local",
-        envContent: `# IBM Security Verify SaaS — React / Vite SPA (Public Client + PKCE)
+        envContent: `# IBM Verify SaaS — React / Vite SPA (Public Client + PKCE)
 VITE_VERIFY_AUTHORITY=${issuer}
 VITE_VERIFY_CLIENT_ID=${clientId}
 VITE_VERIFY_REDIRECT_URI=${firstRedirect}
@@ -486,20 +486,20 @@ export const handleVerifyCallback = () => verifyUserManager.signinRedirectCallba
         codeLanguage: "typescript",
         installHint: "npm install next-auth@beta",
         envFilename: ".env.local",
-        envContent: `# IBM Security Verify SaaS — Next.js Full-Stack (Auth.js v5)
+        envContent: `# IBM Verify SaaS — Next.js Full-Stack (Auth.js v5)
 AUTH_SECRET="replace-with-npx-auth-secret"
 AUTH_VERIFY_ISSUER=${issuer}
 AUTH_VERIFY_CLIENT_ID=${clientId}
 AUTH_VERIFY_CLIENT_SECRET=${clientSecret}
 `,
-        code: `// Next.js App Router authentication with Auth.js (NextAuth v5) + IBM Security Verify
+        code: `// Next.js App Router authentication with Auth.js (NextAuth v5) + IBM Verify
 import NextAuth from "next-auth";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     {
       id: "ibm-verify",
-      name: "IBM Security Verify",
+      name: "IBM Verify",
       type: "oidc",
       // 1. Auto-discovers /authorize, /token, /userinfo, and /jwks from Verify
       issuer: process.env.AUTH_VERIFY_ISSUER,
@@ -527,12 +527,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         codeLanguage: "yaml",
         installHint: "Add spring-boot-starter-oauth2-client to pom.xml / build.gradle",
         envFilename: ".env",
-        envContent: `# IBM Security Verify SaaS — Spring Boot OAuth2 Client
+        envContent: `# IBM Verify SaaS — Spring Boot OAuth2 Client
 VERIFY_ISSUER_URI=${issuer}
 VERIFY_CLIENT_ID=${clientId}
 VERIFY_CLIENT_SECRET=${clientSecret}
 `,
-        code: `# Spring Boot 3 — Spring Security OIDC configuration for IBM Security Verify (SaaS)
+        code: `# Spring Boot 3 — Spring Security OIDC configuration for IBM Verify (SaaS)
 spring:
   security:
     oauth2:
@@ -558,13 +558,13 @@ ${config.scopes.map((s) => `              - ${s}`).join("\n")}
         codeLanguage: "python",
         installHint: "pip install fastapi authlib httpx itsdangerous uvicorn",
         envFilename: ".env",
-        envContent: `# IBM Security Verify SaaS — FastAPI + Authlib
+        envContent: `# IBM Verify SaaS — FastAPI + Authlib
 VERIFY_DISCOVERY_URL=${issuer}/.well-known/openid-configuration
 VERIFY_CLIENT_ID=${clientId}
 VERIFY_CLIENT_SECRET=${clientSecret}
 VERIFY_REDIRECT_URI=${firstRedirect}
 `,
-        code: `# FastAPI + Authlib OIDC integration for IBM Security Verify (SaaS)
+        code: `# FastAPI + Authlib OIDC integration for IBM Verify (SaaS)
 import os
 from fastapi import FastAPI, Request
 from authlib.integrations.starlette_client import OAuth
@@ -601,7 +601,7 @@ async def auth_callback(request: Request):
         codeLanguage: "typescript",
         installHint: "Node.js 18+ built-in fetch (zero extra dependencies)",
         envFilename: ".env",
-        envContent: `# IBM Security Verify SaaS — Machine-to-Machine (client_credentials)
+        envContent: `# IBM Verify SaaS — Machine-to-Machine (client_credentials)
 VERIFY_TOKEN_ENDPOINT=${app.tokenEndpoint || `${issuer}/token`}
 VERIFY_CLIENT_ID=${clientId}
 VERIFY_CLIENT_SECRET=${clientSecret}
@@ -642,14 +642,14 @@ export async function getVerifyM2MToken(): Promise<string> {
         codeLanguage: "typescript",
         installHint: "Works with any OIDC-certified client library (openid-client, jose, oidc-client-ts)",
         envFilename: ".env.local",
-        envContent: `# IBM Security Verify SaaS — Custom OIDC Application
+        envContent: `# IBM Verify SaaS — Custom OIDC Application
 VERIFY_ISSUER=${issuer}
 VERIFY_DISCOVERY_URL=${issuer}/.well-known/openid-configuration
 VERIFY_CLIENT_ID=${clientId}
 ${config.isPublicClient ? "# Public client — no client_secret generated" : `VERIFY_CLIENT_SECRET=${clientSecret}`}
 VERIFY_REDIRECT_URI=${firstRedirect}
 `,
-        code: `// Custom OpenID Connect 1.0 settings for IBM Security Verify (SaaS)
+        code: `// Custom OpenID Connect 1.0 settings for IBM Verify (SaaS)
 export const verifyOidcConfig = {
   issuer: "${issuer}",
   discoveryUrl: "${issuer}/.well-known/openid-configuration",

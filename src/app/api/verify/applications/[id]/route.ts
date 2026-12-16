@@ -5,7 +5,7 @@ import {
   safeModeBlockedPayload,
   verifyApiRequest,
 } from "@/lib/server/verify-client";
-import { deleteDemoApplication } from "@/lib/server/demo-crypto";
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -16,14 +16,7 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-
-  if (!tenantId) {
-    return NextResponse.json(
-      { messageId: "MISSING_TENANT", messageDescription: "Missing tenantId parameter." },
-      { status: 400 }
-    );
-  }
+  const tenantId = resolveTenantIdFromSearch(searchParams);
 
   try {
     const { data, headers } = await verifyApiRequest<Record<string, unknown>>(
@@ -60,40 +53,16 @@ export async function DELETE(
 ) {
   const { id } = await context.params;
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
 
-  if (isSafeModeBlocked(req, isDemo)) {
+  if (isSafeModeBlocked(tenantId, isDemo)) {
     return NextResponse.json(safeModeBlockedPayload(), {
       status: 403,
       headers: {
         "x-verify-upstream": `DELETE /v1.0/applications/${id} [BLOCKED: SAFE MODE]`,
       },
     });
-  }
-
-  if (isDemo) {
-    const removed = deleteDemoApplication(id);
-    if (!removed) {
-      return NextResponse.json(
-        { messageId: "NOT_FOUND", messageDescription: "Demo application not found." },
-        { status: 404, headers: { "x-verify-upstream": `DELETE /v1.0/applications/${id} (demo)` } }
-      );
-    }
-    return NextResponse.json(
-      { ok: true, id, isDemo: true },
-      { headers: { "x-verify-upstream": `DELETE /v1.0/applications/${id} (demo)` } }
-    );
-  }
-
-  if (!tenantId) {
-    return NextResponse.json(
-      {
-        messageId: "MISSING_TENANT",
-        messageDescription: "Select a tenant or enable Demo Mode to delete an application.",
-      },
-      { status: 400 }
-    );
   }
 
   try {
@@ -103,7 +72,7 @@ export async function DELETE(
       { method: "DELETE" }
     );
     return NextResponse.json(
-      { ok: true, id, isDemo: false },
+      { ok: true, id, isDemo },
       { headers: buildVerifyProxyResponseHeaders(`DELETE /v1.0/applications/${id}`, headers) }
     );
   } catch (err) {
@@ -112,7 +81,7 @@ export async function DELETE(
       {
         messageId: apiErr?.messageId ?? "DELETE_FAILED",
         messageDescription:
-          apiErr?.messageDescription ?? "Failed to delete application from IBM Security Verify.",
+          apiErr?.messageDescription ?? "Failed to delete application from IBM Verify.",
         raw: apiErr?.raw,
       },
       {

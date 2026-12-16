@@ -1,8 +1,8 @@
 # Verify Studio — Module 1: OIDC / SAML App Onboarding Wizard & Token X-Ray
 
-A local-first developer & admin GUI workbench built strictly for **IBM Security Verify (SaaS)** (`https://<tenant>.verify.ibm.com`).
+A local-first developer & admin GUI workbench built strictly for **IBM Verify (SaaS)** (`https://<tenant>.verify.ibm.com`).
 
-> **Scope:** Verify Studio targets **IBM Security Verify (SaaS)** only (Cloud Directory, OIDC/SAML SaaS Applications API, API Clients). It intentionally excludes IBM Security Verify Access (ISVA / ISAM) concepts.
+> **Scope:** Verify Studio targets **IBM Verify (SaaS)** only (Cloud Directory, OIDC/SAML SaaS Applications API, API Clients). It intentionally excludes IBM Verify Access (ISVA / ISAM) concepts.
 
 ## Features
 
@@ -23,9 +23,9 @@ A local-first developer & admin GUI workbench built strictly for **IBM Security 
 
 ---
 
-## Creating an API Client in IBM Security Verify (SaaS)
+## Creating an API Client in IBM Verify (SaaS)
 
-To connect a live IBM Security Verify tenant:
+To connect a live IBM Verify tenant:
 
 1. Sign in to your Verify Admin Console: `https://<your-tenant>.verify.ibm.com/ui/admin`.
 2. Navigate to **Security → API access** and click **Add API client**.
@@ -39,6 +39,39 @@ To connect a live IBM Security Verify tenant:
 > **Live OIDC Testing Tip:** To run Live OIDC Flows in Token X-Ray against a real Verify app, include `http://localhost:10100/api/xray/callback` in that application's **Redirect URIs** list (the Onboarding Wizard includes this automatically by default) and ensure your test user is entitled to the app.
 
 ---
+
+## Security model (Phase 0)
+
+- **Loopback only:** the dev/start scripts bind to `127.0.0.1:10100`.
+- **Local API guard** (`src/middleware.ts` → `src/lib/server/request-guard.ts`): rejects non-localhost `Host` headers (DNS rebinding), cross-origin / cross-site requests (CSRF), non-JSON write bodies, and non-browser writes without the local API token.
+- **Local API token:** generated on first run at `.verify-workbench/api-token` (mode 600). The MCP stdio bridge reads it automatically; HTTP MCP clients send it as `x-verify-studio-token`.
+- **Tenant URL allow-list** (`src/lib/tenant-url.ts`): `https` only, on `*.verify.ibm.com`, `*.ice.ibmcloud.com` or `*.ibmcloudsecurity.com`. Add vanity domains with `VERIFY_STUDIO_ALLOWED_TENANT_HOSTS=login.acme.com,*.idp.acme.com`.
+- **Verify API manifest** (`src/lib/verify-api/manifest.ts`): endpoints, entitlements and doc links, each marked verified or unverified.
+
+## Learning mode (Phase 1)
+
+- **Practice tenant:** Demo mode now runs on a stateful fake IBM Verify API (`src/lib/server/sandbox/`) that uses the same code path as a live tenant, so what you learn carries over. Load a named scenario (for example `locked-out-user`) with `POST /api/sandbox {"scenarioId": "..."}`.
+- **Learn** (`/learn`): *Verify Admin 101* has missions, break/fix labs and a quiz. Do the work in the real modules; **Check my work** grades it against the practice tenant. Progress, hints and the spaced-review queue stay in your browser, and **Export progress** downloads a JSON report.
+- **Explain this call:** open the API Activity log (`Cmd+J`) and expand a call to see what it does, the entitlement it needs and its IBM doc page.
+
+## API clients & permissions (Phase 2.1)
+
+On the Workbench hub, **API clients & permissions** lists every API client with its entitlements and IP filter.
+- **Why 403?** pick a client and a task. It shows which Verify call would be refused and which entitlements would allow it, from each endpoint's IBM doc page.
+- **Least-privilege builder** pick tasks, get the smallest entitlement set and the exact `POST /v1.0/apiclients` body. Create it on the practice tenant, or on a live tenant after unlocking Safe Mode.
+
+## App Wizard (Phase 2.2)
+
+The wizard builds the `POST /v1.0/applications` body from IBM's documented schema and checks it before anything is sent. Step 4 shows a **dry run**: the calls that will be made, every setting, and findings such as "public client without PKCE" or "nobody will be able to sign in yet". On the hub, **Edit** changes an existing app's redirect URIs, who may sign in, or its SAML NameID. The *Connecting applications (SSO)* path on `/learn` has three labs built on these.
+
+## Testing
+
+```bash
+npm run typecheck   # TypeScript
+npm run lint        # ESLint
+npm test            # Vitest unit tests
+npm run test:e2e    # Playwright + axe accessibility checks (uses installed Google Chrome; starts the dev server if needed)
+```
 
 ## Running Locally
 
@@ -64,11 +97,11 @@ npm run start
 
 ## Platform Architecture & Adding Future Tools
 
-Verify Studio is structured as an extensible **IBM Security Verify (SaaS) Swiss-Army Knife** designed to complement (not clone) the Verify Admin Console:
+Verify Studio is structured as an extensible **IBM Verify (SaaS) Swiss-Army Knife** designed to complement (not clone) the Verify Admin Console:
 
 - **Declarative Module Registry ([src/lib/modules.ts](file:///Users/anillevi/anillevi-git/verify-studio/src/lib/modules.ts)):** Single source of truth for sidebar navigation, Workbench Hub cards, `Cmd+K` search keywords, required IBM Verify API Client permissions, Verify Admin deep links, and multi-tenant / mutation flags.
 - **Global `Cmd+K` Command Palette & Provider Bus:** Built into the shell with `registerCommandProvider()` so future tools (such as the Cloud Directory & Session Super-Console) can plug live user/session lookups straight into `Cmd+K`.
-- **Read-Only Safe Mode (`x-verify-safe-mode`):** Automatically arms when switching to a `Prod` tenant and enforces read-only protection both in the UI and server-side in `src/lib/server/verify-client.ts`.
+- **Server-authoritative Read-Only Safe Mode:** every live tenant is read-only by default. Writes require a time-boxed unlock with a reason (`POST /api/safe-mode`), held in server memory and enforced centrally in `verifyApiRequest()` (`src/lib/server/safe-mode.ts`). Client headers cannot bypass it; restarting Studio re-locks everything.
 - **Live API Activity Inspector (`Cmd+J`):** Every tool using `studioFetch()` streams proxied IBM Verify REST calls (method, upstream endpoint, HTTP status, millisecond latency) into a non-blocking session log.
 - **Typed Inter-Module Handoff Bus:** Passes apps, tokens, or user identifiers cleanly between modules (e.g., Workbench Apps → Token X-Ray, Wizard → Token X-Ray).
 
