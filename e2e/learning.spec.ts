@@ -25,6 +25,7 @@ async function openItem(page: Page, itemId: string) {
 const GOVERNANCE_ITEMS = ["lab-missing-entitlement", "m-least-privilege-client", "quiz-api-clients"];
 const SSO_ITEMS = ["lab-redirect-mismatch", "lab-not-entitled", "lab-wrong-nameid", "quiz-sso"];
 function pathQuery(itemId: string) {
+  if (itemId.startsWith("lab-xray-") || itemId === "quiz-tokens") return "?path=debugging-tokens";
   if (GOVERNANCE_ITEMS.includes(itemId)) return "?path=governance-security";
   return SSO_ITEMS.includes(itemId) ? "?path=sso-engineer" : "";
 }
@@ -208,3 +209,31 @@ test("wizard dry run blocks a public client without PKCE", async ({ page }) => {
   await expect(dry.locator('[data-finding="no-pkce"][data-severity="blocker"]')).toBeVisible();
   await expect(page.getByTestId("wizard-provision")).toBeDisabled();
 });
+
+const XRAY_CASES: [string, string, string][] = [
+  ["nonce-replay", "replay", "Nonce doesn't match"],
+  ["unknown-kid", "refetch", "isn't in the issuer's JWKS"],
+  ["clock-skew", "ntp", "Clock Skew"],
+  ["missing-scope", "scope", 'Claim "email" is missing'],
+];
+for (const [caseId, answer, diagnostic] of XRAY_CASES) {
+  test(`lab: token case file ${caseId}`, async ({ page }) => {
+    await openItem(page, `lab-xray-${caseId}`);
+    await page.goto(`/xray?case=${caseId}`);
+    await expect(page.getByTestId("xray-case-active")).toHaveAttribute("data-case", caseId);
+    await expect(page.getByText(diagnostic).first()).toBeVisible();
+    const wrong = await page.locator('[data-testid^="xray-answer-"]').evaluateAll(
+      (els, a) => els.map((e) => e.getAttribute("data-testid")!).find((id) => id !== `xray-answer-${a}`)!,
+      answer
+    );
+    await page.getByTestId(wrong).check();
+    await page.getByTestId("xray-diagnose").click();
+    await expect(page.getByTestId("xray-verdict")).toHaveAttribute("data-correct", "false");
+    await expectCheck(page, `lab-xray-${caseId}`, false);
+    await page.goto(`/xray?case=${caseId}`);
+    await page.getByTestId(`xray-answer-${answer}`).check();
+    await page.getByTestId("xray-diagnose").click();
+    await expect(page.getByTestId("xray-verdict")).toHaveAttribute("data-correct", "true");
+    await expectCheck(page, `lab-xray-${caseId}`, true);
+  });
+}

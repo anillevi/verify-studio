@@ -64,6 +64,10 @@ On the Workbench hub, **API clients & permissions** lists every API client with 
 
 The wizard builds the `POST /v1.0/applications` body from IBM's documented schema and checks it before anything is sent. Step 4 shows a **dry run**: the calls that will be made, every setting, and findings such as "public client without PKCE" or "nobody will be able to sign in yet". On the hub, **Edit** changes an existing app's redirect URIs, who may sign in, or its SAML NameID. The *Connecting applications (SSO)* path on `/learn` has three labs built on these.
 
+## Token X-Ray (Phase 2.3)
+
+`/xray` runs a demo or live OIDC + PKCE flow, or inspects a pasted JWT or SAML response, and explains each claim and check. The sequence diagram steps through OIDC + PKCE or SAML 2.0 one message at a time. **Case files** (`/xray?case=nonce-replay`, `unknown-kid`, `clock-skew`, `missing-scope`) load a deliberately broken token for you to diagnose. They are the labs in the *Debugging tokens* path on `/learn`.
+
 ## Testing
 
 ```bash

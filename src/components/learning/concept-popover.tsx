@@ -27,7 +27,7 @@ export function ConceptPopover({ term, label, className }: ConceptPopoverProps) 
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Learn about ${entry.term}`}
+          aria-label={label ? `${label}: learn more` : `Learn about ${entry.term}`}
           className={cn(
             "inline-flex items-center justify-center gap-1 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors align-middle cursor-pointer shrink-0",
             label ? "px-2 py-0.5 text-[11px] border border-border/80 bg-secondary/50 whitespace-nowrap" : "h-4 w-4",

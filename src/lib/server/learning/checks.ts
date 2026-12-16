@@ -8,6 +8,7 @@ import { getSandboxState, HELPDESK_BOT_ID, type SandboxApp, type SandboxState } 
 import { clientCanCall, describeEntitlement } from "@/lib/verify-api/entitlements";
 import { VERIFY_API } from "@/lib/verify-api/manifest";
 import { APP_LAB_CHECKS } from "@/lib/server/learning/app-checks";
+import { XRAY_LAB_CHECKS } from "@/lib/server/learning/xray-checks";
 
 export interface CheckResult {
   id: string;
@@ -162,7 +163,7 @@ const API_CLIENT_CHECKS: Record<string, CheckFn> = {
     return { passed: Boolean(c && c.ipFilters.length && (c.ipFilterOp ?? "allow") === "allow"), detail: c && !c.ipFilters.length ? "No IP allow-list." : undefined };
   },
 };
-Object.assign(CHECKS, API_CLIENT_CHECKS, APP_LAB_CHECKS);
+Object.assign(CHECKS, API_CLIENT_CHECKS, APP_LAB_CHECKS, XRAY_LAB_CHECKS);
 
 export function knownCheckIds(): string[] {
   return Object.keys(CHECKS);

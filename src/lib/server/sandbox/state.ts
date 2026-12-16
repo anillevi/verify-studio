@@ -89,6 +89,8 @@ export interface SandboxState {
   actions: SandboxActionRecord[];
   /** Recent reads (capped), so missions like "look up a user" can be checked. */
   reads: SandboxActionRecord[];
+  /** Token X-Ray labs: the learner's answer per case, and which cases they inspected. */
+  xray: { inspected: string[]; diagnoses: Record<string, string> };
 }
 
 export type SandboxScenarioId =
@@ -101,7 +103,8 @@ export type SandboxScenarioId =
   | "missing-entitlement"
   | "broken-redirect-uri"
   | "app-not-entitled"
-  | "wrong-nameid";
+  | "wrong-nameid"
+  | "token-debugging";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -175,6 +178,12 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "Support ticket: Payroll SaaS says 'user not found' for everyone after SSO, but the SAML login itself succeeds.",
     injectedProblem:
       "'Payroll SaaS' sends a persistent opaque NameID, but the service provider looks users up by email address.",
+  },
+  {
+    id: "token-debugging",
+    title: "Token debugging case files",
+    summary: "Four broken tokens from real support tickets: replayed nonce, rotated key, server clock skew, missing scope.",
+    injectedProblem: "Token X-Ray serves a deliberately broken ID token for each case file.",
   },
 ];
 
@@ -297,6 +306,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     directory: createInitialDemoDir(),
     actions: [],
     reads: [],
+    xray: { inspected: [], diagnoses: {} },
   };
 }
 
@@ -353,6 +363,10 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       unlockMarcus(s);
       removeLostPhone(s);
       s.apps.unshift(clone(CRM_APP));
+      break;
+    case "token-debugging":
+      unlockMarcus(s);
+      removeLostPhone(s);
       break;
     case "wrong-nameid":
       unlockMarcus(s);
