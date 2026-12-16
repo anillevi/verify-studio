@@ -5,6 +5,8 @@ import {
   safeModeBlockedPayload,
   verifyApiRequest,
 } from "@/lib/server/verify-client";
+
+import { isSandboxTenantId, resolveTenantId } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +23,10 @@ export async function PUT(
       css: string;
     };
 
-    const isDemo = Boolean(body.demoMode) || body.tenantId === "__demo__" || !body.tenantId;
+    const tenantId = resolveTenantId(body);
+    const isDemo = isSandboxTenantId(tenantId);
 
-    if (isSafeModeBlocked(body.tenantId, Boolean(isDemo))) {
+    if (isSafeModeBlocked(tenantId, isDemo)) {
       return NextResponse.json(safeModeBlockedPayload(), {
         status: 403,
         headers: {
@@ -39,18 +42,8 @@ export async function PUT(
       );
     }
 
-    if (isDemo) {
-      return NextResponse.json({
-        ok: true,
-        themeId,
-        bytesPushed: body.css.length,
-        message: `Pushed ${body.css.length} bytes of validated CSS to theme '${themeId}' (Demo Mode).`,
-        isDemo: true,
-      });
-    }
-
     const apiPath = `/v1.0/branding/themes/${encodeURIComponent(themeId)}/templates/common/styles.css`;
-    const { headers } = await verifyApiRequest(body.tenantId!, apiPath, {
+    const { headers } = await verifyApiRequest(tenantId, apiPath, {
       method: "PUT",
       headers: {
         "Content-Type": "text/css",
@@ -65,7 +58,7 @@ export async function PUT(
         themeId,
         bytesPushed: body.css.length,
         message: `Uploaded templates/common/styles.css (${body.css.length} bytes) to IBM Verify theme '${themeId}'.`,
-        isDemo: false,
+        isDemo,
       },
       { headers: buildVerifyProxyResponseHeaders(`PUT ${apiPath}`, headers) }
     );

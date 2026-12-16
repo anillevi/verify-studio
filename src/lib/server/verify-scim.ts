@@ -1,3 +1,4 @@
+import { getSandboxState } from "@/lib/server/sandbox/state";
 export interface DirectoryUserSummary {
   id: string;
   externalId?: string;
@@ -297,18 +298,14 @@ export function normalizeScimGroup(raw: Record<string, unknown>, idx = 0): Direc
 
 // --- IN-MEMORY DEMO DIRECTORY STATE (SHARED BY DIRECTORY CONSOLE & MFA RESCUE) ---
 
-interface DemoDirectoryStore {
+export interface DemoDirectoryStore {
   users: DirectoryUserSummary[];
   groups: DirectoryGroupSummary[];
   grantsByUser: Record<string, DirectoryOAuthGrant[]>;
   factorsByUser: Record<string, MfaFactorRecord[]>;
 }
 
-const globalForDir = globalThis as unknown as {
-  __verifyStudioDemoDir?: DemoDirectoryStore;
-};
-
-function createInitialDemoDir(): DemoDirectoryStore {
+export function createInitialDemoDir(): DemoDirectoryStore {
   const users: DirectoryUserSummary[] = [
     {
       id: "demo-u-elena",
@@ -545,8 +542,5 @@ function createInitialDemoDir(): DemoDirectoryStore {
 }
 
 export function getDemoDirectoryStore(): DemoDirectoryStore {
-  if (!globalForDir.__verifyStudioDemoDir) {
-    globalForDir.__verifyStudioDemoDir = createInitialDemoDir();
-  }
-  return globalForDir.__verifyStudioDemoDir;
+  return getSandboxState().directory;
 }

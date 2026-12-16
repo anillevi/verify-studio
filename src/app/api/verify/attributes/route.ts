@@ -4,31 +4,15 @@ import {
   verifyApiRequest,
 } from "@/lib/server/verify-client";
 import { DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/demo-crypto";
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload, VerifyDirectoryAttribute } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const demoMode = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
-
-  if (demoMode) {
-    return NextResponse.json({
-      attributes: DEMO_DIRECTORY_ATTRIBUTES,
-      isDemo: true,
-    });
-  }
-
-  if (!tenantId) {
-    return NextResponse.json(
-      {
-        attributes: DEMO_DIRECTORY_ATTRIBUTES,
-        isDemo: true,
-      },
-      { status: 200 }
-    );
-  }
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
 
   try {
     const { data, headers } = await verifyApiRequest<
@@ -56,7 +40,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         attributes: attributes.length > 0 ? attributes : DEMO_DIRECTORY_ATTRIBUTES,
-        isDemo: false,
+        isDemo,
       },
       { headers: buildVerifyProxyResponseHeaders("GET /v1.0/attributes", headers) }
     );

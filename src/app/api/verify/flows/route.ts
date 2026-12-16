@@ -9,21 +9,14 @@ import {
   type VerifyFlowDocument,
 } from "@/lib/flow-linter";
 
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
+
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
-
-  if (isDemo || !tenantId) {
-    return NextResponse.json({
-      liveFlows: [],
-      sampleFlows: SAMPLE_VERIFY_FLOWS,
-      liveAccessible: true,
-      isDemo: true,
-    });
-  }
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
 
   const endpoints = ["/v1.0/flows", "/v1.0/workflows"];
   let primaryHeaders: Headers | undefined;
@@ -67,7 +60,7 @@ export async function GET(req: Request) {
           liveFlows,
           sampleFlows: SAMPLE_VERIFY_FLOWS,
           liveAccessible: true,
-          isDemo: false,
+          isDemo,
         },
         { headers: buildVerifyProxyResponseHeaders(`GET ${ep}`, primaryHeaders) }
       );
@@ -85,7 +78,7 @@ export async function GET(req: Request) {
       sampleFlows: SAMPLE_VERIFY_FLOWS,
       liveAccessible: false,
       liveWarning: lastWarning,
-      isDemo: false,
+      isDemo,
     },
     { headers: buildVerifyProxyResponseHeaders("GET /v1.0/flows", primaryHeaders) }
   );

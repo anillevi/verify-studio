@@ -5,7 +5,7 @@ import {
   safeModeBlockedPayload,
   verifyApiRequest,
 } from "@/lib/server/verify-client";
-import { getDemoDirectoryStore } from "@/lib/server/verify-scim";
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -16,29 +16,16 @@ export async function DELETE(
 ) {
   const { grantId } = await context.params;
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const userId = searchParams.get("userId") ?? "";
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
 
-  if (isSafeModeBlocked(tenantId, Boolean(isDemo))) {
+  if (isSafeModeBlocked(tenantId, isDemo)) {
     return NextResponse.json(safeModeBlockedPayload(), {
       status: 403,
       headers: {
         "x-verify-upstream": `DELETE /v1.0/appgrants/${grantId} [BLOCKED: SAFE MODE]`,
       },
     });
-  }
-
-  if (isDemo || !tenantId) {
-    const store = getDemoDirectoryStore();
-    if (userId && store.grantsByUser[userId]) {
-      store.grantsByUser[userId] = store.grantsByUser[userId].filter((g) => g.id !== grantId);
-    } else {
-      for (const key of Object.keys(store.grantsByUser)) {
-        store.grantsByUser[key] = store.grantsByUser[key].filter((g) => g.id !== grantId);
-      }
-    }
-    return NextResponse.json({ revoked: true, grantId, isDemo: true });
   }
 
   try {
@@ -48,7 +35,7 @@ export async function DELETE(
       { method: "DELETE" }
     );
     return NextResponse.json(
-      { revoked: true, grantId, isDemo: false },
+      { revoked: true, grantId, isDemo },
       {
         headers: buildVerifyProxyResponseHeaders(
           `DELETE /v1.0/appgrants/${grantId}`,

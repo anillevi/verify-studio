@@ -16,6 +16,15 @@ export default defineConfig({
     headless: true,
     screenshot: "only-on-failure",
   },
+  // security, safe-mode-ui and learning share server-side state (Safe Mode
+  // unlocks, the practice tenant), so they run one after another. Smoke tests
+  // are read-only and run in parallel with them.
+  projects: [
+    { name: "security", testMatch: /security\.spec\.ts/ },
+    { name: "safe-mode-ui", testMatch: /safe-mode-ui\.spec\.ts/, dependencies: ["security"] },
+    { name: "learning", testMatch: /learning\.spec\.ts/, dependencies: ["safe-mode-ui"] },
+    { name: "smoke", testMatch: /smoke\.spec\.ts/ },
+  ],
   webServer: {
     command: "npm run dev",
     url: "http://127.0.0.1:10100",

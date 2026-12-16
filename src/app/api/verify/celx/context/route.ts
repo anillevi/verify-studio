@@ -7,6 +7,8 @@ import { DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/demo-crypto";
 import { getDemoDirectoryStore, normalizeScimUser } from "@/lib/server/verify-scim";
 import type { VerifyDirectoryAttribute } from "@/lib/types";
 
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
+
 export const dynamic = "force-dynamic";
 
 export interface CelxPersonaFixture {
@@ -48,23 +50,8 @@ function userToCelxContext(u: ReturnType<typeof normalizeScimUser>): Record<stri
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
-
-  if (isDemo || !tenantId) {
-    const store = getDemoDirectoryStore();
-    const personas: CelxPersonaFixture[] = store.users.map((u) => ({
-      id: u.id,
-      label: `${u.displayName} (${u.userCategory || "regular"})`,
-      context: userToCelxContext(u),
-    }));
-    return NextResponse.json({
-      attributes: DEMO_DIRECTORY_ATTRIBUTES,
-      personas,
-      functionsCount: 2,
-      isDemo: true,
-    });
-  }
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
 
   let primaryHeaders: Headers | undefined;
   let attributes: VerifyDirectoryAttribute[] = [];
@@ -155,7 +142,7 @@ export async function GET(req: Request) {
       attributes,
       personas,
       functionsCount,
-      isDemo: false,
+      isDemo,
     },
     {
       headers: buildVerifyProxyResponseHeaders(

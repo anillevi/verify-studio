@@ -48,6 +48,12 @@ To connect a live IBM Verify tenant:
 - **Tenant URL allow-list** (`src/lib/tenant-url.ts`): `https` only, on `*.verify.ibm.com`, `*.ice.ibmcloud.com` or `*.ibmcloudsecurity.com`. Add vanity domains with `VERIFY_STUDIO_ALLOWED_TENANT_HOSTS=login.acme.com,*.idp.acme.com`.
 - **Verify API manifest** (`src/lib/verify-api/manifest.ts`): endpoints, entitlements and doc links, each marked verified or unverified.
 
+## Learning mode (Phase 1)
+
+- **Practice tenant:** Demo mode now runs on a stateful fake IBM Verify API (`src/lib/server/sandbox/`) that uses the same code path as a live tenant, so what you learn carries over. Load a named scenario (for example `locked-out-user`) with `POST /api/sandbox {"scenarioId": "..."}`.
+- **Learn** (`/learn`): *Verify Admin 101* has missions, break/fix labs and a quiz. Do the work in the real modules; **Check my work** grades it against the practice tenant. Progress, hints and the spaced-review queue stay in your browser, and **Export progress** downloads a JSON report.
+- **Explain this call:** open the API Activity log (`Cmd+J`) and expand a call to see what it does, the entitlement it needs and its IBM doc page.
+
 ## Testing
 
 ```bash

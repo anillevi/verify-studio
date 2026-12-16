@@ -40,3 +40,20 @@ describe("Verify API manifest", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+import { explainCall } from "./manifest";
+
+describe("explainCall", () => {
+  it("matches templated paths, labels, full URLs and query strings", () => {
+    expect(explainCall("DELETE /v1.0/applications/abc-123")?.id).toBe("applicationDelete");
+    expect(explainCall("GET", "/v1.0/applications?limit=100")?.id).toBe("applicationsList");
+    expect(explainCall("GET https://t.verify.ibm.com/v2.0/Users?count=5")?.id).toBe("scimUsers");
+    expect(explainCall("DELETE /v1.0/appgrants/g1")?.id).toBe("appGrantDelete");
+  });
+
+  it("returns undefined for calls outside the manifest", () => {
+    expect(explainCall("GET /v9.9/nothing")).toBeUndefined();
+    expect(explainCall("garbage")).toBeUndefined();
+    expect(explainCall("POST /v1.0/applications/abc")).toBeUndefined();
+  });
+});

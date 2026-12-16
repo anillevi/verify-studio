@@ -6,6 +6,8 @@ import type {
 } from "@/lib/types";
 import { normalizeTenantUrl } from "@/lib/utils";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
+import { getSandboxTenant, isSandboxTenantId } from "@/lib/server/sandbox/tenant";
+import { handleSandboxRequest } from "@/lib/server/sandbox/fake-verify-api";
 import { assertAllowedTenantUrl, validateTenantUrl } from "@/lib/tenant-url";
 import {
   assertTenantWritable,
@@ -49,6 +51,7 @@ export function isSafeModeBlocked(
 ): boolean {
   if (isDemo) return false;
   const tenantId = typeof tenantIdOrReq === "string" ? tenantIdOrReq : null;
+  if (isSandboxTenantId(tenantId)) return false;
   if (!tenantId) return true;
   return !isTenantWritable(tenantId);
 }
@@ -368,6 +371,23 @@ export async function verifyApiRequest<T = unknown>(
   apiPath: string,
   init?: RequestInit
 ): Promise<{ data: T; tenant: TenantProfileStored; status: number; headers: Headers }> {
+  // Practice tenant: served in-process by the fake Verify API (never the network).
+  if (isSandboxTenantId(tenantId)) {
+    const res = handleSandboxRequest(init?.method, apiPath, init?.body);
+    if (res.status >= 400) {
+      const body = (res.data ?? {}) as Record<string, unknown>;
+      const sandboxErr: VerifyApiErrorPayload = {
+        status: res.status,
+        messageId: String(body.messageId ?? "SANDBOX_ERROR"),
+        messageDescription: String(body.messageDescription ?? "Practice tenant error"),
+        raw: body,
+        upstreamHeaders: extractSafeUpstreamHeaders(res.headers),
+      };
+      throw sandboxErr;
+    }
+    return { data: res.data as T, tenant: getSandboxTenant(), status: res.status, headers: res.headers };
+  }
+
   const tenant = await getTenantWithSecret(tenantId);
   if (!tenant) {
     const err: VerifyApiErrorPayload = {

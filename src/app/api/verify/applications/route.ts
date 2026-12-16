@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
   buildVerifyProxyResponseHeaders,
@@ -7,10 +6,10 @@ import {
   verifyApiRequest,
 } from "@/lib/server/verify-client";
 import {
-  addDemoApplication,
-  DEMO_TENANT_URL,
-  getDemoApplications,
-} from "@/lib/server/demo-crypto";
+  isSandboxTenantId,
+  resolveTenantId,
+  resolveTenantIdFromSearch,
+} from "@/lib/server/sandbox/tenant";
 import type {
   ProvisionedAppResult,
   VerifyApiErrorPayload,
@@ -132,26 +131,7 @@ function mapVerifyAppRecord(
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const demoMode = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
-
-  if (demoMode) {
-    return NextResponse.json({
-      applications: getDemoApplications(),
-      isDemo: true,
-    });
-  }
-
-  if (!tenantId) {
-    return NextResponse.json(
-      {
-        messageId: "MISSING_TENANT",
-        messageDescription: "Select a tenant or enable Demo Mode to list applications.",
-      },
-      { status: 400 }
-    );
-  }
-
+  const tenantId = resolveTenantIdFromSearch(searchParams);
   try {
     const { data, headers } = await verifyApiRequest<{
       _embedded?: { applications?: Record<string, unknown>[] };
@@ -192,7 +172,7 @@ export async function GET(req: Request) {
 
     const applications = hydratedRecords.map((rec, idx) => mapVerifyAppRecord(rec, idx));
     return NextResponse.json(
-      { applications, isDemo: false },
+      { applications, isDemo: isSandboxTenantId(tenantId) },
       {
         headers: buildVerifyProxyResponseHeaders(
           "GET /v1.0/applications (+ detail hydration)",
@@ -231,136 +211,19 @@ export async function POST(req: Request) {
       payload: Record<string, unknown>;
     };
 
-    const isDemo = body.demoMode || body.tenantId === "__demo__";
+    const tenantId = resolveTenantId(body);
+    const isDemo = isSandboxTenantId(tenantId);
     const endpointPrefix = body.endpointVersion || "/oidc/endpoint/default";
 
-    if (isSafeModeBlocked(body.tenantId, Boolean(isDemo))) {
+    if (isSafeModeBlocked(tenantId, isDemo)) {
       return NextResponse.json(safeModeBlockedPayload(), {
         status: 403,
         headers: { "x-verify-upstream": "POST /v1.0/applications [BLOCKED: SAFE MODE]" },
       });
     }
 
-    if (isDemo) {
-      const id = `app-demo-${crypto.randomBytes(4).toString("hex")}`;
-      const name = String(body.payload?.name ?? "Demo Verify App");
-      const providers = (body.payload?.providers as Record<string, unknown>) ?? {};
-
-      if (body.protocol === "oidc") {
-        const oidcProps =
-          ((providers.oidc as Record<string, unknown>)?.properties as Record<string, unknown>) ??
-          {};
-        const isPublic = isTruthyFlag(oidcProps.doNotGenerateClientSecret);
-        const clientId = `${crypto.randomUUID()}`;
-        const clientSecret = isPublic
-          ? undefined
-          : `vs_demo_${crypto.randomBytes(18).toString("base64url")}`;
-        const issuer = `${DEMO_TENANT_URL}${endpointPrefix}`;
-
-        addDemoApplication({
-          id,
-          name,
-          companyName: String(body.payload?.companyName ?? "Demo Org"),
-          description: String(body.payload?.description ?? ""),
-          templateId: "1",
-          protocol: "oidc",
-          applicationState: true,
-          clientId,
-          redirectUris: Array.isArray(oidcProps.redirectUris)
-            ? (oidcProps.redirectUris as string[])
-            : [],
-          grantTypes: ["authorization_code"],
-          requirePkce: isTruthyFlag(oidcProps.requirePkceVerification),
-          entitlementType: String(
-            (body.payload?.entitlement as Record<string, unknown>)?.accessType ??
-              "default_entitlement_all"
-          ),
-          createdAt: new Date().toISOString(),
-        });
-
-        const result: ProvisionedAppResult = {
-          id,
-          name,
-          protocol: "oidc",
-          clientId,
-          clientSecret,
-          issuer,
-          discoveryUrl: `${issuer}/.well-known/openid-configuration`,
-          authorizationEndpoint: `${issuer}/authorize`,
-          tokenEndpoint: `${issuer}/token`,
-          jwksUri: `${issuer}/jwks`,
-          isDemo: true,
-          rawResponse: {
-            _id: id,
-            name,
-            providers: {
-              oidc: {
-                properties: {
-                  ...oidcProps,
-                  clientId,
-                  ...(clientSecret ? { clientSecret } : {}),
-                },
-              },
-            },
-          },
-        };
-        return NextResponse.json({ application: result }, { status: 201 });
-      } else {
-        const samlProps =
-          ((providers.saml as Record<string, unknown>)?.properties as Record<string, unknown>) ??
-          {};
-        const providerId = String(
-          samlProps.providerId ?? samlProps.serviceProviderId ?? "https://app.example.com/saml"
-        );
-        const acsUrl = String(
-          samlProps.assertionConsumerServiceUrl ?? "https://app.example.com/saml/acs"
-        );
-
-        addDemoApplication({
-          id,
-          name,
-          companyName: String(body.payload?.companyName ?? "Demo Org"),
-          description: String(body.payload?.description ?? ""),
-          templateId: "1",
-          protocol: "saml",
-          applicationState: true,
-          providerId,
-          acsUrl,
-          entitlementType: String(
-            (body.payload?.entitlement as Record<string, unknown>)?.accessType ??
-              "default_entitlement_all"
-          ),
-          createdAt: new Date().toISOString(),
-        });
-
-        const result: ProvisionedAppResult = {
-          id,
-          name,
-          protocol: "saml",
-          providerId,
-          acsUrl,
-          issuer: `${DEMO_TENANT_URL}/saml/sps/saml20ip/saml20`,
-          samlSsoUrl: `${DEMO_TENANT_URL}/saml/sps/saml20ip/saml20/login`,
-          samlMetadataUrl: `${DEMO_TENANT_URL}/v1.0/saml/federations/saml20ip/metadata?appId=${id}`,
-          isDemo: true,
-          rawResponse: { _id: id, name, ...body.payload },
-        };
-        return NextResponse.json({ application: result }, { status: 201 });
-      }
-    }
-
-    if (!body.tenantId) {
-      return NextResponse.json(
-        {
-          messageId: "MISSING_TENANT",
-          messageDescription: "Please select a connected Verify tenant or switch to Demo Mode.",
-        },
-        { status: 400 }
-      );
-    }
-
     const { data, tenant, headers } = await verifyApiRequest<Record<string, unknown>>(
-      body.tenantId,
+      tenantId,
       "/v1.0/applications",
       {
         method: "POST",
@@ -389,7 +252,7 @@ export async function POST(req: Request) {
     if (!hasProviders && id) {
       try {
         const fetched = await verifyApiRequest<Record<string, unknown>>(
-          body.tenantId,
+          tenantId,
           `/v1.0/applications/${encodeURIComponent(id)}`
         );
         if (fetched.data) fullData = { ...fullData, ...fetched.data };
@@ -402,7 +265,7 @@ export async function POST(req: Request) {
     if (body.entitlementMode === "all_users_and_groups" && id) {
       try {
         await verifyApiRequest(
-          body.tenantId,
+          tenantId,
           `/v1.0/applications/${encodeURIComponent(id)}/entitlements`,
           {
             method: "POST",
@@ -440,7 +303,7 @@ export async function POST(req: Request) {
         tokenEndpoint: `${issuer}/token`,
         jwksUri: `${issuer}/jwks`,
         rawResponse: fullData,
-        isDemo: false,
+        isDemo,
       };
       return NextResponse.json(
         { application: result },
@@ -472,7 +335,7 @@ export async function POST(req: Request) {
         samlSsoUrl: `${baseUrl}/saml/sps/saml20ip/saml20/login`,
         samlMetadataUrl: `${baseUrl}/v1.0/saml/federations/saml20ip/metadata?appId=${id}`,
         rawResponse: fullData,
-        isDemo: false,
+        isDemo,
       };
       return NextResponse.json(
         { application: result },

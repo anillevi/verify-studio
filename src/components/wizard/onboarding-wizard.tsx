@@ -1505,7 +1505,7 @@ export function OnboardingWizard() {
                       ) : (
                         <Rocket className="h-4 w-4" />
                       )}
-                      {demoMode ? "Simulate Provisioning (Demo)" : "Provision in IBM Verify"}
+                      {demoMode ? "Create on practice tenant" : "Provision in IBM Verify"}
                     </Button>
                   </div>
                 ) : (

@@ -4,12 +4,12 @@ import {
   verifyApiRequest,
 } from "@/lib/server/verify-client";
 import {
-  getDemoDirectoryStore,
   normalizeScimUser,
   type DirectoryOAuthGrant,
   type MfaFactorRecord,
   type UserAuthActivityRecord,
 } from "@/lib/server/verify-scim";
+import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -64,106 +64,14 @@ function normalizeFactor(raw: Record<string, unknown>, idx: number): MfaFactorRe
   };
 }
 
-function buildDemoAuthActivity(userId: string): UserAuthActivityRecord[] {
-  const now = Date.now();
-  if (userId === "demo-u-marcus") {
-    return [
-      {
-        id: "demo-evt-m1",
-        timeMs: now - 15 * 60_000,
-        timestampIso: new Date(now - 15 * 60_000).toISOString(),
-        type: "authentication",
-        subtype: "mfa_totp",
-        result: "failure",
-        applicationName: "Partner Portal SPA (React + Vite)",
-        ip: "198.51.100.24",
-        location: "San Francisco, US",
-        cause: "CSIAQ0153E Maximum failed TOTP attempts reached; account locked.",
-        correlationId: "CORR_ID-DEMO-MARCUS-001",
-      },
-      {
-        id: "demo-evt-m2",
-        timeMs: now - 16 * 60_000,
-        timestampIso: new Date(now - 16 * 60_000).toISOString(),
-        type: "authentication",
-        subtype: "password",
-        result: "success",
-        applicationName: "Partner Portal SPA (React + Vite)",
-        ip: "198.51.100.24",
-        location: "San Francisco, US",
-        correlationId: "CORR_ID-DEMO-MARCUS-000",
-      },
-    ];
-  }
-  return [
-    {
-      id: "demo-evt-1",
-      timeMs: now - 28 * 60_000,
-      timestampIso: new Date(now - 28 * 60_000).toISOString(),
-      type: "sso",
-      subtype: "oidc_authorize",
-      result: "success",
-      applicationName: "Partner Portal SPA (React + Vite)",
-      ip: "203.0.113.42",
-      location: "Austin, US",
-      correlationId: "CORR_ID-DEMO-USER-101",
-    },
-    {
-      id: "demo-evt-2",
-      timeMs: now - 29 * 60_000,
-      timestampIso: new Date(now - 29 * 60_000).toISOString(),
-      type: "authentication",
-      subtype: "fido2_passkey",
-      result: "success",
-      applicationName: "IBM Verify",
-      ip: "203.0.113.42",
-      location: "Austin, US",
-      correlationId: "CORR_ID-DEMO-USER-100",
-    },
-    {
-      id: "demo-evt-3",
-      timeMs: now - 18 * 60 * 60_000,
-      timestampIso: new Date(now - 18 * 60 * 60_000).toISOString(),
-      type: "sso",
-      subtype: "oidc_token",
-      result: "success",
-      applicationName: "Internal Ops Console (Next.js)",
-      ip: "203.0.113.42",
-      location: "Austin, US",
-      correlationId: "CORR_ID-DEMO-USER-099",
-    },
-  ];
-}
-
 export async function GET(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const isDemo = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
-
-  if (isDemo || !tenantId) {
-    const store = getDemoDirectoryStore();
-    const user = store.users.find((u) => u.id === id);
-    if (!user) {
-      return NextResponse.json(
-        { messageId: "USER_NOT_FOUND", messageDescription: "Demo user not found." },
-        { status: 404 }
-      );
-    }
-    return NextResponse.json({
-      user,
-      grants: store.grantsByUser[id] ?? [],
-      grantsAccessible: true,
-      factors: store.factorsByUser[id] ?? [],
-      factorsAccessible: true,
-      authActivity: buildDemoAuthActivity(id),
-      activityAccessible: true,
-      isDemo: true,
-    });
-  }
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
 
   let primaryHeaders: Headers | undefined;
   let userDetail: ReturnType<typeof normalizeScimUser> | null = null;
@@ -422,7 +330,7 @@ export async function GET(
       authActivity,
       activityAccessible,
       activityWarning,
-      isDemo: false,
+      isDemo,
     },
     {
       headers: buildVerifyProxyResponseHeaders(

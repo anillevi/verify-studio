@@ -4,7 +4,7 @@ import { STUDIO_MODULES } from "../src/lib/modules";
 /**
  * Smoke: every module route renders in Demo Mode without uncaught page errors.
  */
-for (const mod of [{ href: "/", name: "Workbench Hub" }, ...STUDIO_MODULES.filter((m) => m.status === "active")]) {
+for (const mod of [{ href: "/", name: "Workbench Hub" }, { href: "/learn", name: "Learn" }, ...STUDIO_MODULES.filter((m) => m.status === "active")]) {
   test(`renders ${mod.name} (${mod.href})`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

@@ -1,3 +1,4 @@
+import { getSandboxState } from "@/lib/server/sandbox/state";
 import { listPublicTenants, getTenantWithSecret } from "@/lib/server/tenant-store";
 import { fetchOidcDiscovery, verifyApiRequest } from "@/lib/server/verify-client";
 import {
@@ -305,6 +306,7 @@ export async function executeMcpTool(
 
       if (isDemo) {
         const events = buildDemoAuditEvents(toMs - 10 * 60 * 1000).slice(0, size);
+        // Note: practice tenant narrative events (HAR correlation). Route parity: /api/verify/events.
         return { result: { isDemo: true, count: events.length, events } };
       }
 
@@ -371,15 +373,13 @@ export async function executeMcpTool(
             grantTypes: a.grantTypes ?? [],
             redirectUris: a.redirectUris ?? [],
           })),
-          apiClients: [
-            {
-              id: "demo-1",
-              clientName: "CI/CD Super Admin Automation",
-              enabled: true,
-              entitlements: ["manageAPIClients", "manageUsers", "manageApplications"],
-              ipFilterCount: 0,
-            },
-          ],
+          apiClients: getSandboxState().apiClients.map((c) => ({
+            id: c.id,
+            clientName: c.clientName,
+            enabled: c.enabled,
+            entitlements: c.entitlements,
+            ipFilterCount: c.ipFilters.length,
+          })),
           accessPoliciesCount: 2,
           accessPoliciesAccessible: true,
           recentEventsTotal: 28,

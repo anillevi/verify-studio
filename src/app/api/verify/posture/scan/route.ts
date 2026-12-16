@@ -4,7 +4,11 @@ import {
   verifyApiRequest,
 } from "@/lib/server/verify-client";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
-import { DEMO_TENANT_URL, getDemoApplications } from "@/lib/server/demo-crypto";
+import {
+  getSandboxTenant,
+  isSandboxTenantId,
+  resolveTenantIdFromSearch,
+} from "@/lib/server/sandbox/tenant";
 import {
   runPostureAudit,
   type AuditedAppRecord,
@@ -103,93 +107,10 @@ function toAuditedApp(raw: Record<string, unknown>, idx: number): AuditedAppReco
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const tenantId = searchParams.get("tenantId");
-  const demoMode = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
+  const tenantId = resolveTenantIdFromSearch(searchParams);
+  const isDemo = isSandboxTenantId(tenantId);
 
-  if (demoMode) {
-    const demoApps: AuditedAppRecord[] = [
-      ...getDemoApplications().map((a) => ({
-        id: a.id,
-        name: a.name,
-        protocol: a.protocol,
-        enabled: a.applicationState ?? true,
-        clientId: a.clientId,
-        requirePkce: a.requirePkce,
-        grantTypes: a.grantTypes ?? [],
-        redirectUris: a.redirectUris ?? [],
-        accessTokenExpiry: 3600,
-        entitlementType: a.entitlementType,
-        acsUrl: a.acsUrl,
-        signAssertion: true,
-        signResponse: false,
-      })),
-      {
-        id: "demo-legacy-ropc",
-        name: "Legacy Mobile ROPC Client",
-        protocol: "oidc",
-        enabled: true,
-        clientId: "demo-ropc-9981",
-        requirePkce: false,
-        grantTypes: ["password", "authorization_code"],
-        redirectUris: ["http://legacy-app.acme.internal/callback"],
-        accessTokenExpiry: 14400,
-        entitlementType: "default_entitlement_all",
-      },
-    ];
-
-    const report = runPostureAudit({
-      tenantLabel: "Demo Tenant (demo.verify.ibm.com)",
-      tenantUrl: DEMO_TENANT_URL,
-      environment: "Dev",
-      isDemo: true,
-      apps: demoApps,
-      apiClients: [
-        {
-          id: "demo-apic-1",
-          clientName: "CI/CD Super Admin Automation",
-          description: "Legacy Jenkins pipeline client",
-          enabled: true,
-          entitlements: [
-            "manageAPIClients",
-            "manageUsers",
-            "manageApplications",
-            "manageGroups",
-            "manageIdentitySources",
-            "readReports",
-          ],
-          ipFilterCount: 0,
-        },
-        {
-          id: "demo-apic-2",
-          clientName: "Splunk SIEM Audit Reader",
-          description: "Read-only event ingestion",
-          enabled: true,
-          entitlements: ["readReports"],
-          ipFilterCount: 2,
-        },
-      ],
-      accessPoliciesCount: 2,
-      accessPoliciesAccessible: true,
-      recentEventsTotal: 28,
-      recentEventsFailures: 4,
-      eventsAccessible: true,
-      apiClientsAccessible: true,
-    });
-
-    return NextResponse.json({ report });
-  }
-
-  if (!tenantId) {
-    return NextResponse.json(
-      {
-        messageId: "MISSING_TENANT",
-        messageDescription: "Select a Verify tenant or enable Demo Mode to run a posture scan.",
-      },
-      { status: 400 }
-    );
-  }
-
-  const tenant = await getTenantWithSecret(tenantId);
+  const tenant = isDemo ? getSandboxTenant() : await getTenantWithSecret(tenantId);
   if (!tenant) {
     return NextResponse.json(
       { messageId: "TENANT_NOT_FOUND", messageDescription: "Selected tenant was not found." },
@@ -339,7 +260,7 @@ export async function GET(req: Request) {
     tenantLabel: `${tenant.label} (${tenant.environment})`,
     tenantUrl: tenant.tenantUrl,
     environment: tenant.environment,
-    isDemo: false,
+    isDemo,
     apps,
     apiClients,
     accessPoliciesCount,

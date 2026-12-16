@@ -104,7 +104,21 @@ Original plan:
 
 **Exit:** a security test proves a cross-origin POST is rejected, a Prod write without unlock is rejected, the manifest is used everywhere, and CI is green.
 
-### Phase 1 — Platform: sandbox tenant + learning engine (~2–3 weeks)
+### Phase 1 — Platform: sandbox tenant + learning engine 🟡 (core done on branch `feat/phase1-sandbox-learning`)
+
+**Status (core delivered):**
+- ✅ **Practice tenant**: `src/lib/server/sandbox/` contains one fake Verify API (`fake-verify-api.ts`) behind `verifyApiRequest`, so demo mode takes the same code path as a live tenant. It covers apps, API clients, policies, events, attributes, themes, flows, SCIM Users/Groups, grants and factors. The per-route `isDemo` branches in the Verify REST routes are removed.
+- ✅ **Scenarios with a deterministic seed**: `healthy`, `demo-classic`, `locked-out-user`, `lost-mfa-device`, `ropc-enabled-app`, `overprivileged-api-client`. `GET/POST /api/sandbox` lists and resets them.
+- ✅ **Learning engine**: `/learn` hosts *Verify Admin 101*, with 2 missions, 3 break/fix labs and a 5-question quiz. Auto-checks are graded on the server against practice-tenant state (`src/lib/server/learning/checks.ts`). Hints come in three tiers, there is an SM-2 review queue, and progress exports to JSON (localStorage only).
+- ✅ **Explain-this-call**: each `Cmd+J` entry shows the manifest's summary, entitlement, doc link and verified/unverified status.
+- ✅ **Tests**: 82 unit tests. 27 E2E tests, including a full Admin 101 playthrough through the real module UIs (`e2e/learning.spec.ts`).
+- ⏭️ **Carried forward**:
+  - Explain-this-screen field overlays, done module by module in Phase 2 via the Module Upgrade Checklist.
+  - Glossary 2.0 (MDX).
+  - 1C AI tutor.
+  - More scenarios: `broken-redirect-uri`, `missing-entitlement`, `expired-saml-cert`.
+  - Moving the OIDC discovery and X-Ray demo fallbacks (`discovery`, `test-connection`, `xray/*`, `protocol-lab`, `sync/snapshot`) and the MCP demo branches onto the sandbox.
+  - Missions on read-only live state.
 **1A. Sandbox tenant (replace scattered demo branches)**
 - Use MSW (or a local route-handler adapter) implementing the same Verify contract as live; delete per-route `isDemo` branches.
 - **Scenario fixtures**: named tenant states such as `healthy`, `broken-redirect-uri`, `missing-entitlement`, `overprivileged-api-client`, `locked-out-user`, `expired-saml-cert`, `ropc-enabled-app`. Any module can load a scenario.

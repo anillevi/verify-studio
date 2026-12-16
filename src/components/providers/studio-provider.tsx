@@ -250,9 +250,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
+  // Fall back to the saved tenant id while /api/tenants is still loading, so a
+  // Safe Mode unlock opened early still targets the right tenant (the server
+  // validates the id).
   const liveTenantId = demoMode
     ? null
-    : (tenants.find((t) => t.id === activeTenantId) ?? tenants[0])?.id ?? null;
+    : (tenants.find((t) => t.id === activeTenantId) ?? tenants[0])?.id ??
+      (tenants.length === 0 ? activeTenantId : null) ??
+      null;
 
   const applySafeStatus = useCallback(
     (status: { readOnly?: boolean; unlock?: { reason: string; expiresAt: string } } | null) => {

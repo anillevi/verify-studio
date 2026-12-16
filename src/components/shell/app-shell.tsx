@@ -360,6 +360,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {!sidebarCollapsed ? <span className="truncate">Workbench hub</span> : null}
               </Link>
 
+              <Link
+                href="/learn"
+                title="Learn IBM Verify"
+                data-testid="nav-learn"
+                className={cn(
+                  "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors duration-150",
+                  sidebarCollapsed && "justify-center px-0",
+                  pathname === "/learn"
+                    ? "bg-card text-foreground shadow-xs border-l-2 border-l-primary"
+                    : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                )}
+              >
+                <GraduationCap className="h-4 w-4 shrink-0" />
+                {!sidebarCollapsed ? <span className="truncate">Learn</span> : null}
+              </Link>
+
               {activeModules.map((mod) => {
                 const active =
                   pathname === mod.href || pathname.startsWith(`${mod.href}/`);

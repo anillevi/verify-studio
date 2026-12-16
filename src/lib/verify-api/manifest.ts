@@ -221,3 +221,34 @@ export function buildPath(id: VerifyApiId, params: Record<string, string> = {}):
 export function listEndpoints(): VerifyApiEndpoint[] {
   return Object.values(VERIFY_API);
 }
+
+function pathPattern(path: string): RegExp {
+  const escaped = path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\\?\{\w+\\?\}|\{\w+\}/g, "[^/]+");
+  return new RegExp(`^${escaped}/?$`);
+}
+
+/**
+ * Explain a recorded upstream call ("GET /v2.0/Users/abc?x=1", or method + path)
+ * by matching it to a manifest entry. Used by the API Activity drawer's
+ * "explain this call" panel. Returns undefined when the call isn't in the
+ * manifest yet.
+ */
+export function explainCall(methodOrLabel: string, maybePath?: string): VerifyApiEndpoint | undefined {
+  let method = methodOrLabel.trim().toUpperCase();
+  let path = maybePath;
+  if (!path) {
+    const m = methodOrLabel.trim().match(/^([A-Z]+)\s+(\S+)/i);
+    if (!m) return undefined;
+    method = m[1].toUpperCase();
+    path = m[2];
+  }
+  try {
+    if (/^https?:\/\//i.test(path)) path = new URL(path).pathname;
+  } catch {
+    return undefined;
+  }
+  const clean = path.split("?")[0];
+  const candidates = listEndpoints().filter((e) => e.method === method && pathPattern(e.path).test(clean));
+  // Prefer the most specific (longest literal) path.
+  return candidates.sort((a, b) => b.path.length - a.path.length)[0];
+}

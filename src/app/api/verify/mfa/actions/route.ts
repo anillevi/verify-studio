@@ -5,7 +5,7 @@ import {
   safeModeBlockedPayload,
   verifyApiRequest,
 } from "@/lib/server/verify-client";
-import { getDemoDirectoryStore } from "@/lib/server/verify-scim";
+import { isSandboxTenantId, resolveTenantId } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -30,9 +30,10 @@ export async function POST(req: Request) {
       factorType?: string;
     };
 
-    const isDemo = Boolean(body.demoMode) || body.tenantId === "__demo__" || !body.tenantId;
+    const tenantId = resolveTenantId(body);
+    const isDemo = isSandboxTenantId(tenantId);
 
-    if (isSafeModeBlocked(body.tenantId, Boolean(isDemo))) {
+    if (isSafeModeBlocked(tenantId, isDemo)) {
       return NextResponse.json(safeModeBlockedPayload(), {
         status: 403,
         headers: {
@@ -47,43 +48,6 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-
-    if (isDemo) {
-      const store = getDemoDirectoryStore();
-      if (body.action === "unlock_user") {
-        const u = store.users.find((x) => x.id === body.userId);
-        if (u) {
-          u.locked = false;
-          u.active = true;
-          u.pwdAccountLockedTime = undefined;
-        }
-        return NextResponse.json({
-          ok: true,
-          action: "unlock_user",
-          message: `Unlocked account for ${u?.displayName ?? body.userId} (Demo Mode).`,
-          isDemo: true,
-        });
-      }
-
-      if (body.action === "delete_factor" && body.factorId) {
-        const list = store.factorsByUser[body.userId] ?? [];
-        store.factorsByUser[body.userId] = list.filter((f) => f.id !== body.factorId);
-        return NextResponse.json({
-          ok: true,
-          action: "delete_factor",
-          factorId: body.factorId,
-          message: `Removed authenticator ${body.factorId} (Demo Mode). User will be prompted to re-enroll at next sign-in.`,
-          isDemo: true,
-        });
-      }
-
-      return NextResponse.json(
-        { messageId: "INVALID_ACTION", messageDescription: "Unsupported MFA rescue action." },
-        { status: 400 }
-      );
-    }
-
-    const tenantId = body.tenantId!;
 
     if (body.action === "unlock_user") {
       const patchPayload = {
@@ -115,7 +79,7 @@ export async function POST(req: Request) {
           ok: true,
           action: "unlock_user",
           message: "Account unlocked and active status restored in IBM Verify.",
-          isDemo: false,
+          isDemo,
         },
         {
           headers: buildVerifyProxyResponseHeaders(
@@ -147,7 +111,7 @@ export async function POST(req: Request) {
           action: "delete_factor",
           factorId: body.factorId,
           message: `Removed ${factorPath} authenticator (${body.factorId}).`,
-          isDemo: false,
+          isDemo,
         },
         {
           headers: buildVerifyProxyResponseHeaders(`DELETE ${apiPath}`, headers),
