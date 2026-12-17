@@ -229,7 +229,9 @@ export function handleSandboxRequest(
   }
 
   if (path === "/v5.0/policyvault/accesspolicy" && method === "GET") {
-    return ok(s, { policies: s.policies, total: s.policies.length });
+    // Documented PolicyVaultList shape: { total, count, limit, page, policies }, meta.predefined per policy.
+    const policies = s.policies.map((p) => ({ id: p.id, name: p.name, description: p.description, meta: { predefined: Boolean(p.predefined) } }));
+    return ok(s, { total: policies.length, count: policies.length, limit: 1000, page: 1, policies });
   }
 
   if (path === "/v1.0/events" && method === "GET") {

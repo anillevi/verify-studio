@@ -1,3 +1,4 @@
+import { POSTURE_RULES } from "@/lib/posture/rules";
 export interface EducationalLink {
   title: string;
   url: string;
@@ -329,96 +330,69 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
   "/posture": {
     route: "/posture",
     title: "Security Posture & NHI Auditor Guide",
-    subtitle: "Read-only risk scoring & Non-Human Identity governance",
+    subtitle: "Read-only checks, each with why it matters and where to fix it",
     purpose:
-      "Audits your IBM Verify SaaS tenant completely read-only across 4 security pillars: Non-Human Identity (API client) blast radius, OAuth 2.1 / SAML app hygiene, access policy coverage, and 24-hour auth failure spikes.",
+      "Checks your tenant read-only against a versioned rule catalogue: API clients (machine credentials) and their entitlements, OIDC/SAML sign-in settings, access policies, and recent failures. Every rule cites IBM's documentation or RFC 9700.",
     howToSteps: [
-      "Select a live tenant in the top bar (or Demo Mode) — the scanner automatically grades posture 0–100 (A through F) across all 4 pillars.",
-      "Use the Severity (Critical / High / Medium) and Pillar filters to triage high-impact risks first.",
-      "Expand any finding to inspect Why it matters, Recommended remediation, raw Evidence JSON, and a direct Open in IBM Verify Admin Console deep link.",
-      "Switch to the NHI / API client inventory tab to search all API clients by name or entitlement (e.g., manageAPIClients) and spot over-privileged machine identities.",
+      "Pick a tenant (or the sandbox). The scan runs automatically and only reads.",
+      "Start with critical findings. Expand one to see what was found, why it matters, the fix, and the console path.",
+      "Open the API clients tab: each entitlement is coloured by what it allows, using IBM's published list.",
+      "Fix something, then Rescan: the trend shows the score change and which findings were fixed.",
+      "The Rules tab lists every rule, its version, and any rule that couldn't run because an entitlement is missing.",
     ],
     verifyApis: [
-      "GET /v1.0/applications (+ detail hydration)",
+      "GET /v1.0/applications (+ GET /v1.0/applications/{id} for up to 30 apps)",
       "GET /v1.0/apiclients",
       "GET /v5.0/policyvault/accesspolicy",
-      "GET /v1.0/events (24h window)",
+      "GET /v1.0/events (last 24 h, latest 100)",
     ],
     requiredEntitlements: [
-      "Read applications",
-      "Read API clients",
-      "Read access policies",
-      "Read reports",
+      "readAPIClients or manageAPIClients (API clients)",
+      "readAccessPolicies or manageAccessPolicies (access policies)",
+      "readReports or manageReports (events)",
+      "Read access to applications",
     ],
     tips: [
       {
-        title: "Eliminate God-Mode API Clients",
+        title: "Keep takeover entitlements away from automation",
         detail:
-          "Never combine manageAPIClients with manageUsers/manageApplications on a single automation token — split by workload and attach IP Filter allowlists.",
+          "manageAPIClients can create new API clients and pass entitlements on to them, so one leaked secret becomes many. Give automation only what its task needs, and an IP allow list.",
       },
       {
-        title: "Retire OAuth 2.0 ROPC & Implicit Grants",
-        detail:
-          "OAuth 2.1 removes Resource Owner Password Credentials (password) and Implicit flows. Migrate user sign-ins to Authorization Code + PKCE (S256).",
+        title: "Retire ROPC and implicit",
+        detail: "RFC 9700 says ROPC MUST NOT be used and implicit SHOULD NOT. Use Authorization Code with PKCE for people, Client Credentials for machines.",
       },
     ],
     links: [
       {
-        title: "IETF OAuth 2.0 Security Best Current Practice (RFC 9700)",
-        url: "https://datatracker.ietf.org/doc/html/rfc9700",
-        source: "IETF RFC",
-        summary: "Modern OAuth security guidance covering PKCE enforcement, exact redirect matching, and deprecating ROPC/Implicit.",
+        title: "Verify API: Create an API client (entitlement list, ipFilterOp)",
+        url: "https://docs.verify.ibm.com/verify/reference/createapiclient",
+        source: "IBM",
+        summary: "IBM's list of API client entitlements and the IP filter fields.",
       },
       {
-        title: "OWASP Non-Human Identities Top 10",
-        url: "https://owasp.org/www-project-non-human-identities-top-10/",
-        source: "OWASP",
-        summary: "Best practices for governing API keys, OAuth clients, least-privilege scopes, and secret rotation.",
+        title: "IBM Verify: Managing API clients",
+        url: "https://www.ibm.com/docs/en/security-verify?topic=access-managing-api-clients",
+        source: "IBM",
+        summary: "Entitlements, IP filters and how manageAPIClients passes entitlements on.",
+      },
+      {
+        title: "RFC 9700: OAuth 2.0 Security Best Current Practice",
+        url: "https://www.rfc-editor.org/rfc/rfc9700",
+        source: "IETF RFC",
+        summary: "PKCE, exact redirect URI matching, and why ROPC and implicit are retired.",
       },
     ],
     cheatSheet: {
       tabLabel: "Rules Ref",
-      searchPlaceholder: "Filter audit rules (NHI-001, OIDC-001)...",
-      items: [
-        {
-          term: "NHI-001",
-          badge: "Critical",
-          summary: "Over-privileged API client holding >= 25 entitlements or manageAPIClients + manageUsers/manageApplications.",
-        },
-        {
-          term: "NHI-002",
-          badge: "High",
-          summary: "Enabled privileged API client (>= 4 write scopes) with zero IP Filter allowlists configured.",
-        },
-        {
-          term: "NHI-003",
-          badge: "Medium",
-          summary: "Tenant has > 50 registered API clients (NHI sprawl increases secret rotation & audit risk).",
-        },
-        {
-          term: "OIDC-001",
-          badge: "Critical",
-          summary: "Deprecated OAuth 2.0 grant enabled: ROPC (password) or Implicit (removed in OAuth 2.1).",
-        },
-        {
-          term: "OIDC-002 / OIDC-003",
-          badge: "High",
-          summary: "Authorization Code app missing PKCE (S256) or using plaintext http:// / wildcard redirect URIs.",
-        },
-        {
-          term: "OIDC-005",
-          badge: "Medium",
-          summary: "Access token lifetime exceeds 3600s (60 min) — stateless JWTs stay valid after session revocation.",
-        },
-        {
-          term: "POL-001 / TEL-001",
-          badge: "Medium / High",
-          summary: "0 custom access policies configured (POL-001) or >= 30% failure rate in 24h audit events (TEL-001).",
-        },
-      ],
+      searchPlaceholder: "Filter rules (NHI-001, OIDC-002)...",
+      items: POSTURE_RULES.map((r) => ({
+        term: r.id,
+        badge: r.severity[0].toUpperCase() + r.severity.slice(1),
+        summary: `${r.title}. ${r.fix}`,
+      })),
     },
   },
-
   "/mcp": {
     route: "/mcp",
     title: "Local MCP Server Guide",

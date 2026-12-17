@@ -12,6 +12,7 @@ import { XRAY_LAB_CHECKS } from "@/lib/server/learning/xray-checks";
 import { DIRECTORY_LAB_CHECKS } from "@/lib/server/learning/directory-checks";
 import { MFA_LAB_CHECKS } from "@/lib/server/learning/mfa-checks";
 import { HAR_LAB_CHECKS } from "@/lib/server/learning/har-checks";
+import { POSTURE_LAB_CHECKS } from "@/lib/server/learning/posture-checks";
 
 export interface CheckResult {
   id: string;
@@ -166,7 +167,7 @@ const API_CLIENT_CHECKS: Record<string, CheckFn> = {
     return { passed: Boolean(c && c.ipFilters.length && (c.ipFilterOp ?? "allow") === "allow"), detail: c && !c.ipFilters.length ? "No IP allow-list." : undefined };
   },
 };
-Object.assign(CHECKS, API_CLIENT_CHECKS, APP_LAB_CHECKS, XRAY_LAB_CHECKS, DIRECTORY_LAB_CHECKS, MFA_LAB_CHECKS, HAR_LAB_CHECKS);
+Object.assign(CHECKS, API_CLIENT_CHECKS, APP_LAB_CHECKS, XRAY_LAB_CHECKS, DIRECTORY_LAB_CHECKS, MFA_LAB_CHECKS, HAR_LAB_CHECKS, POSTURE_LAB_CHECKS);
 
 export function knownCheckIds(): string[] {
   return Object.keys(CHECKS);

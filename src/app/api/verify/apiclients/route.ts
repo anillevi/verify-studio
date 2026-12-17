@@ -1,3 +1,4 @@
+import { API_CLIENTS_ALL } from "@/lib/server/posture-collect";
 import { NextResponse } from "next/server";
 import {
   buildVerifyProxyResponseHeaders,
@@ -58,7 +59,7 @@ export async function GET(req: Request) {
     const { data, headers } = await verifyApiRequest<{
       apiClients?: Record<string, unknown>[];
       _embedded?: { apiClients?: Record<string, unknown>[] };
-    }>(tenantId, "/v1.0/apiclients");
+    }>(tenantId, API_CLIENTS_ALL);
     const raw = data?.apiClients ?? data?._embedded?.apiClients ?? [];
     return NextResponse.json(
       { apiClients: raw.map(mapClient), isDemo: isSandboxTenantId(tenantId) },
