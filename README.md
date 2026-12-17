@@ -123,6 +123,15 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Writes:** saving to an attribute (`PUT /v1.0/attributes/{attrId}`) is for the practice tenant only (`VS_ATTRFN_LIVE_SAVE_DISABLED`).
 - **Course "Attribute functions" (`attribute-functions`):** a mission, two labs (an HR claim that uses a function Verify doesn't have; roles that fail for a new hire with no groups) and a quiz. Checks run the engine for every practice user and fail over-fixes such as hard-coded values or calls out.
 
+## Theme Studio (Phase 5.2)
+
+`/themes` changes the sign-in, MFA and e-mail pages the way IBM documents (there's no theme editor in the console):
+- **Real API:** `GET /v1.0/branding/themes`, `GET …/{themeId}?customized_only=` (zip), `GET`/`PUT …/{themeId}/{templatePath}` (multipart field `file`; manageTemplates). The old code uploaded CSS to `templates/common/styles.css`, a path the tenant doesn't use; colours now go to `common/page_components/default/page_style.css`, as in IBM's stylesheet guide.
+- **Theme Linter (`src/lib/themes/`):** a dependency-free zip reader (traversal, encryption and zip-bomb limits), package parsing and 15 versioned rules: package layout, placeholders and IBM scripts a page needs, undefined labels, outside scripts and form actions on sign-in pages, new inline code and frames, WCAG contrast, `lang`, alt text, zoom and focus outlines. Rules compare against an index of IBM's master theme (985 files, 15 locales), so IBM's own package scores 100 with no findings.
+- **Preview:** offline, in a `sandbox=""` iframe with `default-src 'none'`; scripts, links, frames, handlers and outside images are stripped first. The real test is IBM's `login?runtime=true&themeId=…` link.
+- **Live saves (user's decision):** one file at a time, only with a Safe Mode unlock, refused while the file has critical or high findings, the master theme is never written, and the previous version is backed up to `.verify-workbench/theme-backups/`. Every attempt goes to `.verify-workbench/theme-audit.jsonl`.
+- **Course "Branding and themes" (`branding-themes`):** a mission, two labs (a low-contrast partner button; a login page broken by a chat widget) and a quiz. Checks re-lint the practice tenant's files and fail over-fixes (deleting the brand rule, resetting the page).
+
 ## Testing
 
 ```bash

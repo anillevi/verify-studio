@@ -335,7 +335,7 @@ Original plan:
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
 | 5.1 ✅ | **Attribute Function Playground** (rename from "CELx" until verified) | Align with the real `/v1.0/attributefunctions` syntax; test-case runner; optional server-side "preview" via the API if available | Graded expression exercises; claim-mapping recipes |
-| 5.2 | **Theme Studio** | Validate theme bundles; strict CSP in the preview; confirm theme APIs | Branding lifecycle; WCAG checks for login pages |
+| 5.2 ✅ | **Theme Studio** | Validate theme bundles; strict CSP in the preview; confirm theme APIs | Branding lifecycle; WCAG checks for login pages |
 
 #### 5.1 status ✅ (branch `feat/phase5-attrfn`)
 - **Language confirmed:** IBM's "Attribute functions" page (updated 2026-11-24) says it's Google CEL with extensions. 121 example/result pairs were taken from it, and 203 cases (31 of them errors) were recorded on a live tenant's preview, with Safe Mode unlocked for a few minutes each time and re-locked straight after. Preview stores nothing; the attribute list was unchanged afterwards.
@@ -347,6 +347,16 @@ Original plan:
 - **Course "Attribute functions" (`attribute-functions`):** `m-first-expression`, `lab-attrfn-claim`, `lab-attrfn-missing`, `quiz-attrfn`. Seven concepts replace the two wrong CELx ones. Tests: 25 unit (`attrfn.test.ts`, `attrfn-checks.test.ts`), 4 E2E (`e2e/learning-attrfn.spec.ts`), axe on `/attribute-functions`. Totals: 249 unit, 69 E2E.
 - **Not verified:** the `oauth.*`, `jwt.*`, `risk.*` and `app.*` functions, and the session and cache functions, beyond IBM's text (they can't run safely on a live tenant, so the engine asks for a mock); how the console's "Test" button differs from the API preview; behaviour of attributes whose sourceType isn't static.
 - **Carried forward:** use the engine in Flow Linter for CELx statements in Function tasks (replacing text patterns); the same playground for access-policy conditions; preview with a pasted idsuser on live tenants; promote attributes with Verify Sync.
+
+#### 5.2 status ✅ (branch `feat/phase5-themes`)
+- **APIs confirmed** from IBM's reference ("Customization - Themes") and branding guides, and read on a live tenant: list, download (`customized_only=true` answers 404 CSIAZ3056E when nothing is customised), single-file GET. Writes (`PUT` one file, multipart `file`, 204) follow IBM's doc and were exercised on the practice tenant only; on the live tenant the save was refused by Safe Mode and audited. Manifest: `themesList` (verified, readTemplates or manageTemplates), `themeDownload`, `themeTemplateGet`, `themeTemplateUpdate`.
+- **Fixed:** the old upload path `templates/common/styles.css` (wrong; IBM uses `common/page_components/default/page_style.css`), the `isDefault` guess and the "WCAG 2.1"/console-path concept text.
+- **Linter:** `src/lib/themes/` (`zip`, `package`, `contrast`, `rules`, `engine`, `sample-pages`, `master-index.json`). Tuned on IBM's master package: 985 files, 0 findings (IBM's German e-mails use an undefined `$PRODUKT_NAME$`, which is allow-listed).
+- **Server:** `src/lib/server/themes.ts` (path checks, multipart, gate, backup, audit); routes `api/verify/themes`, `themes/package`, `themes/file`, `themes/audit`. `verifyApiGetBytes` added to `verify-client.ts`.
+- **Sandbox:** `src/lib/server/sandbox/themes.ts` (per-theme files over a master fallback, zip download, PUT/DELETE one file); scenarios `theme-contrast` and `theme-broken-login`.
+- **Course "Branding and themes":** `m-theme-anatomy`, `lab-theme-contrast`, `lab-theme-login`, `quiz-branding`; concept `verify_theme_lifecycle` added, `verify_theme_zip` and `wcag_contrast_aa` corrected. Tests: 21 unit (`themes.test.ts`, `theme-checks.test.ts`), 3 E2E (`learning-themes.spec.ts`), `/themes` in the axe list. Totals: 270 unit, 73 E2E.
+- **Not verified:** theme register/update/delete (`POST`/`PUT`/`DELETE /v1.0/branding/themes[/{id}]`) and assigning `customization.themeId` on an app are documented and taught, but not offered as actions; how the tenant reacts to a zip with stray paths.
+- **Carried forward:** register and assign themes on the practice tenant; preview other pages (MFA, consent, e-mails); a labels editor per locale; promote themes with Verify Sync; Flow Linter's theme-id mapping.
 
 ### Phase 6 — Modern protocols & AI
 | Order | Module | Engineering | Learning content |

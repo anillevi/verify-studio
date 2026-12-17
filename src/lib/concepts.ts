@@ -575,25 +575,36 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
   // --- THEME STUDIO ---
   verify_theme_zip: {
     id: "verify_theme_zip",
-    term: "IBM Verify Theme Bundle (templates/common/styles.css)",
+    term: "Verify theme package",
     category: "Branding",
     whatItIs:
-      "The ZIP directory structure IBM Verify expects when customizing hosted login, MFA, and consent pages.",
+      "A zip with one templates/ folder: authentication, common, notifications and user_flows pages, each in a locale folder (default, fr, pt_BR…). Pages use @PLACEHOLDERS@ the tenant fills in and $LABELS$ from common/labels/{locale}/template_labels.properties.",
     whyItMatters:
-      "Uploading CSS at the wrong ZIP path silently fails to apply. Packaging under templates/common/styles.css ensures Verify overrides default styles cleanly.",
+      "Files at paths the master theme doesn't use are ignored, and removing a placeholder or IBM script can break sign-in. themeId master is IBM's original package.",
     inVerify:
-      "Manageable via Admin Console -> User experience -> Branding or PUT /v1.0/branding/themes/{themeId}/templates/common/styles.css.",
+      "GET /v1.0/branding/themes/{themeId} downloads it; PUT /v1.0/branding/themes/{themeId}/{templatePath} (multipart 'file') changes one file, e.g. common/page_components/default/page_style.css.",
+  },
+  verify_theme_lifecycle: {
+    id: "verify_theme_lifecycle",
+    term: "Theme lifecycle",
+    category: "Branding",
+    whatItIs:
+      "Download (master or default) → change → register a new theme (POST /v1.0/branding/themes) → test with login?runtime=true&themeId={id} → assign it to apps (Application → General → Theme) → update files.",
+    whyItMatters:
+      "There's no theme editor in the console and files go live as soon as they're saved. Testing by theme ID before assigning is the only preview.",
+    inVerify:
+      "The default theme renders pages not tied to an app. A theme used by an app can't be deleted (405).",
   },
   wcag_contrast_aa: {
     id: "wcag_contrast_aa",
-    term: "WCAG 2.1 AA Contrast Ratio (>= 4.5:1)",
+    term: "WCAG AA contrast ratio (4.5:1)",
     category: "Branding",
     whatItIs:
-      "The minimum luminance contrast ratio between foreground text and its background required by WCAG 2.1 Level AA accessibility standards.",
+      "The minimum contrast between text and its background for WCAG 2.2 Level AA: 4.5:1 for normal text, 3:1 for large text.",
     whyItMatters:
       "Login and MFA screens are the front door to every enterprise app; low-contrast buttons or muted labels lock out visually impaired users and fail compliance audits.",
     inVerify:
-      "Theme Studio computes live contrast ratios for both primary buttons and card body text as you adjust colors.",
+      "Theme Studio checks every color/background pair in page_style.css and refuses to save a file with text below 4.5:1.",
   },
 
   // --- LOCAL MCP SERVER ---

@@ -9,6 +9,7 @@ import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps
 import { seedHotfixProd, seedPromotionProd } from "@/lib/server/sandbox/sync-lab";
 import { defaultFlows, loginFlow, regFlow } from "@/lib/server/sandbox/flow-lab";
 import { defaultAttributeFunctions, deptAttr, rolesAttr } from "@/lib/server/sandbox/attrfn-lab";
+import { BROKEN_LOGIN, defaultThemeFiles, LOGIN_PAGE, LOW_CONTRAST_CSS, PARTNER_THEME, STYLE_PAGE } from "@/lib/server/sandbox/themes";
 export {
   CRM_APP_ID,
   EXPENSE_APP_ID,
@@ -71,7 +72,6 @@ export interface SandboxTheme {
   description?: string;
   isDefault: boolean;
   lastModified?: string;
-  customCssBytes?: number;
 }
 
 export interface SandboxActionRecord {
@@ -91,6 +91,10 @@ export interface SandboxState {
   apiClients: SandboxApiClient[];
   policies: SandboxPolicy[];
   themes: SandboxTheme[];
+  /** Customised theme files per theme (sandbox/themes.ts). */
+  themeFiles: Record<string, import("@/lib/server/sandbox/themes").SandboxThemeFiles>;
+  /** PUTs of single theme files, for lab checks. */
+  themeSaves: { themeId: string; templatePath: string }[];
   directory: DemoDirectoryStore;
   /** Writes the learner made since the scenario was loaded. */
   actions: SandboxActionRecord[];
@@ -135,7 +139,9 @@ export type SandboxScenarioId =
   | "flow-publish-blocked"
   | "flow-open-redirect"
   | "attrfn-claim-mapping"
-  | "attrfn-missing-values";
+  | "attrfn-missing-values"
+  | "theme-contrast"
+  | "theme-broken-login";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -272,6 +278,18 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "Some users can't sign in to the CRM: their roles claim can't be computed.",
     injectedProblem: "'app_roles' reads user.groups without has(), so users with no groups fail with 'no such key'.",
   },
+  {
+    id: "theme-contrast",
+    title: "Partner sign-in button is hard to read",
+    summary: "Partners say the Sign in button on the Partner Portal theme is hard to see.",
+    injectedProblem: "page_style.css sets white text on #7fb3ff (2.1:1). WCAG AA needs 4.5:1.",
+  },
+  {
+    id: "theme-broken-login",
+    title: "Sign-in stopped working after a branding change",
+    summary: "After a chat widget was added to the login page, users can't sign in and see no error.",
+    injectedProblem: "The login page lost @ERROR_MESSAGE@ and IBM's login script, and loads a third-party script.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -374,21 +392,11 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
       },
     ],
     themes: [
-      {
-        id: "master",
-        name: "Master Default Theme",
-        description: "Built-in IBM Verify tenant master theme",
-        isDefault: true,
-        lastModified: "2026-11-20T14:00:00Z",
-      },
-      {
-        id: "theme-partner-portal",
-        name: "Partner Portal Branded Theme",
-        description: "Custom cobalt branding for external partner SSO",
-        isDefault: false,
-        lastModified: "2026-12-01T09:30:00Z",
-      },
+      { id: "default", name: "default", description: "Default Theme", isDefault: true },
+      { id: "theme-partner-portal", name: "Partner Portal", description: "Branding for the partner SSO apps", isDefault: false, lastModified: "2026-12-01T09:30:00Z" },
     ],
+    themeFiles: defaultThemeFiles(),
+    themeSaves: [],
     directory: createInitialDemoDir(),
     actions: [],
     reads: [],
@@ -492,6 +500,12 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "flow-open-redirect":
       s.flows = [regFlow(false), loginFlow(true)];
+      break;
+    case "theme-contrast":
+      s.themeFiles[PARTNER_THEME].files[STYLE_PAGE] = LOW_CONTRAST_CSS;
+      break;
+    case "theme-broken-login":
+      s.themeFiles.default.files[LOGIN_PAGE] = BROKEN_LOGIN;
       break;
     case "attrfn-claim-mapping":
       s.attributes = [deptAttr(true), rolesAttr(false)];

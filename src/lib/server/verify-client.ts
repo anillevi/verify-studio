@@ -485,3 +485,42 @@ async function request<T>(
   const data = (await res.json().catch(() => ({}))) as T;
   return { data, tenant, status: res.status, headers: res.headers };
 }
+
+/**
+ * Read-only GET that returns the raw bytes (theme .zip downloads, template files).
+ * Only GET: there is no raw write path. Practice tenant: served by the fake API.
+ */
+export async function verifyApiGetBytes(
+  tenantId: string,
+  apiPath: string,
+  accept = "*/*"
+): Promise<{ bytes: Uint8Array; contentType: string; status: number }> {
+  if (isSandboxTenantId(tenantId)) {
+    const res = handleSandboxRequest("GET", apiPath);
+    if (res.status >= 400) {
+      const body = (res.data ?? {}) as Record<string, unknown>;
+      const e: VerifyApiErrorPayload = { status: res.status, messageId: String(body.messageId ?? "SANDBOX_ERROR"), messageDescription: String(body.messageDescription ?? "Practice tenant error") };
+      throw e;
+    }
+    const d = res.data;
+    const bytes = d instanceof Uint8Array ? d : new TextEncoder().encode(typeof d === "string" ? d : JSON.stringify(d));
+    return { bytes, contentType: res.headers.get("content-type") ?? "application/octet-stream", status: res.status };
+  }
+  const tenant = await getTenantWithSecret(tenantId);
+  if (!tenant) {
+    const e: VerifyApiErrorPayload = { status: 404, messageId: "TENANT_NOT_FOUND", messageDescription: `Saved tenant '${tenantId}' was not found.` };
+    throw e;
+  }
+  const url = `${assertAllowedTenantUrl(normalizeTenantUrl(tenant.tenantUrl))}${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
+  const go = async (force: boolean) => {
+    const token = await fetchClientCredentialsToken({ tenantUrl: tenant.tenantUrl, clientId: tenant.clientId, clientSecret: tenant.clientSecret, cacheKey: tenant.id, forceRefresh: force });
+    return fetch(url, { method: "GET", headers: { Accept: accept, Authorization: `Bearer ${token.accessToken}` }, cache: "no-store" });
+  };
+  let res = await go(false);
+  if (res.status === 401) {
+    clearCachedToken(tenant.id);
+    res = await go(true);
+  }
+  if (!res.ok) throw await parseVerifyError(res);
+  return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: res.headers.get("content-type") ?? "", status: res.status };
+}

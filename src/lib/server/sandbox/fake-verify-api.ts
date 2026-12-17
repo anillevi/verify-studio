@@ -13,6 +13,7 @@ import { handleApiClients } from "@/lib/server/sandbox/api-clients";
 import { handleApplications } from "@/lib/server/sandbox/applications";
 import { handleFlows } from "@/lib/server/sandbox/flows";
 import { handleAttributeFunctions } from "@/lib/server/sandbox/attributes";
+import { handleThemes } from "@/lib/server/sandbox/themes";
 import { matchesScimFilter, normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
@@ -265,15 +266,11 @@ export function handleSandboxRequest(
   if (attrRes) return method === "PUT" ? done(ok(s, attrRes.data, attrRes.status)) : ok(s, attrRes.data, attrRes.status);
 
 
-  if (path === "/v1.0/branding/themes" && method === "GET") {
-    return ok(s, { themeRegistrations: s.themes });
-  }
-  if (seg[0] === "v1.0" && seg[1] === "branding" && seg[2] === "themes" && seg[3] && method === "PUT") {
-    const theme = s.themes.find((t) => t.id === seg[3]);
-    if (!theme) return err(s, 404, "SANDBOX_NOT_FOUND", `Theme '${seg[3]}' was not found.`);
-    theme.customCssBytes = typeof body === "string" ? body.length : 0;
-    theme.lastModified = new Date().toISOString();
-    return done(ok(s, {}, 204));
+  // Branding themes (documented under /v1.0/branding/themes; see sandbox/themes.ts).
+  const themeRes = handleThemes(s, method, seg, q, body);
+  if (themeRes) {
+    const r = ok(s, themeRes.data, themeRes.status, themeRes.headers);
+    return isWrite && themeRes.status < 400 ? done(r) : r;
   }
 
   // Flow designer models (documented under /v1.0/config/models). PUT bodies are multipart text.

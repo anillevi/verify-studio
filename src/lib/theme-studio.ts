@@ -1,368 +1,116 @@
-export interface VerifyThemeTokens {
-  brandName: string;
-  subtitle: string;
-  logoUrl: string;
-  primaryColor: string;
-  primaryTextColor: string;
+/**
+ * Theme Studio helpers (Phase 5.2): a brand helper that writes page_style.css
+ * overrides for the selectors IBM's stylesheet-override guide uses, and an offline
+ * preview of a theme page with a strict Content-Security-Policy.
+ *
+ * The preview isn't the tenant's rendering: stateless.css and IBM's scripts aren't
+ * loaded, placeholders are filled with sample values, and no script runs. To see the
+ * real page, open login?runtime=true&themeId=… on the tenant (IBM's documented test).
+ */
+import { parseLabels } from "@/lib/themes/package";
+
+export interface BrandTokens {
+  primary: string;
+  primaryText: string;
+  link: string;
   pageBg: string;
-  cardBg: string;
-  textColor: string;
-  mutedTextColor: string;
-  borderRadiusPx: number;
-  fontFamily: string;
-  footerText: string;
-  showPasskeyButton: boolean;
-  customCss: string;
+  text: string;
+  radiusPx: number;
 }
 
-export interface VerifyThemeRecord {
-  id: string;
-  name: string;
-  description?: string;
-  isDefault: boolean;
-  lastModified?: string;
-}
-
-export const THEME_PRESETS: { id: string; name: string; tokens: VerifyThemeTokens }[] = [
-  {
-    id: "carbon-midnight",
-    name: "Carbon Midnight",
-    tokens: {
-      brandName: "Acme Cloud Identity",
-      subtitle: "Sign in with your corporate credentials",
-      logoUrl: "",
-      primaryColor: "#0f62fe",
-      primaryTextColor: "#ffffff",
-      pageBg: "#0b1120",
-      cardBg: "#111827",
-      textColor: "#f8fafc",
-      mutedTextColor: "#94a3b8",
-      borderRadiusPx: 10,
-      fontFamily: "'IBM Plex Sans', system-ui, -apple-system, sans-serif",
-      footerText: "Protected by IBM Verify · Need help? Contact IT Service Desk",
-      showPasskeyButton: true,
-      customCss: "",
-    },
-  },
-  {
-    id: "enterprise-light",
-    name: "Clean Enterprise Light",
-    tokens: {
-      brandName: "Acme Enterprise SSO",
-      subtitle: "Single sign-on for employees and partners",
-      logoUrl: "",
-      primaryColor: "#0f62fe",
-      primaryTextColor: "#ffffff",
-      pageBg: "#f1f5f9",
-      cardBg: "#ffffff",
-      textColor: "#0f172a",
-      mutedTextColor: "#475569",
-      borderRadiusPx: 8,
-      fontFamily: "'IBM Plex Sans', system-ui, -apple-system, sans-serif",
-      footerText: "Authorized access only · Privacy & Terms",
-      showPasskeyButton: true,
-      customCss: "",
-    },
-  },
-  {
-    id: "fintech-cobalt",
-    name: "FinTech Cobalt Trust",
-    tokens: {
-      brandName: "Meridian Wealth Portal",
-      subtitle: "Phishing-resistant sign-in required",
-      logoUrl: "",
-      primaryColor: "#2563eb",
-      primaryTextColor: "#ffffff",
-      pageBg: "#090d16",
-      cardBg: "#131c2e",
-      textColor: "#f1f5f9",
-      mutedTextColor: "#a5b4cf",
-      borderRadiusPx: 12,
-      fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
-      footerText: "Member FDIC · Zero-Trust Identity Verification",
-      showPasskeyButton: true,
-      customCss: "",
-    },
-  },
-  {
-    id: "healthcare-teal",
-    name: "Healthcare Teal Calm",
-    tokens: {
-      brandName: "Northstar Health ID",
-      subtitle: "Clinician & patient identity portal",
-      logoUrl: "",
-      primaryColor: "#0f766e",
-      primaryTextColor: "#ffffff",
-      pageBg: "#f0fdfa",
-      cardBg: "#ffffff",
-      textColor: "#134e4a",
-      mutedTextColor: "#475569",
-      borderRadiusPx: 10,
-      fontFamily: "system-ui, -apple-system, sans-serif",
-      footerText: "HIPAA-aligned sign-in · 24/7 Clinical Support",
-      showPasskeyButton: true,
-      customCss: "",
-    },
-  },
+export const BRAND_PRESETS: { id: string; name: string; tokens: BrandTokens }[] = [
+  { id: "ibm-blue", name: "IBM blue", tokens: { primary: "#0f62fe", primaryText: "#ffffff", link: "#0f62fe", pageBg: "#ffffff", text: "#161616", radiusPx: 0 } },
+  { id: "acme-purple", name: "Purple (IBM guide sample)", tokens: { primary: "#810ffe", primaryText: "#fefefe", link: "#6929c4", pageBg: "#ffffff", text: "#161616", radiusPx: 4 } },
+  { id: "forest", name: "Forest", tokens: { primary: "#0e6027", primaryText: "#ffffff", link: "#0e6027", pageBg: "#f4f4f4", text: "#161616", radiusPx: 6 } },
+  { id: "dark", name: "Dark page", tokens: { primary: "#78a9ff", primaryText: "#161616", link: "#a6c8ff", pageBg: "#161616", text: "#f4f4f4", radiusPx: 4 } },
 ];
 
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace("#", "").trim();
-  const full =
-    clean.length === 3
-      ? clean
-          .split("")
-          .map((c) => c + c)
-          .join("")
-      : clean.padEnd(6, "0").slice(0, 6);
-  const num = parseInt(full, 16);
-  return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+const START = "/* Verify Studio brand: start */";
+const END = "/* Verify Studio brand: end */";
+
+/** The brand block. Selectors are from IBM's stylesheet-override guide. */
+export function brandCss(t: BrandTokens): string {
+  return `${START}
+/* Login button on login page */
+.login-main button {
+  background-color: ${t.primary};
+  color: ${t.primaryText};
+  border-radius: ${t.radiusPx}px;
 }
-
-function relativeLuminance(hex: string): number {
-  const [r, g, b] = hexToRgb(hex).map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/* Various buttons in the end user UI */
+button.cs-button, a.cs-link-button, a.bx--btn--primary {
+  background-color: ${t.primary} !important;
+  color: ${t.primaryText} !important;
 }
-
-export function computeContrastRatio(fgHex: string, bgHex: string): number {
-  const l1 = relativeLuminance(fgHex);
-  const l2 = relativeLuminance(bgHex);
-  const lighter = Math.max(l1, l2);
-  const darker = Math.min(l1, l2);
-  return Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
-}
-
-export function generateVerifyThemeCss(t: VerifyThemeTokens): string {
-  return `/* Generated by Verify Studio Theme Studio — IBM Verify SaaS */
-/* Upload target: templates/common/styles.css */
-
-:root {
-  --verify-primary: ${t.primaryColor};
-  --verify-primary-text: ${t.primaryTextColor};
-  --verify-page-bg: ${t.pageBg};
-  --verify-card-bg: ${t.cardBg};
-  --verify-text: ${t.textColor};
-  --verify-muted: ${t.mutedTextColor};
-  --verify-radius: ${t.borderRadiusPx}px;
-  --verify-font: ${t.fontFamily};
-}
-
 body {
-  background-color: var(--verify-page-bg) !important;
-  color: var(--verify-text) !important;
-  font-family: var(--verify-font) !important;
+  background-color: ${t.pageBg};
+  color: ${t.text};
+}
+a.bx--link, a.method-action {
+  color: ${t.link};
+  background-color: ${t.pageBg};
+}
+${END}`;
 }
 
-.cs-content,
-.cs-login-container,
-.cs-card {
-  background-color: var(--verify-card-bg) !important;
-  color: var(--verify-text) !important;
-  border-radius: var(--verify-radius) !important;
-  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+/** Puts the brand block into page_style.css, replacing an earlier one and keeping everything else. */
+export function applyBrand(css: string, t: BrandTokens): string {
+  const s = css.indexOf(START);
+  const e = css.indexOf(END);
+  const block = brandCss(t);
+  if (s >= 0 && e > s) return css.slice(0, s) + block + css.slice(e + END.length);
+  return `${css.replace(/\s*$/, "")}\n\n${block}\n`;
 }
 
-.cs-button-primary,
-button[type="submit"] {
-  background-color: var(--verify-primary) !important;
-  color: var(--verify-primary-text) !important;
-  border-radius: calc(var(--verify-radius) - 2px) !important;
-  font-weight: 600 !important;
+/**
+ * Strict policy for the preview: nothing loads or runs (no scripts, no network,
+ * no forms, no frames). Images only from data: URIs. Paired with sandbox="" on the iframe.
+ */
+export const PREVIEW_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
+
+const SAMPLE: Record<string, string> = {
+  ACTION: "#",
+  THEME_ID: "preview",
+  LANG: "en",
+  USERNAME: "",
+  ERROR_MESSAGE: "",
+};
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * Builds the preview document: placeholders filled with samples (header and footer
+ * from the given parts), labels from the theme's labels file, CSS inlined, every
+ * script, link, iframe and outside image removed, and the CSP meta tag first in head.
+ */
+export function buildPreviewDoc(opts: { html: string; css: string; labels?: string; header?: string; footer?: string; error?: string }): string {
+  const labels = opts.labels ? parseLabels(opts.labels) : new Map<string, string>();
+  const fill = (s: string) =>
+    s
+      .replace(/@PAGE_HEADER@/g, opts.header ?? "")
+      .replace(/@PAGE_FOOTER@/g, opts.footer ?? "")
+      .replace(/@ERROR_MESSAGE@/g, escapeHtml(opts.error ?? ""))
+      .replace(/@([A-Z][A-Z0-9_]*)(?::[^@]*)?@/g, (_, k: string) => escapeHtml(SAMPLE[k] ?? ""))
+      .replace(/\$([A-Z][A-Z0-9_]{2,})\$/g, (m, k: string) => escapeHtml(labels.get(k) ?? k.replace(/_/g, " ").toLowerCase()));
+  let doc = fill(opts.html)
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<script\b[^>]*\/?>/gi, "")
+    .replace(/<(iframe|object|embed|base)\b[\s\S]*?(<\/\1\s*>|\/?>)/gi, "")
+    .replace(/<link\b[^>]*>/gi, "")
+    .replace(/<meta[^>]*http-equiv\s*=\s*["']?(refresh|content-security-policy)[^>]*>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/<img\b([^>]*)\bsrc\s*=\s*["'](?!data:)[^"']*["']/gi, "<img$1 src=\"\"");
+  const head = `<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><style>${PREVIEW_BASE_CSS}</style><style>${opts.css.replace(/</g, "\\3C ")}</style>`;
+  doc = /<head[^>]*>/i.test(doc) ? doc.replace(/<head[^>]*>/i, (m) => `${m}${head}`) : `<!DOCTYPE html><html><head>${head}</head><body>${doc}</body></html>`;
+  return doc;
 }
 
-.cs-footer {
-  color: var(--verify-muted) !important;
-}
-${t.customCss.trim() ? `\n/* Custom CSS Overrides */\n${t.customCss.trim()}\n` : ""}`;
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-export function buildVerifyPreviewHtml(
-  t: VerifyThemeTokens,
-  screen: "login" | "mfa" | "consent"
-): string {
-  const brand = escapeHtml(t.brandName || "IBM Verify");
-  const subtitle = escapeHtml(t.subtitle || "Sign in to continue");
-  const footer = escapeHtml(t.footerText || "");
-  const safeLogo =
-    t.logoUrl.trim() && /^https?:\/\//i.test(t.logoUrl.trim())
-      ? `<img src="${escapeHtml(t.logoUrl.trim())}" alt="${brand}" style="max-height:36px;max-width:180px;object-fit:contain;margin-bottom:12px;" />`
-      : `<div style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:${t.primaryColor};color:${t.primaryTextColor};font-weight:700;font-size:16px;margin-bottom:12px;">${escapeHtml((t.brandName || "V")[0].toUpperCase())}</div>`;
-
-  let bodyHtml = "";
-  if (screen === "login") {
-    bodyHtml = `
-      <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">Username or work email</label>
-      <input type="text" value="elena.rostova@acme-corp.com" readonly style="width:100%;box-sizing:border-box;padding:10px 12px;margin-bottom:14px;border-radius:${Math.max(4, t.borderRadiusPx - 2)}px;border:1px solid rgba(148,163,184,0.35);background:transparent;color:${t.textColor};font-size:14px;" />
-      <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">Password</label>
-      <input type="password" value="••••••••••••" readonly style="width:100%;box-sizing:border-box;padding:10px 12px;margin-bottom:18px;border-radius:${Math.max(4, t.borderRadiusPx - 2)}px;border:1px solid rgba(148,163,184,0.35);background:transparent;color:${t.textColor};font-size:14px;" />
-      <button type="button" class="cs-button-primary" style="width:100%;padding:11px 16px;border:none;cursor:pointer;font-size:14px;">Sign in</button>
-      ${
-        t.showPasskeyButton
-          ? `<button type="button" style="width:100%;margin-top:10px;padding:10px 16px;border-radius:${Math.max(4, t.borderRadiusPx - 2)}px;border:1px solid rgba(148,163,184,0.35);background:transparent;color:${t.textColor};font-size:13px;font-weight:600;cursor:pointer;">Sign in with a Passkey (FIDO2)</button>`
-          : ""
-      }
-    `;
-  } else if (screen === "mfa") {
-    bodyHtml = `
-      <div style="font-size:13px;color:${t.mutedTextColor};margin-bottom:14px;line-height:1.5;">
-        Approve the IBM Verify push notification or enter the 6-digit code from your authenticator app.
-      </div>
-      <div style="display:flex;gap:8px;justify-content:center;margin-bottom:18px;">
-        ${["4", "8", "2", "9", "1", "0"]
-          .map(
-            (d) =>
-              `<div style="width:38px;height:44px;border-radius:${Math.max(4, t.borderRadiusPx - 2)}px;border:1px solid rgba(148,163,184,0.4);display:flex;align-items:center;justify-content:center;font-family:monospace;font-size:18px;font-weight:700;">${d}</div>`
-          )
-          .join("")}
-      </div>
-      <button type="button" class="cs-button-primary" style="width:100%;padding:11px 16px;border:none;cursor:pointer;font-size:14px;">Verify code</button>
-    `;
-  } else {
-    bodyHtml = `
-      <div style="font-size:13px;color:${t.mutedTextColor};margin-bottom:14px;line-height:1.5;">
-        <strong>Partner Portal SPA</strong> is requesting permission to access your IBM Verify profile:
-      </div>
-      <ul style="margin:0 0 18px 0;padding-left:18px;font-size:13px;line-height:1.8;">
-        <li><strong>openid</strong> — Confirm your identity</li>
-        <li><strong>profile</strong> — Display name and department</li>
-        <li><strong>email</strong> — Primary work email address</li>
-      </ul>
-      <div style="display:flex;gap:10px;">
-        <button type="button" style="flex:1;padding:10px;border-radius:${Math.max(4, t.borderRadiusPx - 2)}px;border:1px solid rgba(148,163,184,0.35);background:transparent;color:${t.textColor};font-size:13px;font-weight:600;">Cancel</button>
-        <button type="button" class="cs-button-primary" style="flex:1;padding:10px;border:none;font-size:13px;cursor:pointer;">Allow access</button>
-      </div>
-    `;
-  }
-
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<style>
-  html, body { margin: 0; padding: 0; min-height: 100%; }
-  body { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 16px; box-sizing: border-box; }
-  ${generateVerifyThemeCss(t)}
-</style>
-</head>
-<body>
-  <div class="cs-content" style="width:100%;max-width:390px;padding:28px;box-sizing:border-box;box-shadow:0 12px 32px rgba(0,0,0,0.22);">
-    ${safeLogo}
-    <h1 style="margin:0 0 4px 0;font-size:20px;font-weight:700;letter-spacing:-0.02em;">${brand}</h1>
-    <p style="margin:0 0 20px 0;font-size:13px;color:${t.mutedTextColor};">${subtitle}</p>
-    ${bodyHtml}
-  </div>
-  ${footer ? `<div class="cs-footer" style="margin-top:18px;font-size:12px;text-align:center;max-width:420px;">${footer}</div>` : ""}
-</body>
-</html>`;
-}
-
-// --- ZERO-DEPENDENCY PURE-TYPESCRIPT STORE ZIP ARCHIVE BUILDER ---
-
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) {
-      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) {
-    c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-export function buildVerifyThemeZip(files: { path: string; content: string }[]): Uint8Array {
-  const enc = new TextEncoder();
-  const localParts: Uint8Array[] = [];
-  const centralParts: Uint8Array[] = [];
-  let offset = 0;
-
-  for (const file of files) {
-    const nameBytes = enc.encode(file.path);
-    const dataBytes = enc.encode(file.content);
-    const crc = crc32(dataBytes);
-
-    // Local file header (30 bytes + name)
-    const localHeader = new Uint8Array(30 + nameBytes.length);
-    const lv = new DataView(localHeader.buffer);
-    lv.setUint32(0, 0x04034b50, true);
-    lv.setUint16(4, 20, true); // version needed
-    lv.setUint16(6, 0, true); // flags
-    lv.setUint16(8, 0, true); // compression: store
-    lv.setUint16(10, 0, true);
-    lv.setUint16(12, 0, true);
-    lv.setUint32(14, crc, true);
-    lv.setUint32(18, dataBytes.length, true);
-    lv.setUint32(22, dataBytes.length, true);
-    lv.setUint16(26, nameBytes.length, true);
-    lv.setUint16(28, 0, true);
-    localHeader.set(nameBytes, 30);
-
-    localParts.push(localHeader, dataBytes);
-
-    // Central directory header (46 bytes + name)
-    const centralHeader = new Uint8Array(46 + nameBytes.length);
-    const cv = new DataView(centralHeader.buffer);
-    cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);
-    cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0, true);
-    cv.setUint16(10, 0, true);
-    cv.setUint16(12, 0, true);
-    cv.setUint16(14, 0, true);
-    cv.setUint32(16, crc, true);
-    cv.setUint32(20, dataBytes.length, true);
-    cv.setUint32(24, dataBytes.length, true);
-    cv.setUint16(28, nameBytes.length, true);
-    cv.setUint16(30, 0, true);
-    cv.setUint16(32, 0, true);
-    cv.setUint16(34, 0, true);
-    cv.setUint16(36, 0, true);
-    cv.setUint32(38, 0, true);
-    cv.setUint32(42, offset, true);
-    centralHeader.set(nameBytes, 46);
-    centralParts.push(centralHeader);
-
-    offset += localHeader.length + dataBytes.length;
-  }
-
-  const centralSize = centralParts.reduce((s, a) => s + a.length, 0);
-  const eocd = new Uint8Array(22);
-  const ev = new DataView(eocd.buffer);
-  ev.setUint32(0, 0x06054b50, true);
-  ev.setUint16(4, 0, true);
-  ev.setUint16(6, 0, true);
-  ev.setUint16(8, files.length, true);
-  ev.setUint16(10, files.length, true);
-  ev.setUint32(12, centralSize, true);
-  ev.setUint32(16, offset, true);
-  ev.setUint16(20, 0, true);
-
-  const totalLen = offset + centralSize + eocd.length;
-  const out = new Uint8Array(totalLen);
-  let pos = 0;
-  for (const p of [...localParts, ...centralParts, eocd]) {
-    out.set(p, pos);
-    pos += p.length;
-  }
-  return out;
-}
+/** Stand-in for the layout stateless.css gives these classes, so the preview is readable. */
+const PREVIEW_BASE_CSS = `body{margin:0;font-family:"IBM Plex Sans",system-ui,sans-serif;background:#fff;color:#161616}
+.cs-content{max-width:420px;margin:32px auto;padding:24px}
+.heading img{height:32px}
+.login-fields{display:flex;flex-direction:column;gap:8px}
+.login-fields input{padding:10px;border:0;border-bottom:1px solid #8d8d8d;background:#f4f4f4;font-size:14px}
+.login-main button{margin-top:16px;padding:12px 16px;border:0;background:#0f62fe;color:#fff;font-size:14px;text-align:left}
+.login-error-text{color:#da1e28;font-size:13px}
+.login-footer{margin-top:32px;font-size:12px;color:#525252}`;
