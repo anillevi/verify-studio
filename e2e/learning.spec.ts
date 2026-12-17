@@ -31,6 +31,7 @@ function pathQuery(itemId: string) {
   if (itemId.startsWith("lab-har-") || itemId === "quiz-har") return "?path=har-reading";
   if (itemId === "lab-nhi-ci-client" || itemId === "quiz-nhi") return "?path=nhi-hygiene";
   if (itemId.includes("sync") || itemId === "m-promote-first-app" || itemId === "quiz-change") return "?path=change-management";
+  if (itemId.startsWith("lab-flow-") || itemId === "m-read-a-flow" || itemId === "quiz-flows") return "?path=orchestration-basics";
   if (GOVERNANCE_ITEMS.includes(itemId)) return "?path=governance-security";
   return SSO_ITEMS.includes(itemId) ? "?path=sso-engineer" : "";
 }
@@ -497,4 +498,79 @@ test("lab: prod hotfix — plan shows the URI that would be lost; a stale plan i
   await syncApply(page);
   await expect(page.getByTestId("sync-result-applications:Orders Portal")).toContainText("applied");
   await expectCheck(page, "lab-sync-hotfix", true);
+});
+
+/** Replace the model in the Flow Linter editor (a controlled textarea). */
+interface E2eTask {
+  id: string;
+  taskType: string;
+  next?: { node?: string };
+  branches?: { next?: { node?: string } }[];
+  input: Record<string, unknown>;
+}
+async function editFlow(page: Page, fix: (model: { model: E2eTask[] }) => void) {
+  const ta = page.getByTestId("flow-editor");
+  const d = JSON.parse(await ta.inputValue());
+  fix(d);
+  await ta.fill(JSON.stringify(d, null, 2));
+}
+
+test("lab: a flow that won't publish — fix the blockers and publish", async ({ page }) => {
+  await openItem(page, "lab-flow-publish");
+  await page.goto("/flows");
+  await page.getByTestId("flow-open-self_registration").click();
+  await expect(page.getByTestId("flow-publish-ready")).toHaveAttribute("data-ready", "false");
+  await expect(page.getByTestId("flow-finding-FLOW-P03")).toBeVisible();
+  await expect(page.getByTestId("flow-server-errors")).toBeVisible();
+  await expect(page.getByTestId("flow-edge-dangling")).toBeVisible();
+  // Publishing as-is is refused by the (practice) tenant.
+  await page.getByTestId("flow-publish").click();
+  await expect(page.getByTestId("flow-publish-result")).toHaveAttribute("data-ok", "false");
+  await editFlow(page, (d) => {
+    for (const t of d.model) {
+      for (const b of t.branches ?? []) if (b.next?.node === "isv_page_error_v1") b.next.node = "isv_page_reg_error";
+      if (t.id === "isv_page_reg_error") t.next = { node: "Event_end_reg" };
+    }
+  });
+  await expect(page.getByTestId("flow-publish-ready")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByTestId("flow-diff")).toContainText("Fixed");
+  await page.getByTestId("flow-publish").click();
+  await expect(page.getByTestId("flow-publish-result")).toHaveAttribute("data-ok", "true");
+  await expectCheck(page, "lab-flow-publish", true);
+});
+
+test("lab: partner login review — open redirect and debug call", async ({ page }) => {
+  await openItem(page, "lab-flow-redirect");
+  await page.goto("/flows");
+  await page.getByTestId("flow-open-partner_login").click();
+  await expect(page.getByTestId("flow-finding-FLOW-S04")).toBeVisible();
+  await expect(page.getByTestId("flow-node-isv_redirect_partner")).toHaveAttribute("data-severity", "high");
+  // Graph is keyboard reachable.
+  await page.getByTestId("flow-node-isv_function_idp").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("flow-task-inspector")).toContainText("webhook.site");
+  await expectCheck(page, "lab-flow-redirect", false);
+  await page.goto("/flows");
+  await page.getByTestId("flow-open-partner_login").click();
+  await editFlow(page, (d) => {
+    for (const t of d.model) {
+      if (t.taskType === "Redirect") t.input.redirectUrl = "@context.loginUrl@";
+      if (t.taskType === "Function") t.input.inputData = String(t.input.inputData).replace(/- context: >\n {4}dbg := [^\n]+\n/, "");
+    }
+  });
+  await expect(page.locator('[data-testid^="flow-finding-FLOW-S"]')).toHaveCount(0);
+  await page.getByTestId("flow-publish").click();
+  await expect(page.getByTestId("flow-publish-result")).toHaveAttribute("data-ok", "true");
+  await expectCheck(page, "lab-flow-redirect", true);
+});
+
+test("flow linter: an exported file is linted locally and BPMN is refused", async ({ page }) => {
+  await openItem(page, "m-read-a-flow");
+  await page.goto("/flows");
+  const file = { reference: "x", propertiesSchemaVersion: 1, model: [{ id: "s", taskType: "Start", next: { node: "p" } }, { id: "p", name: "Page", taskType: "Page" }] };
+  await page.getByTestId("flow-file-input").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  await expect(page.getByTestId("flow-finding-FLOW-P02")).toBeVisible();
+  await expect(page.getByTestId("flow-publish")).toHaveCount(0); // files are never published
+  await page.getByTestId("flow-file-input").setInputFiles({ name: "x.bpmn", mimeType: "application/json", buffer: Buffer.from("<bpmn/>") });
+  await expect(page.getByTestId("flow-error")).toContainText("BPMN");
 });

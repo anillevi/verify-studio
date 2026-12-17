@@ -466,27 +466,60 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
   },
 
   // --- FLOW LINTER ---
-  flow_secret_ref: {
-    id: "flow_secret_ref",
-    term: "Verify Flow Secret References (${secrets.*})",
+  flow_model: {
+    id: "flow_model",
+    term: "Flow designer model",
     category: "Flows",
     whatItIs:
-      "Placeholder syntax that injects credentials from IBM Verify's encrypted secret store at runtime rather than storing plaintext keys inside Flow JSON.",
+      "A flow saved as JSON: { reference, propertiesSchemaVersion, model: [tasks] }. Each task has an id, a taskType (Start, Page, Function, ConditionPoint, Redirect, End, …) and a next task.",
     whyItMatters:
-      "Exported Flow JSON files are frequently committed to Git or shared in tickets—hardcoded bearer tokens or API keys become instant credential leaks.",
+      "The same file is what the Flow designer imports and exports, so you can review it in a pull request like any other config.",
     inVerify:
-      "Flow Linter flags literal credentials in HTTP nodes as FLOW-001 (Critical) while recognizing ${secrets.*} references as safe.",
+      "GET /v1.0/config/models/{reference}?includeModelData=true returns it (readFlows); …/export downloads the importable file (manageFlows).",
   },
-  flow_error_branch: {
-    id: "flow_error_branch",
-    term: "HTTP Callout Error / Timeout Branch",
+  flow_condition_point: {
+    id: "flow_condition_point",
+    term: "ConditionPoint and the default branch",
     category: "Flows",
     whatItIs:
-      "An explicit fallback edge triggered when an external REST webhook in a Verify Flow returns 4xx/5xx or times out.",
-    whyItMatters:
-      "Without a failure branch, a downstream CRM or risk-engine outage hangs or crashes user registration and login journeys.",
-    inVerify:
-      "Flow Linter checks every external HTTP node for an explicit error/timeout edge (rule FLOW-002).",
+      "A decision task. Each branch has a condition on context attributes (eq, neq, isTrue, hasProp, …) and a next task. A branch without a condition is the default path.",
+    whyItMatters: "Without a default, a value nobody expected (an empty field, an API error) has nowhere to go.",
+    inVerify: "Flow Linter rule FLOW-R02 flags decisions without a default unless the branches cover every case.",
+  },
+  flow_publish_validation: {
+    id: "flow_publish_validation",
+    term: "Draft vs published (publish validation)",
+    category: "Flows",
+    whatItIs:
+      "A model can be saved as a draft with problems. Publishing validates it: one Start task, every task connected, every connection pointing at a real task.",
+    whyItMatters: "Users keep running the last published version until the new one passes validation.",
+    inVerify: "showErrors=true on the model API lists the problems (for example CSIBZ0059E, multiple start nodes). Flow Linter marks them 'blocks publish'.",
+  },
+  flow_context: {
+    id: "flow_context",
+    term: "Flow context (@context.x@)",
+    category: "Flows",
+    whatItIs:
+      "The flow's working data. Function tasks add values to it, and IBM documents that parameters submitted from a page are stored in it too.",
+    whyItMatters: "Anything that came from the browser is attacker-controlled. Check it in a Function before you trust it.",
+    inVerify: "Tasks read it with @context.name@ or ctx.name; Functions set it with name := … or by returning a JSON object.",
+  },
+  flow_open_redirect: {
+    id: "flow_open_redirect",
+    term: "Open redirect in a flow",
+    category: "Flows",
+    whatItIs: "A Redirect task whose target comes from the request, so whoever builds the link chooses where the user lands.",
+    whyItMatters: "Phishing: the link starts at your trusted login domain and ends on the attacker's page.",
+    inVerify: "Flow Linter rule FLOW-S04. Fix by computing the URL from an allow list in a Function.",
+  },
+  flow_trace: {
+    id: "flow_trace",
+    term: "Trace URL and trace view",
+    category: "Flows",
+    whatItIs:
+      "A time-bound URL (up to 8 hours) that runs the flow with its debug statements on. The trace view lists those runs and their output per Function task.",
+    whyItMatters: "It's the supported way to debug, so nobody needs to post the context to an outside site.",
+    inVerify: "Flow designer → Settings → Generate trace URL. Trace logs can be downloaded, so don't trace tokens (FLOW-S06).",
   },
 
   // --- THEME STUDIO ---

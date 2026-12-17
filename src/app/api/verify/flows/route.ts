@@ -1,85 +1,36 @@
 import { NextResponse } from "next/server";
-import {
-  buildVerifyProxyResponseHeaders,
-  verifyApiRequest,
-} from "@/lib/server/verify-client";
-import {
-  normalizeRawFlowJson,
-  SAMPLE_VERIFY_FLOWS,
-  type VerifyFlowDocument,
-} from "@/lib/flow-linter";
-
+import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
+import { getSandboxState } from "@/lib/server/sandbox/state";
+import { parseFlowList, parseFlowModel } from "@/lib/flows/parse";
+import { FLOW_LIST_PATH, flowErrorBody } from "@/lib/server/flows";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * GET /api/verify/flows                 → list (FlowsDetails rows)
+ * GET /api/verify/flows?reference=<ref> → one model with includeModelData + showErrors, parsed
+ * Read-only on live tenants. On the practice tenant, ?reference also records that it was linted.
+ */
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const tenantId = resolveTenantIdFromSearch(searchParams);
-  const isDemo = isSandboxTenantId(tenantId);
-
-  const endpoints = ["/v1.0/flows", "/v1.0/workflows"];
-  let primaryHeaders: Headers | undefined;
-  let lastWarning = "Requires Read flows entitlement or Flow Designer enabled on this tenant.";
-
-  for (const ep of endpoints) {
-    try {
-      const res = await verifyApiRequest<Record<string, unknown>>(tenantId, ep);
-      primaryHeaders = res.headers;
-      const rawList =
-        (res.data?.flows as Record<string, unknown>[] | undefined) ??
-        ((res.data?._embedded as Record<string, unknown> | undefined)?.flows as
-          | Record<string, unknown>[]
-          | undefined) ??
-        (Array.isArray(res.data) ? (res.data as unknown as Record<string, unknown>[]) : []);
-
-      const liveFlows: VerifyFlowDocument[] = [];
-      for (const item of rawList.slice(0, 10)) {
-        try {
-          liveFlows.push(normalizeRawFlowJson(item, "live"));
-        } catch {
-          // Wrap minimal summary flow
-          liveFlows.push({
-            id: String(item.id ?? `live-flow-${liveFlows.length}`),
-            name: String(item.name ?? "Verify Flow"),
-            version: typeof item.version === "string" ? item.version : undefined,
-            description: typeof item.description === "string" ? item.description : undefined,
-            source: "live",
-            nodes: [
-              { id: "start", label: String(item.name ?? "Flow Start"), kind: "start" },
-              { id: "end", label: "Flow End", kind: "end" },
-            ],
-            edges: [{ id: "e1", from: "start", to: "end", label: "summary" }],
-            raw: item,
-          });
-        }
-      }
-
-      return NextResponse.json(
-        {
-          liveFlows,
-          sampleFlows: SAMPLE_VERIFY_FLOWS,
-          liveAccessible: true,
-          isDemo,
-        },
-        { headers: buildVerifyProxyResponseHeaders(`GET ${ep}`, primaryHeaders) }
-      );
-    } catch (err) {
-      lastWarning =
-        err && typeof err === "object" && "messageDescription" in err
-          ? String((err as { messageDescription: unknown }).messageDescription)
-          : lastWarning;
+  const sp = new URL(req.url).searchParams;
+  const tenantId = resolveTenantIdFromSearch(sp);
+  const reference = sp.get("reference");
+  try {
+    if (!reference) {
+      const res = await verifyApiRequest<unknown>(tenantId, FLOW_LIST_PATH);
+      return NextResponse.json({ ...parseFlowList(res.data), call: `GET ${FLOW_LIST_PATH}` });
     }
+    const path = `${FLOW_LIST_PATH}/${encodeURIComponent(reference)}?includeModelData=true&showErrors=true`;
+    const res = await verifyApiRequest<unknown>(tenantId, path);
+    const flow = parseFlowModel(res.data, isSandboxTenantId(tenantId) ? "sandbox" : "live", reference);
+    if (isSandboxTenantId(tenantId)) {
+      const s = getSandboxState();
+      if (!s.flowLint.linted.includes(flow.reference)) s.flowLint.linted.push(flow.reference);
+    }
+    return NextResponse.json({ flow, call: `GET ${path}` });
+  } catch (e) {
+    const { status, body } = flowErrorBody(e);
+    return NextResponse.json(body, { status });
   }
-
-  return NextResponse.json(
-    {
-      liveFlows: [],
-      sampleFlows: SAMPLE_VERIFY_FLOWS,
-      liveAccessible: false,
-      liveWarning: lastWarning,
-      isDemo,
-    },
-    { headers: buildVerifyProxyResponseHeaders("GET /v1.0/flows", primaryHeaders) }
-  );
 }

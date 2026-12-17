@@ -7,6 +7,7 @@
 import { INITIAL_DEMO_APPS } from "@/lib/server/demo-crypto";
 import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps";
 import { seedHotfixProd, seedPromotionProd } from "@/lib/server/sandbox/sync-lab";
+import { defaultFlows, loginFlow, regFlow } from "@/lib/server/sandbox/flow-lab";
 export {
   CRM_APP_ID,
   EXPENSE_APP_ID,
@@ -104,6 +105,9 @@ export interface SandboxState {
   posture: { history: import("@/lib/server/posture-history").PostureHistoryEntry[] };
   /** Verify Sync: promotion audit and snapshot exports (sync/promote.ts). */
   sync: { audit: import("@/lib/server/sync/promote").SyncAuditEntry[]; exports: number };
+  /** Flow designer models (flow-lab.ts) and which ones the learner linted in Flow Linter. */
+  flows: import("@/lib/server/sandbox/flow-lab").SandboxFlowModel[];
+  flowLint: { linted: string[] };
 }
 
 export type SandboxScenarioId =
@@ -123,7 +127,9 @@ export type SandboxScenarioId =
   | "passkey-only-user"
   | "har-casebook"
   | "promotion-drift"
-  | "prod-hotfix";
+  | "prod-hotfix"
+  | "flow-publish-blocked"
+  | "flow-open-redirect";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -235,6 +241,18 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     title: "Prod was changed in the console",
     summary: "Someone hot-fixed Prod by hand. Promoting the Dev file as-is would undo it.",
     injectedProblem: "Prod's 'Invoice Viewer' has a redirect URI that isn't in the Dev file.",
+  },
+  {
+    id: "flow-publish-blocked",
+    title: "A flow that won't publish",
+    summary: "Someone edited 'Self-service registration' and now the tenant refuses to publish it.",
+    injectedProblem: "The decision's 'Not allowed' branch points at a deleted task, and the error page has no next task.",
+  },
+  {
+    id: "flow-open-redirect",
+    title: "Partner login: security review",
+    summary: "The 'Partner login' draft is ready for review before it goes live.",
+    injectedProblem: "The redirect target comes from the request, and a debug call posts the whole context to webhook.site.",
   },
 ];
 
@@ -361,6 +379,8 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     har: { opened: [], diagnoses: {} },
     posture: { history: [] },
     sync: { audit: [], exports: 0 },
+    flows: defaultFlows(),
+    flowLint: { linted: [] },
   };
 }
 
@@ -425,6 +445,12 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "prod-hotfix":
       seedHotfixProd(s);
+      break;
+    case "flow-publish-blocked":
+      s.flows = [regFlow(true), loginFlow(false)];
+      break;
+    case "flow-open-redirect":
+      s.flows = [regFlow(false), loginFlow(true)];
       break;
     case "har-casebook":
     case "token-debugging":

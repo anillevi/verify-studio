@@ -11,6 +11,7 @@ import { factorDeletePath } from "@/lib/mfa/rescue-policy";
 import { buildDemoAuditEvents, DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/demo-crypto";
 import { handleApiClients } from "@/lib/server/sandbox/api-clients";
 import { handleApplications } from "@/lib/server/sandbox/applications";
+import { handleFlows } from "@/lib/server/sandbox/flows";
 import { matchesScimFilter, normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
@@ -272,8 +273,14 @@ export function handleSandboxRequest(
     return done(ok(s, {}, 204));
   }
 
-  if (path === "/v1.0/flows" && method === "GET") {
-    return ok(s, { flows: [] });
+  // Flow designer models (documented under /v1.0/config/models). PUT bodies are multipart text.
+  const flowRes = handleFlows(s, method, seg, q, body);
+  if (flowRes) {
+    const r =
+      flowRes.status >= 400
+        ? ok(s, flowRes.data, flowRes.status)
+        : ok(s, flowRes.data, flowRes.status, flowRes.headers);
+    return isWrite ? done(r) : r;
   }
 
   // SCIM Users
