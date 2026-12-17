@@ -95,6 +95,14 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **History:** every scan is recorded (sandbox in memory; live tenants in `.verify-workbench/posture-history.jsonl`, mode 0600, last 50). The page shows the trend, the score change, and which findings were fixed.
 - **Course "NHI hygiene" (`nhi-hygiene`):** a lab to cut an over-privileged CI client down to its job (checked by re-running the real rules) and a 5-question quiz.
 
+## Verify Sync (Phase 4.2)
+
+`/sync` promotes configuration from one environment to another:
+- **Snapshot files (GitOps):** one JSON file per environment, with sorted keys, resources keyed by name, and no ids, client IDs, secrets, owners or timestamps inside. Export from Dev, commit, review in a pull request.
+- **Semantic diff:** compares after canonicalising and applying your environment mappings (for example the Dev host → the Prod host). Kinds a side can't read are "not compared", never "identical". Changes that weaken security (ROPC/implicit on, PKCE off, more entitlements, IP allow list removed) are flagged.
+- **Dry-run plan, then gated apply:** the plan lists each documented call. Apply runs only selected steps, needs weaker steps accepted by name and the tenant's name typed, re-reads the target and refuses if it changed, never deletes, stops at the first failure, and is audited (`.verify-workbench/sync-audit.jsonl`). Safe Mode blocks apply on live tenants. Applications and API clients are written; access policies and attributes are compared only.
+- **Course "Change management" (`change-management`):** a mission (promote a new app), two labs (a Dev shortcut that mustn't ship; a Prod hotfix a blind copy would undo) and a 5-question quiz, on the `promotion-drift` and `prod-hotfix` scenarios.
+
 ## Testing
 
 ```bash

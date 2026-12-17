@@ -335,7 +335,7 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     whyItMatters:
       "Raw JSON diffs between Dev and Prod are unreadable because every app has a different ID and clientId. Semantic diffing isolates real configuration changes.",
     inVerify:
-      "Verify Sync matches apps, attributes, policies, and API clients by name and highlights only meaningful field deltas.",
+      "Verify Sync matches resources by name, drops ids, client IDs, secrets and owners, sorts lists, and applies your environment mappings before comparing.",
   },
   security_drift: {
     id: "security_drift",

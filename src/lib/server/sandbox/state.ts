@@ -6,6 +6,7 @@
  */
 import { INITIAL_DEMO_APPS } from "@/lib/server/demo-crypto";
 import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps";
+import { seedHotfixProd, seedPromotionProd } from "@/lib/server/sandbox/sync-lab";
 export {
   CRM_APP_ID,
   EXPENSE_APP_ID,
@@ -101,6 +102,8 @@ export interface SandboxState {
   har: { opened: string[]; diagnoses: Record<string, string> };
   /** Posture scan summaries (posture-history.ts). */
   posture: { history: import("@/lib/server/posture-history").PostureHistoryEntry[] };
+  /** Verify Sync: promotion audit and snapshot exports (sync/promote.ts). */
+  sync: { audit: import("@/lib/server/sync/promote").SyncAuditEntry[]; exports: number };
 }
 
 export type SandboxScenarioId =
@@ -118,7 +121,9 @@ export type SandboxScenarioId =
   | "directory-audit"
   | "vishing-drill"
   | "passkey-only-user"
-  | "har-casebook";
+  | "har-casebook"
+  | "promotion-drift"
+  | "prod-hotfix";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -218,6 +223,18 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     id: "har-casebook",
     title: "Customer HAR case files",
     summary: "Four support cases, each with the customer's HAR. Read the capture and name the root cause.",
+  },
+  {
+    id: "promotion-drift",
+    title: "Promote Dev to Prod",
+    summary: "The practice tenant is Prod. A Dev snapshot file has a new app, a client change, and one change that mustn't ship.",
+    injectedProblem: "Dev's 'Invoice Viewer' has the ROPC (password) grant turned on.",
+  },
+  {
+    id: "prod-hotfix",
+    title: "Prod was changed in the console",
+    summary: "Someone hot-fixed Prod by hand. Promoting the Dev file as-is would undo it.",
+    injectedProblem: "Prod's 'Invoice Viewer' has a redirect URI that isn't in the Dev file.",
   },
 ];
 
@@ -343,6 +360,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     helpdesk: { audit: [], drills: {} },
     har: { opened: [], diagnoses: {} },
     posture: { history: [] },
+    sync: { audit: [], exports: 0 },
   };
 }
 
@@ -402,6 +420,12 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "directory-audit":
     case "vishing-drill":
+    case "promotion-drift":
+      seedPromotionProd(s);
+      break;
+    case "prod-hotfix":
+      seedHotfixProd(s);
+      break;
     case "har-casebook":
     case "token-debugging":
       unlockMarcus(s);
