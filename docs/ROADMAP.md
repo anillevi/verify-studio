@@ -42,7 +42,7 @@
 | `/v1.0/branding/themes/...` | ⚠️ Partially confirmed | The branding API exists (`/v1.0/branding/...`, *customization-themes*); confirm the theme CRUD + template paths. |
 | `/v1.0/endpoint/default/grants` | ⚠️ Unverified | Confirm the grants/token management API (the changelog mentions token categories: API client, application, identity source). |
 | `/oidc/endpoint/default/*` vs `/v1.0/endpoint/default/*` | ⚠️ Both used | Both exist historically; standardise on discovery-document URLs rather than hard-coding. |
-| "CELx" expression language | ⚠️ Unverified | The evaluator is home-grown. Confirm the real attribute-function syntax and available helpers before teaching it as "CELx". |
+| "CELx" expression language | ✅ Verified (5.1) | It's CEL with IBM's extensions. The home-grown evaluator was replaced by an engine that matches 201/203 recorded live-tenant preview results. |
 | Permission names (e.g. "Read access policies", "Manage authenticators") | ⚠️ Unverified | Must be matched to the exact Admin Console API-access permission labels. |
 
 **Verify capabilities with no coverage today** (from the API index and changelog): Lifecycle & governance (recertification campaigns, access requests, provisioning/reconciliation), Data privacy & consent, Identity sources & sign-in options, Developer portal, Adaptive access / risk, device policy conditions, OIDC CORS domain management, MFA activity reports.
@@ -334,8 +334,19 @@ Original plan:
 ### Phase 5 — Experience & logic
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
-| 5.1 | **Attribute Function Playground** (rename from "CELx" until verified) | Align with the real `/v1.0/attributefunctions` syntax; test-case runner; optional server-side "preview" via the API if available | Graded expression exercises; claim-mapping recipes |
+| 5.1 ✅ | **Attribute Function Playground** (rename from "CELx" until verified) | Align with the real `/v1.0/attributefunctions` syntax; test-case runner; optional server-side "preview" via the API if available | Graded expression exercises; claim-mapping recipes |
 | 5.2 | **Theme Studio** | Validate theme bundles; strict CSP in the preview; confirm theme APIs | Branding lifecycle; WCAG checks for login pages |
+
+#### 5.1 status ✅ (branch `feat/phase5-attrfn`)
+- **Language confirmed:** IBM's "Attribute functions" page (updated 2026-11-24) says it's Google CEL with extensions. 121 example/result pairs were taken from it, and 203 cases (31 of them errors) were recorded on a live tenant's preview, with Safe Mode unlocked for a few minutes each time and re-locked straight after. Preview stores nothing; the attribute list was unchanged afterwards.
+- **Rewrite:** `src/lib/celx-evaluator.ts` (650 lines, 16/69 IBM examples), the 408-line component and the persona context route are replaced by `src/lib/attrfn/` (`values`, `parse`, `check`, `eval`, `builtins`, `time`, `hash`, `catalog`, `run`, `gate`, `recipes`, `grade`) and `src/components/attrfn/`. `/celx` redirects.
+- **Conformance:** 201/203. Known gaps: an integer[] result from `map` (the tenant gave nulls; the engine copies that), and `user.getManager()` on a preview user, which the tenant answers with "Unable to retrieve the manager" and the engine marks as needing the tenant.
+- **Live preview (user's decision):** pure expressions run without a Safe Mode unlock; everything else is refused and audited. `/v1.0/attributequery/preview` is the only POST allowed on a locked tenant, and only through `verifyAttributePreview`, which re-runs the gate.
+- **Manifest:** `attributesList` (now verified, `getallattributes`), `attributeDetails`, `attributeUpdate`, `attributePreview`; `attributeFunctionsList` updated (the tenant lists 13 built-ins).
+- **Sandbox:** attributes with functions, `GET`/`PUT /v1.0/attributes/{attrId}`, the preview served by the engine, 13 built-in functions, and scenarios `attrfn-claim-mapping` and `attrfn-missing-values` (adds a new hire with no groups).
+- **Course "Attribute functions" (`attribute-functions`):** `m-first-expression`, `lab-attrfn-claim`, `lab-attrfn-missing`, `quiz-attrfn`. Seven concepts replace the two wrong CELx ones. Tests: 25 unit (`attrfn.test.ts`, `attrfn-checks.test.ts`), 4 E2E (`e2e/learning-attrfn.spec.ts`), axe on `/attribute-functions`. Totals: 249 unit, 69 E2E.
+- **Not verified:** the `oauth.*`, `jwt.*`, `risk.*` and `app.*` functions, and the session and cache functions, beyond IBM's text (they can't run safely on a live tenant, so the engine asks for a mock); how the console's "Test" button differs from the API preview; behaviour of attributes whose sourceType isn't static.
+- **Carried forward:** use the engine in Flow Linter for CELx statements in Function tasks (replacing text patterns); the same playground for access-policy conditions; preview with a pasted idsuser on live tenants; promote attributes with Verify Sync.
 
 ### Phase 6 — Modern protocols & AI
 | Order | Module | Engineering | Learning content |

@@ -12,6 +12,7 @@ import { buildDemoAuditEvents, DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/de
 import { handleApiClients } from "@/lib/server/sandbox/api-clients";
 import { handleApplications } from "@/lib/server/sandbox/applications";
 import { handleFlows } from "@/lib/server/sandbox/flows";
+import { handleAttributeFunctions } from "@/lib/server/sandbox/attributes";
 import { matchesScimFilter, normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
@@ -246,21 +247,23 @@ export function handleSandboxRequest(
   }
 
   if (path === "/v1.0/attributes" && method === "GET") {
-    return ok(
-      s,
-      DEMO_DIRECTORY_ATTRIBUTES.map((a) => ({
+    return ok(s, [
+      ...DEMO_DIRECTORY_ATTRIBUTES.map((a) => ({
         id: a.id,
         name: a.name,
         description: a.description,
         datatype: a.dataType ?? "string",
+        sourceType: "schema",
         schemaAttribute: { name: a.schemaAttributeName, scimName: a.scimName },
-      }))
-    );
+      })),
+      ...s.attributes,
+    ]);
   }
 
-  if (path === "/v1.0/attributefunctions" && method === "GET") {
-    return ok(s, [{ name: "toLowerCase" }, { name: "concat" }, { name: "base64Encode" }]);
-  }
+  // Attribute functions, attribute detail/update and the preview (see sandbox/attributes.ts).
+  const attrRes = handleAttributeFunctions(s, method, seg, body);
+  if (attrRes) return method === "PUT" ? done(ok(s, attrRes.data, attrRes.status)) : ok(s, attrRes.data, attrRes.status);
+
 
   if (path === "/v1.0/branding/themes" && method === "GET") {
     return ok(s, { themeRegistrations: s.themes });

@@ -23,6 +23,7 @@ export default defineConfig({
     { name: "security", testMatch: /security\.spec\.ts/ },
     { name: "safe-mode-ui", testMatch: /safe-mode-ui\.spec\.ts/, dependencies: ["security"] },
     { name: "learning", testMatch: /learning\.spec\.ts/, dependencies: ["safe-mode-ui"] },
+    { name: "learning-attrfn", testMatch: /learning-attrfn\.spec\.ts/, dependencies: ["learning"] },
     { name: "smoke", testMatch: /(smoke|a11y)\.spec\.ts/ },
   ],
   webServer: {

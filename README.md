@@ -113,6 +113,16 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Writes:** none on live tenants. On the practice tenant the editor can save (`PUT`, multipart) and publish a model, to finish a lab.
 - **Course "Identity orchestration basics" (`orchestration-basics`):** a mission (read a flow as a graph), two labs (a flow that won't publish; a security review of a partner login with an open redirect and a debug call) and a 5-question quiz. Checks re-run the real rules and fail an over-fix that deletes needed tasks.
 
+## Attribute Function Playground (Phase 5.1)
+
+`/attribute-functions` (was `/celx`) teaches the expressions Verify uses to compute attributes and SSO claims:
+- **Real language:** Google CEL with IBM's extensions, from IBM's "Attribute functions" page. `user` is the SCIM user; `idsuser` maps attribute names to string lists; `ctx.currentValue`, `requestContext` and `now` are there too. The old evaluator taught functions the tenant doesn't have (`idsuser.get`, `replace`, `trim`, `lowerAscii`, `groupIds`) and is gone.
+- **Offline engine (`src/lib/attrfn/`):** tokenizer and parser, static checker, evaluator and the tenant's storage rules for each datatype. It matches **201 of 203** results recorded from a live tenant's preview (`src/lib/attrfn/__fixtures__/live-preview.json`), including the error codes (CSIBE2754E with the caret line, CSIBE2760E, CSIBE2742E) and the conversions (a number in a string attribute is stored as `"2.0"`).
+- **Run on the tenant:** `POST /v1.0/attributequery/preview` (manageAttributes; stores nothing; IBM marks it deprecated). On a live tenant only expressions whose calls are all pure run, without unlocking Safe Mode. Anything that calls out (`hc.*`), writes (`createUser`, `updateUser`), uses session or cache, reads secrets or other users, signs, or isn't in IBM's list is refused, and so is anything that doesn't parse. The gate is enforced in `verifyAttributePreview` (not only the route), live users are previewed by uid so their data stays on the tenant, and every attempt is audited (length and call names only) in `.verify-workbench/attrfn-preview-audit.jsonl`.
+- **Learn:** six claim-mapping recipes, three graded exercises (each checked on a full and a sparse user) and the function catalogue with what each function touches.
+- **Writes:** saving to an attribute (`PUT /v1.0/attributes/{attrId}`) is for the practice tenant only (`VS_ATTRFN_LIVE_SAVE_DISABLED`).
+- **Course "Attribute functions" (`attribute-functions`):** a mission, two labs (an HR claim that uses a function Verify doesn't have; roles that fail for a new hire with no groups) and a quiz. Checks run the engine for every practice user and fail over-fixes such as hard-coded values or calls out.
+
 ## Testing
 
 ```bash
@@ -154,7 +164,7 @@ Verify Studio is structured as an extensible **IBM Verify (SaaS) Swiss-Army Knif
 - **Live API Activity Inspector (`Cmd+J`):** Every tool using `studioFetch()` streams proxied IBM Verify REST calls (method, upstream endpoint, HTTP status, millisecond latency) into a non-blocking session log.
 - **Typed Inter-Module Handoff Bus:** Passes apps, tokens, or user identifiers cleanly between modules (e.g., Workbench Apps → Token X-Ray, Wizard → Token X-Ray).
 
-To drop in a new tool (e.g., Verify Sync, MFA Rescue Kiosk, Theme Studio, Passkey Sandbox, Flow Linter, or CELx Playground):
+To drop in a new tool (e.g., Verify Sync, MFA Rescue Kiosk, Theme Studio, Passkey Sandbox, Flow Linter, or Attribute Function Playground):
 1. Add your Next.js App Router page at `src/app/<tool>/page.tsx` and API route(s) under `src/app/api/verify/<tool>/route.ts` using `verifyApiRequest()` + `isSafeModeBlocked()`.
 2. Use `studioFetch()` on the client so Safe Mode and `Cmd+J` telemetry work automatically.
 3. Flip `status: "active"` for the module in `src/lib/modules.ts`.

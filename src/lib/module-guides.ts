@@ -1,5 +1,6 @@
 import { POSTURE_RULES } from "@/lib/posture/rules";
 import { FLOW_RULES } from "@/lib/flows/rules";
+import { FUNCTIONS } from "@/lib/attrfn/catalog";
 export interface EducationalLink {
   title: string;
   url: string;
@@ -36,6 +37,14 @@ export interface ModuleGuideEntry {
     items: CheatSheetItem[];
   };
 }
+
+/** From IBM's function list; one row per function (namespaced ones as ns.name). */
+const ATTRFN_CHEATSHEET: CheatSheetItem[] = FUNCTIONS.filter((f, i, all) => all.findIndex((g) => g.name === f.name && g.ns === f.ns) === i).map((f) => ({
+  term: f.ns ? `${f.ns}.${f.name}` : f.name,
+  badge: f.group,
+  summary: `${f.summary}${f.observed ? ` Observed: ${f.observed}` : ""}`,
+  ...(f.example ? { code: f.example } : {}),
+}));
 
 export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
   "/": {
@@ -855,87 +864,58 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
     },
   },
 
-  "/celx": {
-    route: "/celx",
-    title: "CELx Playground Guide",
-    subtitle: "Real-time expression evaluator & multi-persona unit tester",
+  "/attribute-functions": {
+    route: "/attribute-functions",
+    title: "Attribute Function Playground Guide",
+    subtitle: "Write Verify attribute functions and check them on the tenant",
     purpose:
-      "Lets Verify admins write, debug, and unit-test CELx expressions (for OIDC custom claims, SAML assertions, attribute functions, and access policies) against live Cloud Directory attributes and real user personas with zero eval().",
+      "Custom attributes and SSO claims are computed by one-line CEL expressions with IBM's extensions. The playground runs them offline as you type (matching 201 of 203 recorded live-tenant results) and on the tenant's own preview, which stores nothing.",
     howToSteps: [
-      "Pick a starter recipe (e.g., Extract APP_* groups, Extract corporate email domain, or Conditional MFA step-up) or type your own CELx expression.",
-      "Click any live attribute chip from your tenant's Cloud Directory Attributes panel to append it directly into your expression.",
-      "Watch the Multi-Persona Test Matrix evaluate your expression instantaneously across 5 live users from your tenant — click any persona row to inspect or edit its JSON context.",
-      "Use Copy to paste the verified expression straight into your Verify OIDC/SAML attribute mapping or attribute function.",
+      "Pick a test user. On the practice tenant you can also open one of its attributes and save a fix to it.",
+      "Write the expression and choose the datatype the app expects. The offline result shows how the tenant will store it (a number in a string attribute becomes \"2.0\").",
+      "Run it on the tenant. On a live tenant only expressions with pure functions are sent, without unlocking Safe Mode; anything that calls out, writes, reads secrets or other users is refused, and every attempt is audited.",
+      "Try the claim-mapping recipes, then the graded exercises: each is checked against a full user and a sparse one.",
     ],
     verifyApis: [
-      "GET /v1.0/attributes (live Cloud Directory schema)",
-      "GET /v2.0/Users?count=5 (sanitized live user personas)",
-      "GET /v1.0/attributefunctions (attribute functions count)",
+      "GET /v1.0/attributes (attributes and their functions)",
+      "GET /v2.0/Users?count=10 (test users; live data stays on the tenant)",
+      "POST /v1.0/attributequery/preview (compute for a user; stores nothing; IBM marks it deprecated)",
     ],
-    requiredEntitlements: [
-      "Read attributes",
-      "Read users (optional, for live user test personas)",
-    ],
+    requiredEntitlements: ["readAttributes", "manageAttributes (preview)", "readUsers (optional)"],
     tips: [
       {
-        title: "Guard Optional Attributes with has()",
-        detail:
-          "Use has(user.givenName) or check .contains('@') before splitting strings so users with incomplete profiles never cause runtime claim errors.",
+        title: "Test with the user who has the least data",
+        detail: "A SCIM field that isn't set is missing, and reading it fails ('no such key'). Guard optional fields with has().",
       },
       {
-        title: "Safe Zero-Eval AST Engine",
-        detail:
-          "Expressions run inside a custom recursive-descent CELx AST evaluator supporting idsuser.get(), has(), .filter(), .map(), .exists(), ternaries, and string helpers.",
+        title: "It's CEL, not JavaScript",
+        detail: "There is no replace(), join() or lowerAscii(). Use matchAndReplaceAll, joinStrings and toLower. Types are strict: 1 == 1.0 is an error.",
       },
     ],
     links: [
       {
-        title: "IBM Verify Attribute Functions & CEL Expressions",
-        url: "https://docs.verify.ibm.com/verify/docs/manage-attribute-functions",
-        source: "IBM Verify Docs",
-        summary: "Using CELx attribute functions to transform Cloud Directory values for SSO claims and policies.",
+        title: "IBM: Attribute functions",
+        url: "https://www.ibm.com/docs/en/security-verify?topic=identities-attribute-rule-functions",
+        source: "IBM Docs",
+        summary: "Every function, macro and variable (user, idsuser, requestContext, ctx), with examples.",
+      },
+      {
+        title: "Verify API: Preview an attribute",
+        url: "https://docs.verify.ibm.com/verify/reference/preview",
+        source: "IBM Verify API",
+        summary: "POST /v1.0/attributequery/preview: the PreviewInputBean and QueryResultBean.",
       },
       {
         title: "Common Expression Language (CEL) Language Definition",
         url: "https://github.com/google/cel-spec/blob/master/doc/langdef.md",
         source: "CEL Spec",
-        summary: "Syntax reference for CEL macros (has, all, exists, filter, map), operators, and types.",
+        summary: "Operators, types and macros (has, all, exists, exists_one, filter, map).",
       },
     ],
     cheatSheet: {
-      tabLabel: "CELx Syntax",
-      searchPlaceholder: "Filter CELx helpers, macros, or methods...",
-      items: [
-        {
-          term: "idsuser.get(\"attr\")",
-          badge: "Verify Helper",
-          summary: "Safely reads a Cloud Directory attribute from the current user profile (returns empty string if missing).",
-          code: `idsuser.get("email").split("@")[1]`,
-        },
-        {
-          term: "has(expr)",
-          badge: "Guard Macro",
-          summary: "Returns true when a field exists and is non-empty without throwing on missing properties.",
-          code: `has(user.givenName) ? user.givenName : user.userName`,
-        },
-        {
-          term: ".filter(x, cond) / .map(x, expr)",
-          badge: "List Macros",
-          summary: "Filters and transforms Cloud Directory group arrays into clean OIDC/SAML role claims.",
-          code: `groupIds.filter(g, g.startsWith("APP_")).map(g, g.lowerAscii())`,
-        },
-        {
-          term: ".exists(x, cond) / .all(x, cond)",
-          badge: "Boolean Macros",
-          summary: "Checks whether any or all list elements satisfy a condition (ideal for MFA step-up rules).",
-          code: `groupIds.exists(g, g.contains("admin"))`,
-        },
-        {
-          term: "String Methods",
-          badge: "Built-ins",
-          summary: ".contains(), .startsWith(), .endsWith(), .matches(), .lowerAscii(), .upperAscii(), .trim(), .split(), .replace(), .size().",
-        },
-      ],
+      tabLabel: "Functions",
+      searchPlaceholder: "Filter functions...",
+      items: ATTRFN_CHEATSHEET,
     },
   },
 };

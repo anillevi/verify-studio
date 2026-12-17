@@ -14,6 +14,7 @@ import {
   isTenantWritable,
   safeModeBlockedPayload as serverSafeModeBlockedPayload,
 } from "@/lib/server/safe-mode";
+import { gateLivePreview, PREVIEW_PATH, type PreviewBody } from "@/lib/server/attrfn-preview";
 
 interface CachedToken {
   accessToken: string;
@@ -371,6 +372,36 @@ export async function verifyApiRequest<T = unknown>(
   apiPath: string,
   init?: RequestInit
 ): Promise<{ data: T; tenant: TenantProfileStored; status: number; headers: Headers }> {
+  return request<T>(tenantId, apiPath, init, false);
+}
+
+/**
+ * POST /v1.0/attributequery/preview, the one POST allowed on a locked tenant.
+ * The preview computes a value and stores nothing, and the gate is re-run here
+ * (not only in the route) so no caller can send an expression with side effects.
+ */
+export async function verifyAttributePreview<T = unknown>(
+  tenantId: string,
+  body: PreviewBody
+): Promise<{ data: T; tenant: TenantProfileStored; status: number; headers: Headers }> {
+  const gate = gateLivePreview(body.attribute.function.custom);
+  if (!isSandboxTenantId(tenantId) && !gate.ok) {
+    const e: VerifyApiErrorPayload = { status: 403, messageId: gate.messageId ?? "VS_ATTRFN_REFUSED", messageDescription: gate.message ?? "Refused." };
+    throw e;
+  }
+  return request<T>(tenantId, PREVIEW_PATH, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }, true);
+}
+
+async function request<T>(
+  tenantId: string,
+  apiPath: string,
+  init: RequestInit | undefined,
+  readOnlyPreview: boolean
+): Promise<{ data: T; tenant: TenantProfileStored; status: number; headers: Headers }> {
   // Practice tenant: served in-process by the fake Verify API (never the network).
   if (isSandboxTenantId(tenantId)) {
     const res = handleSandboxRequest(init?.method, apiPath, init?.body);
@@ -399,7 +430,7 @@ export async function verifyApiRequest<T = unknown>(
   }
 
   // Central Safe Mode backstop: no write reaches a live tenant without a server-side unlock.
-  assertTenantWritable(tenant.id, init?.method);
+  if (!(readOnlyPreview && apiPath === PREVIEW_PATH && init?.method === "POST")) assertTenantWritable(tenant.id, init?.method);
 
   const token = await fetchClientCredentialsToken({
     tenantUrl: tenant.tenantUrl,

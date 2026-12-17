@@ -1,0 +1,1171 @@
+{
+ "_source": "Live IBM Verify tenant, POST /v1.0/attributequery/preview (read-only), 2026-12-17. user = IBM sample SCIM user from the Attribute functions docs; idsuser = {userRoles:[marketing,helpdesk]}.",
+ "user": {
+  "id": "600000A3DD",
+  "userName": "google-oauth2|1033116550041553242@jke.samlfed.com",
+  "emails": [
+   {
+    "type": "work",
+    "value": "jessica@jke.com"
+   }
+  ],
+  "meta": {
+   "created": "2019-04-26T09:21:35Z",
+   "location": "https://jke.cloudidentity.com/v2.0/Users/600000A3DD",
+   "lastModified": "2019-04-26T09:21:35Z",
+   "resourceType": "User"
+  },
+  "schemas": [
+   "urn:ietf:params:scim:schemas:core:2.0:User",
+   "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
+   "urn:ietf:params:scim:schemas:extension:ibm:2.0:User"
+  ],
+  "name": {
+   "formatted": "Jessica Hill",
+   "familyName": "Hill",
+   "givenName": "Jessica"
+  },
+  "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {
+   "manager": {
+    "value": "6030101TP6"
+   }
+  },
+  "urn:ietf:params:scim:schemas:extension:ibm:2.0:User": {
+   "userCategory": "federated",
+   "twoFactorAuthentication": false,
+   "realm": "jke.samlfed.com",
+   "unqualifiedUserName": "google-oauth2|1033116550041553242",
+   "customAttributes": [
+    {
+     "name": "car",
+     "values": [
+      "Ford Mustang Mach-E",
+      "Maruti Suzuki 800"
+     ]
+    },
+    {
+     "name": "hobbies",
+     "values": [
+      "Reading",
+      "Running",
+      "Gaming",
+      "Star Wars"
+     ]
+    }
+   ]
+  },
+  "active": true
+ },
+ "idsuser": {
+  "userRoles": [
+   "marketing",
+   "helpdesk"
+  ]
+ },
+ "cases": [
+  {
+   "expr": "user.name.familyName + \", \" + user.name[\"givenName\"]",
+   "datatype": "string",
+   "value": "Hill, Jessica"
+  },
+  {
+   "expr": "user.emails.filter(x, x.type == \"work\")[0].value",
+   "datatype": "string",
+   "value": "jessica@jke.com"
+  },
+  {
+   "expr": "user.getCustomValues(\"car\")",
+   "datatype": "string",
+   "value": "Ford Mustang Mach-E"
+  },
+  {
+   "expr": "user.getCustomValue(\"hobbies\")",
+   "datatype": "string",
+   "value": "Reading"
+  },
+  {
+   "expr": "idsuser.userRoles[1]",
+   "datatype": "string",
+   "value": "helpdesk"
+  },
+  {
+   "expr": "idsuser.getValue('userRoles')",
+   "datatype": "string",
+   "value": "marketing"
+  },
+  {
+   "expr": "idsuser.getValues('userRoles')",
+   "datatype": "string",
+   "value": "marketing"
+  },
+  {
+   "expr": "\"helloworld\".contains(\"hello\")",
+   "datatype": "string",
+   "value": "true"
+  },
+  {
+   "expr": "\"hello world\".endsWith(\"old\")",
+   "datatype": "string",
+   "value": "false"
+  },
+  {
+   "expr": "\"foo\".matches(\"k.*\")",
+   "datatype": "string",
+   "value": "false"
+  },
+  {
+   "expr": "\"hello\".toUpper()",
+   "datatype": "string",
+   "value": "HELLO"
+  },
+  {
+   "expr": "\"HEllO\".toLower()",
+   "datatype": "string",
+   "value": "hello"
+  },
+  {
+   "expr": "\"hello\".base64Encode()",
+   "datatype": "string",
+   "value": "aGVsbG8="
+  },
+  {
+   "expr": "\"aGVsbG8=\".base64Decode()",
+   "datatype": "string",
+   "value": "hello"
+  },
+  {
+   "expr": "\"hello_world!\".base64URLEncode()",
+   "datatype": "string",
+   "value": "aGVsbG9fd29ybGQh"
+  },
+  {
+   "expr": "\"aGVsbG9fd29ybGQh\".base64URLDecode()",
+   "datatype": "string",
+   "value": "hello_world!"
+  },
+  {
+   "expr": "\"hello\".size()",
+   "datatype": "string",
+   "value": "5.0"
+  },
+  {
+   "expr": "\"hello\".substring(1,4)",
+   "datatype": "string",
+   "value": "ell"
+  },
+  {
+   "expr": "\"hello\".split(\"e\")",
+   "datatype": "string",
+   "value": "h"
+  },
+  {
+   "expr": "\"hello\".replaceAll(\"l\",\"p\")",
+   "datatype": "string",
+   "value": "heppo"
+  },
+  {
+   "expr": "\"some12#$text\".matchAndReplaceAll(\"[^a-zA-Z]+\", \"-\")",
+   "datatype": "string",
+   "value": "some-text"
+  },
+  {
+   "expr": "\"hello\".indexOf(\"l\")",
+   "datatype": "string",
+   "value": "2.0"
+  },
+  {
+   "expr": "\"hello\".lastIndexOf(\"l\")",
+   "datatype": "string",
+   "value": "3.0"
+  },
+  {
+   "expr": "[\"hello\", \"world\"].size()",
+   "datatype": "string",
+   "value": "2.0"
+  },
+  {
+   "expr": "[\"hello\", \"world\", \"helios\"].filter(x, x.startsWith(\"hel\"))",
+   "datatype": "string",
+   "value": "hello"
+  },
+  {
+   "expr": "[\"hello\", \"world\", \"helios\"].all(x, x.contains(\"hel\"))",
+   "datatype": "string",
+   "value": "false"
+  },
+  {
+   "expr": "[\"hello\", \"world\", \"helios\"].exists(x, x.contains(\"hel\"))",
+   "datatype": "string",
+   "value": "true"
+  },
+  {
+   "expr": "[\"hello\", \"world\", \"helios\"].map(x, x.toUpper())",
+   "datatype": "string",
+   "value": "HELLO"
+  },
+  {
+   "expr": "stringToJson('[{\\\"hello\\\":\\\"world\\\"},{\\\"key\\\":\\\"value\\\"}]')",
+   "datatype": "string",
+   "value": "{hello=world}"
+  },
+  {
+   "expr": "jsonToString([\"hello\",\"world\",\"helios\"])",
+   "datatype": "string",
+   "value": "[\"hello\",\"world\",\"helios\"]"
+  },
+  {
+   "expr": "joinStrings(['hello','world','helios'], ' + ')",
+   "datatype": "string",
+   "value": "hello + world + helios"
+  },
+  {
+   "expr": "[[1,2],[\"a\",\"b\",\"c\"]].flatten()",
+   "datatype": "string",
+   "value": "1.0"
+  },
+  {
+   "expr": "sha256('hello')",
+   "datatype": "string",
+   "value": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+  },
+  {
+   "expr": "sha512('hello')",
+   "datatype": "string",
+   "value": "9b71d224bd62f3785d96d46ad3ea3d73319bfbc2890caadae2dff72519673ca72323c3d99ba5c11d7c7acc6e14b8c5da0c4663475c2e5c3adef46f73bcdec043"
+  },
+  {
+   "expr": "base64ToHex('Gis8Tw==')",
+   "datatype": "string",
+   "value": "1a2b3c4f"
+  },
+  {
+   "expr": "hexToBase64('1a2b3c4f')",
+   "datatype": "string",
+   "value": "Gis8Tw=="
+  },
+  {
+   "expr": "base64URLEncodedToHex('Gis8TV5v')",
+   "datatype": "string",
+   "value": "1a2b3c4d5e6f"
+  },
+  {
+   "expr": "hexToBase64URLEncoded('1a2b3c4d5e6f')",
+   "datatype": "string",
+   "value": "Gis8TV5v"
+  },
+  {
+   "expr": "has({ \"hello\": \"world\" }.hello)",
+   "datatype": "string",
+   "value": "true"
+  },
+  {
+   "expr": "has({ \"email.address\": \"abc@email.com\"}, \"email.address\")",
+   "datatype": "string",
+   "value": "true"
+  },
+  {
+   "expr": "jsonToString({\"hello\":\"world\"})",
+   "datatype": "string",
+   "value": "{\"hello\":\"world\"}"
+  },
+  {
+   "expr": "stringToJson(\"{\\\"hello\\\":\\\"world\\\"}\")",
+   "datatype": "string",
+   "value": "{hello=world}"
+  },
+  {
+   "expr": "jsonToFormURLEncoded({'hello':'world', 'key1':'value 1'}, true)",
+   "datatype": "string",
+   "value": "hello=world&key1=value+1"
+  },
+  {
+   "expr": "{\"hello\": \"world\"}.put(\"key1\", \"value1\")",
+   "datatype": "string",
+   "value": "{hello=world, key1=value1}"
+  },
+  {
+   "expr": "{\"hello\": \"world\"}.putAll({\"key1\": \"value1\", \"test\": true})",
+   "datatype": "string",
+   "value": "{hello=world, key1=value1, test=true}"
+  },
+  {
+   "expr": "{\"hello\": \"world\", \"key1\": \"value1\"}.remove(\"key1\")",
+   "datatype": "string",
+   "value": "{hello=world}"
+  },
+  {
+   "expr": "{\"hello\": \"world\", \"key1\": \"value1\", \"test\": true}.removeAll([\"key1\", \"test\"])",
+   "datatype": "string",
+   "value": "{hello=world}"
+  },
+  {
+   "expr": "timestamp(1629188698)",
+   "datatype": "string",
+   "value": "2021-08-17T08:24:58Z"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getDate()",
+   "datatype": "string",
+   "value": "17.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getDayOfMonth()",
+   "datatype": "string",
+   "value": "16.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getDayOfWeek()",
+   "datatype": "string",
+   "value": "2.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getDayOfYear()",
+   "datatype": "string",
+   "value": "228.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getMonth()",
+   "datatype": "string",
+   "value": "7.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getFullYear()",
+   "datatype": "string",
+   "value": "2021.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getHours()",
+   "datatype": "string",
+   "value": "8.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getMinutes()",
+   "datatype": "string",
+   "value": "24.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z').getSeconds()",
+   "datatype": "string",
+   "value": "58.0"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58.642Z').getMilliseconds()",
+   "datatype": "string",
+   "value": "642.0"
+  },
+  {
+   "expr": "int(timestamp('2021-08-17T08:24:58Z'))",
+   "datatype": "string",
+   "value": "1.629188698E9"
+  },
+  {
+   "expr": "timestamp('2021-08-17T08:24:58Z') + duration('3600s')",
+   "datatype": "string",
+   "value": "2021-08-17T09:24:58Z"
+  },
+  {
+   "expr": "formatTime(timestamp('2021-08-17T08:24:58Z'), 'Monday, 02-Jan-06 15:04:05 MST')",
+   "datatype": "string",
+   "value": "Tuesday, 17-Aug-21 08:24:58 UTC"
+  },
+  {
+   "expr": "encodeURI('test.html?name=Jürgen&car=audi')",
+   "datatype": "string",
+   "value": "test.html?name=J%C3%BCrgen&car=audi"
+  },
+  {
+   "expr": "decodeURI('test.html?name=J%C3%BCrgen&car=audi')",
+   "datatype": "string",
+   "value": "test.html?name=Jürgen&car=audi"
+  },
+  {
+   "expr": "decodeURIComponent('test.html%3Fname%3DJ%C3%BCrgen%26car%3Daudi')",
+   "datatype": "string",
+   "value": "test.html?name=Jürgen&car=audi"
+  },
+  {
+   "expr": "type(\"hello\")",
+   "datatype": "string",
+   "value": "string"
+  },
+  {
+   "expr": "bool(\"true\")",
+   "datatype": "string",
+   "value": "true"
+  },
+  {
+   "expr": "bool(\"FALSE\")",
+   "datatype": "string",
+   "value": "false"
+  },
+  {
+   "expr": "bytes(\"Hello\")",
+   "datatype": "string",
+   "value": "SGVsbG8="
+  },
+  {
+   "expr": "double(10)/4.0",
+   "datatype": "string",
+   "value": "2.5"
+  },
+  {
+   "expr": "double(\"3.14\")",
+   "datatype": "string",
+   "value": "3.14"
+  },
+  {
+   "expr": "int(10.0/4)",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:9: found no matching overload for '_/_' applied to '(double, int)'"
+  },
+  {
+   "expr": "int(3.14)",
+   "datatype": "string",
+   "value": "3.0"
+  },
+  {
+   "expr": "int(\"123\")",
+   "datatype": "string",
+   "value": "123.0"
+  },
+  {
+   "expr": "user.getCustomValues(\"car\")",
+   "datatype": "string[]",
+   "value": [
+    "Ford Mustang Mach-E",
+    "Maruti Suzuki 800"
+   ]
+  },
+  {
+   "expr": "idsuser.getValues(\"userRoles\")",
+   "datatype": "string[]",
+   "value": [
+    "marketing",
+    "helpdesk"
+   ]
+  },
+  {
+   "expr": "\"hello\".split(\"e\")",
+   "datatype": "string[]",
+   "value": [
+    "h",
+    "llo"
+   ]
+  },
+  {
+   "expr": "[\"hello\", \"world\", \"helios\"].filter(x, x.startsWith(\"hel\"))",
+   "datatype": "string[]",
+   "value": [
+    "hello",
+    "helios"
+   ]
+  },
+  {
+   "expr": "[\"hello\", \"world\", \"helios\"].map(x, x.toUpper())",
+   "datatype": "string[]",
+   "value": [
+    "HELLO",
+    "WORLD",
+    "HELIOS"
+   ]
+  },
+  {
+   "expr": "[[1,2],[\"a\",\"b\",\"c\"]].flatten()",
+   "datatype": "string[]",
+   "value": [
+    "1.0",
+    "2.0",
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "expr": "stringToJson('[\"a\",\"b\"]')",
+   "datatype": "string[]",
+   "value": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "expr": "\"hello\".size()",
+   "datatype": "integer",
+   "value": 5
+  },
+  {
+   "expr": "\"hello\".indexOf(\"l\")",
+   "datatype": "integer",
+   "value": 2
+  },
+  {
+   "expr": "int(\"123\")",
+   "datatype": "integer",
+   "value": 123
+  },
+  {
+   "expr": "int(3.14)",
+   "datatype": "integer",
+   "value": 3
+  },
+  {
+   "expr": "uint(3.14)",
+   "datatype": "integer",
+   "value": 3
+  },
+  {
+   "expr": "uint(\"123\")",
+   "datatype": "integer",
+   "value": 123
+  },
+  {
+   "expr": "int(timestamp(\"2021-08-17T08:24:58Z\"))",
+   "datatype": "integer",
+   "value": 1629188698
+  },
+  {
+   "expr": "[1,2,3].map(x, x * 2)",
+   "datatype": "integer[]",
+   "value": [
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "expr": "\"helloworld\".contains(\"hello\")",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "has(user.nickName)",
+   "datatype": "boolean",
+   "value": false
+  },
+  {
+   "expr": "\"a\" in [\"a\",\"b\"]",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "string(1234)",
+   "datatype": "string",
+   "value": "1234"
+  },
+  {
+   "expr": "string(true)",
+   "datatype": "string",
+   "value": "true"
+  },
+  {
+   "expr": "string(b'hello')",
+   "datatype": "string",
+   "value": "hello"
+  },
+  {
+   "expr": "string(duration('1m100ms'))",
+   "datatype": "string",
+   "value": "60.1s"
+  },
+  {
+   "expr": "type(1)",
+   "datatype": "string",
+   "value": "int"
+  },
+  {
+   "expr": "type([1])",
+   "datatype": "string",
+   "value": "list"
+  },
+  {
+   "expr": "type({\"a\":1})",
+   "datatype": "string",
+   "value": "map"
+  },
+  {
+   "expr": "type(user)",
+   "datatype": "string",
+   "value": "map"
+  },
+  {
+   "expr": "type(idsuser.userRoles)",
+   "datatype": "string",
+   "value": "list"
+  },
+  {
+   "expr": "user.nickName",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "no such key: nickName"
+  },
+  {
+   "expr": "user.getCustomValue(\"nope\")",
+   "datatype": "string",
+   "value": ""
+  },
+  {
+   "expr": "idsuser.getValue(\"nope\")",
+   "datatype": "string",
+   "value": ""
+  },
+  {
+   "expr": "idsuser.nope[0]",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "no such key: nope"
+  },
+  {
+   "expr": "ctx.currentValue",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "no such key: currentValue"
+  },
+  {
+   "expr": "\"Hello\".lowerAscii()",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:19: undeclared reference to 'lowerAscii' (in container '')"
+  },
+  {
+   "expr": "\"a-b\".replace(\"-\", \"_\")",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:14: undeclared reference to 'replace' (in container '')"
+  },
+  {
+   "expr": "\" x \".trim()",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:11: undeclared reference to 'trim' (in container '')"
+  },
+  {
+   "expr": "idsuser.get(\"displayName\")",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "No such function in 'genericContext' - get, overload -"
+  },
+  {
+   "expr": "groupIds",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:1: undeclared reference to 'groupIds' (in container '')"
+  },
+  {
+   "expr": "user.displayName",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "no such key: displayName"
+  },
+  {
+   "expr": "\"hello\".startsWith(\"he\")",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "user.emails[0].value.split(\"@\")[1]",
+   "datatype": "string",
+   "value": "jke.com"
+  },
+  {
+   "expr": "user[\"urn:ietf:params:scim:schemas:extension:ibm:2.0:User\"].realm",
+   "datatype": "string",
+   "value": "jke.samlfed.com"
+  },
+  {
+   "expr": "user.name.givenName.substring(0,1) + user.name.familyName",
+   "datatype": "string",
+   "value": "JHill"
+  },
+  {
+   "expr": "size(\"abc\")",
+   "datatype": "integer",
+   "value": 3
+  },
+  {
+   "expr": "\"abc\".charAt(0)",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:13: undeclared reference to 'charAt' (in container '')"
+  },
+  {
+   "expr": "1 / 0",
+   "datatype": "integer",
+   "errorCode": "CSIBE2754E",
+   "detail": "division by zero"
+  },
+  {
+   "expr": "\"x\" + 1",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:5: found no matching overload for '_+_' applied to '(string, int)'"
+  },
+  {
+   "expr": "user.name.givenName == \"Jessica\" ? \"J\" : \"other\"",
+   "datatype": "string",
+   "value": "J"
+  },
+  {
+   "expr": "debug(\"jessica@jke.com\".split(\"@\")[1], \"The email domain is $value\")",
+   "datatype": "string",
+   "value": "jke.com"
+  },
+  {
+   "expr": "hmacSha1(\"hello\",\"key\")",
+   "datatype": "string",
+   "value": "b34ceac4516ff23a143e61d79d0fa7a4fbe5f266"
+  },
+  {
+   "expr": "encodeURIComponent(\"a b&c\")",
+   "datatype": "string",
+   "value": "a%20b%26c"
+  },
+  {
+   "expr": "ctx.currentValue.toUpper()",
+   "datatype": "string",
+   "currentValue": "abc",
+   "value": "ABC"
+  },
+  {
+   "expr": "type(ctx)",
+   "datatype": "string",
+   "value": "map"
+  },
+  {
+   "expr": "ctx.map(k,k)",
+   "datatype": "string[]",
+   "currentValue": "abc",
+   "value": [
+    "currentValue"
+   ]
+  },
+  {
+   "expr": "[1,2,3].map(x, x*2)",
+   "datatype": "string[]",
+   "value": [
+    "2.0",
+    "4.0",
+    "6.0"
+   ]
+  },
+  {
+   "expr": "2.5",
+   "datatype": "string",
+   "value": "2.5"
+  },
+  {
+   "expr": "2.0",
+   "datatype": "string",
+   "value": "2.0"
+  },
+  {
+   "expr": "[1,2].size()",
+   "datatype": "string",
+   "value": "2.0"
+  },
+  {
+   "expr": "1 == 1.0",
+   "datatype": "boolean",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:3: found no matching overload for '_==_' applied to '(int, double)'"
+  },
+  {
+   "expr": "\"A,B\".split(\",\")[5]",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "index out of bounds: 5"
+  },
+  {
+   "expr": "{\"a\":1}.b",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "no such key: b"
+  },
+  {
+   "expr": "user.name.middleName",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "no such key: middleName"
+  },
+  {
+   "expr": "has(user.name.middleName)",
+   "datatype": "boolean",
+   "value": false
+  },
+  {
+   "expr": "user.getManager()",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "Unable to retrieve the manager."
+  },
+  {
+   "expr": "user.emails.exists(e, e.type == \"work\")",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "\"true\"",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "\"yes\"",
+   "datatype": "boolean",
+   "value": false
+  },
+  {
+   "expr": "\"12\"",
+   "datatype": "integer",
+   "value": 12
+  },
+  {
+   "expr": "\"abc\"",
+   "datatype": "integer",
+   "errorCode": "CSIBE2760E",
+   "detail": ""
+  },
+  {
+   "expr": "[\"a\",\"b\"]",
+   "datatype": "string",
+   "value": "a"
+  },
+  {
+   "expr": "\"a\"",
+   "datatype": "string[]",
+   "value": [
+    "a"
+   ]
+  },
+  {
+   "expr": "null",
+   "datatype": "string",
+   "errorCode": "CSIBE2742E",
+   "detail": ""
+  },
+  {
+   "expr": "\"\"",
+   "datatype": "string",
+   "value": ""
+  },
+  {
+   "expr": "[]",
+   "datatype": "string[]",
+   "value": []
+  },
+  {
+   "expr": "\"abc\".matches(\"^a\")",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "user.name.givenName +",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:22: Syntax error: mismatched input '<EOF>' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER}"
+  },
+  {
+   "expr": "foo(1)",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:4: undeclared reference to 'foo' (in container '')"
+  },
+  {
+   "expr": "\"Hello\".toUpper",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:8: type 'string' does not support field selection"
+  },
+  {
+   "expr": "3 % 2",
+   "datatype": "integer",
+   "value": 1
+  },
+  {
+   "expr": "-7 / 2",
+   "datatype": "integer",
+   "value": -3
+  },
+  {
+   "expr": "\"é\".size()",
+   "datatype": "integer",
+   "value": 1
+  },
+  {
+   "expr": "\"hello\".base64URLEncode()",
+   "datatype": "string",
+   "value": "aGVsbG8"
+  },
+  {
+   "expr": "\"hi?\".base64URLEncode()",
+   "datatype": "string",
+   "value": "aGk_"
+  },
+  {
+   "expr": "\"hello\".base64Encode().base64Decode()",
+   "datatype": "string",
+   "value": "hello"
+  },
+  {
+   "expr": "bool(\"yes\")",
+   "datatype": "boolean",
+   "errorCode": "CSIBE2754E",
+   "detail": "type conversion error from 'string' to 'bool'"
+  },
+  {
+   "expr": "bool(\"True\")",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "\"abc\".split(\"\")",
+   "datatype": "string[]",
+   "value": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "expr": "uint(3)",
+   "datatype": "string",
+   "value": "3.0"
+  },
+  {
+   "expr": "string(2.0)",
+   "datatype": "string",
+   "value": "2"
+  },
+  {
+   "expr": "string(2.5)",
+   "datatype": "string",
+   "value": "2.5"
+  },
+  {
+   "expr": "\"a\" < \"b\"",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "[1,2] + [3]",
+   "datatype": "string[]",
+   "value": [
+    "1.0",
+    "2.0",
+    "3.0"
+   ]
+  },
+  {
+   "expr": "{\"a\":1}.size()",
+   "datatype": "integer",
+   "value": 1
+  },
+  {
+   "expr": "\"x\" * 2",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:5: found no matching overload for '_*_' applied to '(string, int)'"
+  },
+  {
+   "expr": "\"hello\".substring(2)",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:18: found no matching overload for 'substring' applied to 'string.(int)'"
+  },
+  {
+   "expr": "timestamp(\"bad\")",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "invalid RFC 3339 timestamp \"bad\""
+  },
+  {
+   "expr": "duration(\"1h\")",
+   "datatype": "string",
+   "value": "3.6E12"
+  },
+  {
+   "expr": "string(duration(\"90m\"))",
+   "datatype": "string",
+   "value": "5400s"
+  },
+  {
+   "expr": "int(\"abc\")",
+   "datatype": "integer",
+   "errorCode": "CSIBE2754E",
+   "detail": "type conversion error from 'string' to 'int'"
+  },
+  {
+   "expr": "user.emails[0]",
+   "datatype": "string",
+   "value": "{type=work, value=jessica@jke.com}"
+  },
+  {
+   "expr": "true",
+   "datatype": "integer",
+   "value": true
+  },
+  {
+   "expr": "5",
+   "datatype": "boolean",
+   "value": 5
+  },
+  {
+   "expr": "1",
+   "datatype": "boolean",
+   "value": 1
+  },
+  {
+   "expr": "2.7",
+   "datatype": "integer",
+   "value": 2.7
+  },
+  {
+   "expr": "user.emails",
+   "datatype": "string",
+   "value": "{type=work, value=jessica@jke.com}"
+  },
+  {
+   "expr": "user.emails",
+   "datatype": "string[]",
+   "value": [
+    "{type=work, value=jessica@jke.com}"
+   ]
+  },
+  {
+   "expr": "{\"a\": [1, \"b\"]}",
+   "datatype": "string",
+   "value": "{a=[1.0, b]}"
+  },
+  {
+   "expr": "timestamp(\"2021-08-17T08:24:58Z\")",
+   "datatype": "string",
+   "value": "2021-08-17T08:24:58Z"
+  },
+  {
+   "expr": "duration(\"3600s\") > duration(\"1m\")",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "\"A\" == \"a\".toUpper() && !false",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "[1,2,3][1]",
+   "datatype": "integer",
+   "value": 2
+  },
+  {
+   "expr": "{\"k\": \"v\"}[\"k\"]",
+   "datatype": "string",
+   "value": "v"
+  },
+  {
+   "expr": "\"abc\".indexOf(\"z\")",
+   "datatype": "integer",
+   "value": -1
+  },
+  {
+   "expr": "\"Jessica\" in user.name",
+   "datatype": "boolean",
+   "value": false
+  },
+  {
+   "expr": "\"givenName\" in user.name",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "user.getCustomValues(\"nope\")",
+   "datatype": "string[]",
+   "value": []
+  },
+  {
+   "expr": "idsuser.getValues(\"nope\")",
+   "datatype": "string[]",
+   "errorCode": "CSIBE2742E",
+   "detail": ""
+  },
+  {
+   "expr": "jsonToString(user.name)",
+   "datatype": "string",
+   "value": "{\"familyName\":\"Hill\",\"formatted\":\"Jessica Hill\",\"givenName\":\"Jessica\"}"
+  },
+  {
+   "expr": "formatTime(timestamp(\"2021-08-17T08:24:58Z\"), \"2006-01-02\")",
+   "datatype": "string",
+   "value": "2021-08-17"
+  },
+  {
+   "expr": "formatTime(timestamp(\"2021-08-17T15:04:05Z\"), \"Jan 2, 2006 at 3:04pm (MST)\")",
+   "datatype": "string",
+   "value": "Aug 17, 2021 at 3:04pm (UTC)"
+  },
+  {
+   "expr": "formatTime(timestamp(\"2021-08-17T08:24:58.642Z\"), \"15:04:05.000 Mon January\")",
+   "datatype": "string",
+   "value": "08:24:58.642 Tue August"
+  },
+  {
+   "expr": "\"%41\".decodeURIComponent()",
+   "datatype": "string",
+   "errorCode": "CSIBE2754E",
+   "detail": "ERROR: <input>:1:25: found no matching overload for 'decodeURIComponent' applied to 'string.()'"
+  },
+  {
+   "expr": "sha256(\"\")",
+   "datatype": "string",
+   "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "expr": "dyn(1) == 1.0",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "[1, \"a\"]",
+   "datatype": "string[]",
+   "value": [
+    "1.0",
+    "a"
+   ]
+  },
+  {
+   "expr": "\"a,b,,c\".split(\",\").filter(x, x != \"\")",
+   "datatype": "string[]",
+   "value": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "expr": "null == null",
+   "datatype": "boolean",
+   "value": true
+  },
+  {
+   "expr": "has(user.emails[0].primary)",
+   "datatype": "boolean",
+   "value": false
+  },
+  {
+   "expr": "\"ab\".matches(\"[\")",
+   "datatype": "boolean",
+   "errorCode": "CSIBE2754E",
+   "detail": "error parsing regexp: missing closing ]: `[`"
+  },
+  {
+   "expr": "ctx.currentValue",
+   "datatype": "string",
+   "currentValue": "abc",
+   "value": "abc"
+  },
+  {
+   "expr": "type(ctx)",
+   "datatype": "string",
+   "currentValue": "abc",
+   "value": "map"
+  }
+ ]
+}
