@@ -15,6 +15,7 @@ import { DIRECTORY_101 } from "@/lib/learning/content-directory";
 import { HELPDESK_101 } from "@/lib/learning/content-helpdesk";
 import { HAR_101 } from "@/lib/learning/content-har";
 import { NHI_101 } from "@/lib/learning/content-nhi";
+import { CHANGE_101 } from "@/lib/learning/content-change";
 
 const DOCS = "https://docs.verify.ibm.com/verify";
 const SAAS_DOCS = "https://www.ibm.com/docs/en/security-verify";
@@ -407,6 +408,7 @@ export const LEARNING_PATHS: LearningPath[] = [
   HELPDESK_101,
   HAR_101,
   NHI_101,
+  CHANGE_101,
   { id: "mfa-passwordless", title: "MFA & Passwordless", audience: "Admins rolling out MFA", summary: "Factors, access policies and passkeys.", status: "planned", items: [] },
   { id: "helpdesk-ops", title: "Helpdesk & Operations", audience: "Support teams", summary: "Lockouts, lost devices, and reading the event log.", status: "planned", items: [] },
   { id: "developer-integrations", title: "Developer Integrations", audience: "App developers", summary: "SDKs, APIs and the MCP server.", status: "planned", items: [] },

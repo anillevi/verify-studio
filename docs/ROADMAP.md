@@ -311,6 +311,16 @@ Original plan:
 - **Not verified:** the `/ui/admin/...` deep links and console menu paths; the takeover set is our reading of IBM's descriptions, not an IBM classification.
 - **Carried forward:** page past 1000 API clients; secret-age and last-used checks (no documented field found); policy-content rules (MFA strength per app); a per-rule "explain" overlay; split `rules.ts` (359 lines) by pillar if it grows.
 
+**4.2 status ✅ (branch `feat/phase4-sync`):**
+- **Rewrite:** `src/lib/verify-sync.ts` (571 lines), the 520-line snapshot route with hard-coded demo snapshots, and the 841-line component are replaced by `src/lib/sync/` (`types` with a Zod file schema, `canonical`, `diff`) and `src/lib/server/sync/` (`capture`, `promote`), with four routes (`snapshot`, `plan`, `apply`, `audit`) plus `practice`. The UI is a shell with a state hook, context and panes.
+- **File format:** `verify-studio.snapshot` v2. Application entries are documented `ApplicationRequestBean` bodies built by the same `recordToRequest` the hub's Edit uses, minus tenant-specific keys (`owners`, `identitySources`, `apiAccessClients`, `authPolicy`, OIDC `clientId`/`clientSecret`). The fingerprint hashes configuration only, so capture time doesn't change it.
+- **Gates:** plans are single use and expire after 5 minutes; apply re-captures the target and refuses on a fingerprint change (`VS_SYNC_STALE_PLAN`), refuses unaccepted weaker steps (`VS_SYNC_WEAKER_UNACCEPTED`), needs the tenant's name typed (`VS_SYNC_CONFIRM_TARGET`), never deletes, and stops at the first failure. Updates keep the target's tenant-specific values because PUT replaces the whole application (docs: `updateapplication`).
+- **Live check (read-only):** a snapshot of the test tenant has 4 apps, 1000 API clients, 18 policies and 61 attributes, with no id or secret keys inside; planning the tenant against its own snapshot gives 0 steps (the canonical form is stable); apply is refused by Safe Mode.
+- **Course "Change management" (`change-management`):** `m-promote-first-app`, `lab-sync-ropc`, `lab-sync-hotfix`, `quiz-change`, on new scenarios `promotion-drift` and `prod-hotfix`. Checks require the change to go through Verify Sync (audit) and fail a blind copy.
+- **Sources:** Verify `createapplication`, `updateapplication` (manageAppAccessAdmin), `createapiclient`/`updateapiclient` (APIClientConfig; clientName and entitlements required; 204), `getapiclients` (pagination), `listaccesspolicies`; RFC 9700 §2.4.
+- **Not verified:** whether `GET /v1.0/attributes` output can be written back; writing access policies (`/v5.0/policyvault`) is not attempted. Application entitlements (who can sign in) aren't in the file because they hold tenant-specific group and user ids.
+- **Carried forward:** promote access policies and attributes once their write APIs are checked; map group names to ids for entitlements; a Stage step with history per environment; read the snapshot straight from a git repo; more than 100 applications.
+
 ### Phase 5 — Experience & logic
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|

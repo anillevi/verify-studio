@@ -30,6 +30,7 @@ function pathQuery(itemId: string) {
   if (["lab-vishing-drills", "lab-passkey-stolen", "quiz-helpdesk"].includes(itemId)) return "?path=helpdesk-rescue";
   if (itemId.startsWith("lab-har-") || itemId === "quiz-har") return "?path=har-reading";
   if (itemId === "lab-nhi-ci-client" || itemId === "quiz-nhi") return "?path=nhi-hygiene";
+  if (itemId.includes("sync") || itemId === "m-promote-first-app" || itemId === "quiz-change") return "?path=change-management";
   if (GOVERNANCE_ITEMS.includes(itemId)) return "?path=governance-security";
   return SSO_ITEMS.includes(itemId) ? "?path=sso-engineer" : "";
 }
@@ -434,4 +435,66 @@ test("posture: rules tab lists every rule with version and result; client entitl
   await expect(page.getByTestId("rule-OIDC-002")).toContainText("v2");
   await radixTab(page, "API clients");
   await expect(page.getByTestId("posture-api-clients")).toContainText("not in IBM's table");
+});
+
+async function syncPlan(page: Page) {
+  await page.goto("/sync");
+  await page.getByTestId("sync-load-practice").click();
+  await expect(page.getByTestId("sync-source-loaded")).toContainText("Acme Dev");
+  await page.getByTestId("sync-build-plan").click();
+  await expect(page.getByTestId("sync-summary")).toBeVisible();
+}
+
+async function syncApply(page: Page) {
+  await page.getByTestId("sync-confirm-target").fill("Practice Tenant");
+  await page.getByTestId("sync-apply-button").click();
+}
+
+test("mission: promote a new app Dev → Prod with a host mapping", async ({ page }) => {
+  await openItem(page, "m-promote-first-app");
+  await page.goto("/sync");
+  const download = page.waitForEvent("download");
+  await page.getByTestId("sync-export").click();
+  expect((await download).suggestedFilename()).toMatch(/\.snapshot\.json$/);
+  await syncPlan(page);
+  await expect(page.getByTestId("sync-step-applications:Orders Portal")).toHaveAttribute("data-action", "create");
+  // Pre-selection leaves out every weaker step.
+  await expect(page.getByTestId("sync-select-applications:Invoice Viewer")).not.toBeChecked();
+  await page.getByTestId("sync-select-apiClients:Nightly Report Job").uncheck().catch(() => undefined);
+  await syncApply(page);
+  await expect(page.getByTestId("sync-result-applications:Orders Portal")).toContainText("applied");
+  await expect(page.getByTestId("sync-audit")).toContainText("POST /v1.0/applications");
+  await expectCheck(page, "m-promote-first-app", true);
+});
+
+test("lab: ROPC shortcut stays in Dev; weaker steps need explicit acceptance", async ({ page }) => {
+  await openItem(page, "lab-sync-ropc");
+  await syncPlan(page);
+  const inv = page.getByTestId("sync-step-applications:Invoice Viewer");
+  await expect(inv).toHaveAttribute("data-weaker", "true");
+  await expect(inv).toContainText("grantTypes.ropc");
+  await page.getByTestId("sync-select-apiClients:Nightly Report Job").check();
+  await page.getByTestId("sync-confirm-target").fill("Practice Tenant");
+  await expect(page.getByTestId("sync-apply-button")).toBeDisabled(); // weaker step not yet accepted
+  await page.getByTestId("sync-accept-apiClients:Nightly Report Job").check();
+  await page.getByTestId("sync-apply-button").click();
+  await expect(page.getByTestId("sync-result-apiClients:Nightly Report Job")).toContainText("applied");
+  await expectCheck(page, "lab-sync-ropc", true);
+});
+
+test("lab: prod hotfix — plan shows the URI that would be lost; a stale plan is refused", async ({ page, request }) => {
+  await openItem(page, "lab-sync-hotfix");
+  await syncPlan(page);
+  await expect(page.getByTestId("sync-step-applications:Invoice Viewer")).toContainText("callback-v2");
+  // Change the target behind the plan's back: apply must refuse.
+  await request.post("/api/verify/applications/app-sync-invoice/edit", {
+    data: { demoMode: true, edit: { kind: "redirectUris", redirectUris: ["https://portal.acme.example/invoices/callback", "https://portal.acme.example/invoices/callback-v2", "https://portal.acme.example/x"] } },
+    headers: { Origin: "http://127.0.0.1:10100" },
+  });
+  await syncApply(page);
+  await expect(page.getByTestId("sync-error")).toContainText("VS_SYNC_STALE_PLAN");
+  await page.getByTestId("sync-build-plan").click();
+  await syncApply(page);
+  await expect(page.getByTestId("sync-result-applications:Orders Portal")).toContainText("applied");
+  await expectCheck(page, "lab-sync-hotfix", true);
 });
