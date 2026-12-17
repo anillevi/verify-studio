@@ -21,7 +21,7 @@ export function DirectoryGroupsTab() {
           <GuidedCallout title="Reading group memberships">
             Click any hydrated member pill below to jump straight to that user&apos;s 360° profile.
             In IBM Verify OIDC/SAML apps, group names are commonly emitted via the{" "}
-            <code className="font-mono">groupIds</code> claim or filtered in CELx Playground.
+            <code className="font-mono">groupIds</code> claim or filtered in the Attribute Function Playground.
           </GuidedCallout>
           {groups.length === 0 ? (
             <Card>

@@ -10,7 +10,7 @@ export interface ConceptEntry {
     | "MFA"
     | "Security"
     | "Governance"
-    | "CELx"
+    | "Attribute functions"
     | "Flows"
     | "Branding"
     | "MCP"
@@ -441,28 +441,78 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
       "IBM Verify's FIDO2 Relying Party policy (allowBackupEligible) controls whether synced passkeys are permitted for high-assurance logins.",
   },
 
-  // --- CELX PLAYGROUND ---
-  celx_idsuser: {
-    id: "celx_idsuser",
-    term: "idsuser.get() Helper",
-    category: "CELx",
+  // --- ATTRIBUTE FUNCTIONS (verified on a live tenant's preview, 2026-12-17) ---
+  attrfn_language: {
+    id: "attrfn_language",
+    term: "Attribute function",
+    category: "Attribute functions",
     whatItIs:
-      "An IBM Verify CELx helper that reads an attribute from the authenticating user's Cloud Directory profile by name.",
+      "A one-line expression that computes an attribute's value. The language is Google's CEL with IBM extensions (string, list, map, JSON, time, HTTP and user functions).",
     whyItMatters:
-      "Provides a clean, safe way to pull email, department, or custom attributes into OIDC custom claims, SAML assertions, and adaptive access rules.",
+      "Custom SSO claims are attributes. A function that uses something the language doesn't have (replace, join, lowerAscii) fails on every sign-in and the claim is just missing.",
     inVerify:
-      "Used inside Attribute Functions and OIDC/SAML custom claim rules; always guard with has() or .contains() when attributes may be empty.",
+      "Directory → Attributes → Add attribute → Advanced → Custom rule. IBM's 'Attribute functions' page lists every function; the playground's catalogue follows it.",
   },
-  celx_list_macros: {
-    id: "celx_list_macros",
-    term: "CELx List Macros (.filter, .map, .exists)",
-    category: "CELx",
+  attrfn_datatype: {
+    id: "attrfn_datatype",
+    term: "Attribute datatype",
+    category: "Attribute functions",
     whatItIs:
-      "Functional comprehension macros in Common Expression Language for filtering, transforming, or testing arrays like groupIds without loops.",
+      "How the tenant stores the result: string, string[], integer, integer[] or boolean. The expression's own type is converted to it.",
     whyItMatters:
-      "Enterprise users often belong to 50+ groups, which bloats JWT headers. Using groupIds.filter(g, g.startsWith('APP_')) emits only the roles an app actually needs.",
+      "The conversion surprises people: a number in a string attribute becomes \"2.0\", a list keeps only its first item, and a string that isn't a number in an integer attribute fails (CSIBE2760E).",
     inVerify:
-      "Evaluated live inside CELx Playground's zero-eval AST engine across real Cloud Directory user personas.",
+      "Pick the datatype the app expects, and convert in the expression (string(), int()) rather than relying on the tenant.",
+  },
+  attrfn_has: {
+    id: "attrfn_has",
+    term: "has() and missing fields",
+    category: "Attribute functions",
+    whatItIs:
+      "has(user.groups) is true when the field is set. A SCIM field that isn't set is absent, and reading it fails with 'no such key'.",
+    whyItMatters:
+      "Most claim bugs only hit the users with the least data: new hires, contractors, service accounts. One failing user means one broken sign-in.",
+    inVerify:
+      "Guard optional fields: has(user.groups) ? user.groups.map(g, g.displayName) : []. Always test with a user who is missing the field.",
+  },
+  attrfn_types: {
+    id: "attrfn_types",
+    term: "Strict types (int, double, string)",
+    category: "Attribute functions",
+    whatItIs:
+      "CEL doesn't convert types for you: 1 == 1.0 and \"x\" + 1 are errors ('no matching overload').",
+    whyItMatters: "An expression that looks fine can fail the moment it meets a number. The error names the operator that has no overload.",
+    inVerify: "Convert explicitly: string(n), int(s), double(i). The playground shows the type of every value.",
+  },
+  attrfn_idsuser: {
+    id: "attrfn_idsuser",
+    term: "user and idsuser",
+    category: "Attribute functions",
+    whatItIs:
+      "user is the SCIM user (name.givenName, emails[0].value, the enterprise extension). idsuser is a map from attribute name to a list of strings, from the identity source.",
+    whyItMatters:
+      "They look alike but aren't: idsuser.email is a list, so you need idsuser.email[0]. There is no idsuser.get().",
+    inVerify: "Use user for Cloud Directory data. Use idsuser for values that came from an external identity source at sign-in.",
+  },
+  attrfn_macros: {
+    id: "attrfn_macros",
+    term: "List macros (filter, map, exists, all)",
+    category: "Attribute functions",
+    whatItIs: "CEL's way to loop: list.filter(x, cond), list.map(x, expr), list.exists(x, cond), list.all(x, cond), list.exists_one(x, cond).",
+    whyItMatters:
+      "Sending only the groups an app needs keeps tokens small. user.groups.filter(g, g.displayName.startsWith(\"APP_\")).map(g, g.displayName) does it in one line.",
+    inVerify: "groups are objects in SCIM (value, displayName), so map to g.displayName first.",
+  },
+  attrfn_preview: {
+    id: "attrfn_preview",
+    term: "Attribute preview",
+    category: "Attribute functions",
+    whatItIs:
+      "POST /v1.0/attributequery/preview computes an attribute for a user (by uid or a user you pass) and returns the value or the error. It stores nothing.",
+    whyItMatters:
+      "It's the tenant's own answer, so it settles any doubt about the language. But the function really runs: an HTTP call or updateUser in it would happen.",
+    inVerify:
+      "Verify Studio previews on live tenants only for expressions with pure functions, and audits every attempt. The API marks the endpoint deprecated.",
   },
 
   // --- FLOW LINTER ---

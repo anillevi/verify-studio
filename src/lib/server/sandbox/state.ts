@@ -8,6 +8,7 @@ import { INITIAL_DEMO_APPS } from "@/lib/server/demo-crypto";
 import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps";
 import { seedHotfixProd, seedPromotionProd } from "@/lib/server/sandbox/sync-lab";
 import { defaultFlows, loginFlow, regFlow } from "@/lib/server/sandbox/flow-lab";
+import { defaultAttributeFunctions, deptAttr, rolesAttr } from "@/lib/server/sandbox/attrfn-lab";
 export {
   CRM_APP_ID,
   EXPENSE_APP_ID,
@@ -107,6 +108,9 @@ export interface SandboxState {
   sync: { audit: import("@/lib/server/sync/promote").SyncAuditEntry[]; exports: number };
   /** Flow designer models (flow-lab.ts) and which ones the learner linted in Flow Linter. */
   flows: import("@/lib/server/sandbox/flow-lab").SandboxFlowModel[];
+  /** Custom attributes with functions (attribute-function labs). */
+  attributes: import("@/lib/server/sandbox/attrfn-lab").SandboxAttribute[];
+  attrFn: { saves: number; previews: number };
   flowLint: { linted: string[] };
 }
 
@@ -129,7 +133,9 @@ export type SandboxScenarioId =
   | "promotion-drift"
   | "prod-hotfix"
   | "flow-publish-blocked"
-  | "flow-open-redirect";
+  | "flow-open-redirect"
+  | "attrfn-claim-mapping"
+  | "attrfn-missing-values";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -253,6 +259,18 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     title: "Partner login: security review",
     summary: "The 'Partner login' draft is ready for review before it goes live.",
     injectedProblem: "The redirect target comes from the request, and a debug call posts the whole context to webhook.site.",
+  },
+  {
+    id: "attrfn-claim-mapping",
+    title: "The HR portal gets no department",
+    summary: "Users sign in to the HR portal, but its 'dept' claim is always missing.",
+    injectedProblem: "'department_code' calls replace(), which Verify's function language doesn't have, so every evaluation fails.",
+  },
+  {
+    id: "attrfn-missing-values",
+    title: "CRM roles fail for some users",
+    summary: "Some users can't sign in to the CRM: their roles claim can't be computed.",
+    injectedProblem: "'app_roles' reads user.groups without has(), so users with no groups fail with 'no such key'.",
   },
 ];
 
@@ -381,6 +399,29 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     sync: { audit: [], exports: 0 },
     flows: defaultFlows(),
     flowLint: { linted: [] },
+    attributes: defaultAttributeFunctions(),
+    attrFn: { saves: 0, previews: 0 },
+  };
+}
+
+/** A new hire with no groups yet: Verify omits the groups attribute entirely. */
+export const NEW_HIRE_ID = "demo-u-sam";
+function newHire(s: SandboxState) {
+  const base = s.directory.users.find((u) => u.id === "demo-u-priya") ?? s.directory.users[0];
+  return {
+    ...clone(base),
+    id: NEW_HIRE_ID,
+    userName: "sam.okafor@acme-corp.com",
+    displayName: "Sam Okafor",
+    givenName: "Sam",
+    familyName: "Okafor",
+    email: "sam.okafor@acme-corp.com",
+    emails: [{ value: "sam.okafor@acme-corp.com", type: "work", primary: true }],
+    title: "Sales Associate (starts Monday)",
+    department: "Enterprise Sales",
+    locked: false,
+    pwdAccountLockedTime: undefined,
+    groups: [],
   };
 }
 
@@ -451,6 +492,15 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "flow-open-redirect":
       s.flows = [regFlow(false), loginFlow(true)];
+      break;
+    case "attrfn-claim-mapping":
+      s.attributes = [deptAttr(true), rolesAttr(false)];
+      break;
+    case "attrfn-missing-values":
+      s.attributes = [deptAttr(false), rolesAttr(true)];
+      unlockMarcus(s);
+      removeLostPhone(s);
+      s.directory.users.push(newHire(s));
       break;
     case "har-casebook":
     case "token-debugging":
