@@ -1,15 +1,15 @@
-import { getSandboxState } from "@/lib/server/sandbox/state";
 import { listPublicTenants, getTenantWithSecret } from "@/lib/server/tenant-store";
 import { fetchOidcDiscovery, verifyApiRequest } from "@/lib/server/verify-client";
 import {
   DEMO_DIRECTORY_ATTRIBUTES,
   DEMO_DISCOVERY_DOC,
-  DEMO_TENANT_URL,
   buildDemoAuditEvents,
   getDemoApplications,
 } from "@/lib/server/demo-crypto";
 import { inspectTokenOrSaml } from "@/lib/server/xray-inspector";
-import { runPostureAudit, type AuditedAppRecord } from "@/lib/posture-auditor";
+import { runPosture } from "@/lib/posture/engine";
+import { collectPostureInput } from "@/lib/server/posture-collect";
+import { getSandboxTenant } from "@/lib/server/sandbox/tenant";
 
 export interface McpToolDefinition {
   name: string;
@@ -357,175 +357,39 @@ export async function executeMcpTool(
       if (!tenantId) {
         return { result: { error: "Missing required argument: tenantId" }, isError: true };
       }
-      if (isDemo) {
-        const report = runPostureAudit({
-          tenantLabel: "Demo Tenant (demo.verify.ibm.com)",
-          tenantUrl: DEMO_TENANT_URL,
-          environment: "Dev",
-          isDemo: true,
-          apps: getDemoApplications().map((a) => ({
-            id: a.id,
-            name: a.name,
-            protocol: a.protocol,
-            enabled: a.applicationState ?? true,
-            clientId: a.clientId,
-            requirePkce: a.requirePkce,
-            grantTypes: a.grantTypes ?? [],
-            redirectUris: a.redirectUris ?? [],
-          })),
-          apiClients: getSandboxState().apiClients.map((c) => ({
-            id: c.id,
-            clientName: c.clientName,
-            enabled: c.enabled,
-            entitlements: c.entitlements,
-            ipFilterCount: c.ipFilters.length,
-          })),
-          accessPoliciesCount: 2,
-          accessPoliciesAccessible: true,
-          recentEventsTotal: 28,
-          recentEventsFailures: 4,
-          eventsAccessible: true,
-          apiClientsAccessible: true,
-        });
-        return {
-          result: {
-            score: report.score,
-            grade: report.grade,
-            counts: report.counts,
-            inventory: report.inventory,
-            topFindings: report.findings.slice(0, 10),
-          },
-        };
-      }
-
-      const tenant = await getTenantWithSecret(tenantId);
+      const tenant = isDemo ? getSandboxTenant() : await getTenantWithSecret(tenantId);
       if (!tenant) {
         return { result: { error: `Tenant '${tenantId}' not found.` }, isError: true };
       }
-
-      const apps: AuditedAppRecord[] = [];
-      const apiClients: {
-        id: string;
-        clientName: string;
-        enabled: boolean;
-        entitlements: string[];
-        ipFilterCount: number;
-      }[] = [];
-
-      await Promise.all([
-        (async () => {
-          try {
-            const res = await verifyApiRequest<{
-              _embedded?: { applications?: Record<string, unknown>[] };
-              applications?: Record<string, unknown>[];
-            }>(tenantId, "/v1.0/applications?limit=100");
-            const list = res.data?._embedded?.applications ?? res.data?.applications ?? [];
-            for (let i = 0; i < Math.min(20, list.length); i++) {
-              const id = extractAppId(list[i], i);
-              try {
-                const det = await verifyApiRequest<Record<string, unknown>>(
-                  tenantId,
-                  `/v1.0/applications/${encodeURIComponent(id)}`
-                );
-                const raw = { ...list[i], ...det.data };
-                const oidc = (raw.providers as Record<string, unknown> | undefined)?.oidc as
-                  | Record<string, unknown>
-                  | undefined;
-                const props = (oidc?.properties as Record<string, unknown> | undefined) ?? {};
-                const gt = (props.grantTypes as Record<string, unknown> | undefined) ?? {};
-                const grantTypes: string[] = [];
-                if (isTruthyFlag(gt.authorizationCode)) grantTypes.push("authorization_code");
-                if (isTruthyFlag(gt.ropc)) grantTypes.push("password");
-                if (isTruthyFlag(gt.implicit)) grantTypes.push("implicit");
-                if (isTruthyFlag(gt.clientCredentials)) grantTypes.push("client_credentials");
-                apps.push({
-                  id,
-                  name: String(raw.name ?? "App"),
-                  protocol: oidc ? "oidc" : "other",
-                  enabled: true,
-                  clientId: typeof props.clientId === "string" ? props.clientId : undefined,
-                  requirePkce:
-                    isTruthyFlag(props.requirePkceVerification) ||
-                    isTruthyFlag(oidc?.requirePkceVerification),
-                  grantTypes,
-                  redirectUris: Array.isArray(props.redirectUris)
-                    ? (props.redirectUris as string[])
-                    : [],
-                });
-              } catch {
-                // skip
-              }
-            }
-          } catch {
-            // skip
-          }
-        })(),
-        (async () => {
-          try {
-            const res = await verifyApiRequest<Record<string, unknown>>(
-              tenantId,
-              "/v1.0/apiclients"
-            );
-            const list =
-              (res.data?.apiClients as Record<string, unknown>[] | undefined) ??
-              ((res.data?._embedded as Record<string, unknown> | undefined)?.apiClients as
-                | Record<string, unknown>[]
-                | undefined) ??
-              [];
-            for (const c of list) {
-              apiClients.push({
-                id: String(c.id ?? c.clientId ?? ""),
-                clientName: String(c.clientName ?? c.name ?? "API Client"),
-                enabled: c.enabled !== undefined ? Boolean(c.enabled) : true,
-                entitlements: Array.isArray(c.entitlements)
-                  ? (c.entitlements as string[]).map(String)
-                  : [],
-                ipFilterCount: Array.isArray(
-                  (c.ipFilterOp as Record<string, unknown> | undefined)?.ipFilters ?? c.ipFilters
-                )
-                  ? (
-                      ((c.ipFilterOp as Record<string, unknown> | undefined)?.ipFilters ??
-                        c.ipFilters) as unknown[]
-                    ).length
-                  : 0,
-              });
-            }
-          } catch {
-            // skip
-          }
-        })(),
-      ]);
-
-      const report = runPostureAudit({
+      // Same read-only collector and rule catalogue as the Posture Auditor page.
+      const { input } = await collectPostureInput(tenantId);
+      const report = runPosture({
+        ...input,
         tenantLabel: `${tenant.label} (${tenant.environment})`,
         tenantUrl: tenant.tenantUrl,
         environment: tenant.environment,
-        isDemo: false,
-        apps,
-        apiClients,
-        accessPoliciesCount: 0,
-        accessPoliciesAccessible: false,
-        recentEventsTotal: 0,
-        recentEventsFailures: 0,
-        eventsAccessible: false,
-        apiClientsAccessible: apiClients.length > 0,
+        isDemo,
       });
-
       return {
         result: {
           tenant: report.tenantLabel,
           score: report.score,
           grade: report.grade,
+          rulesVerifiedAt: report.rulesVerifiedAt,
           counts: report.counts,
           inventory: report.inventory,
           topFindings: report.findings.slice(0, 12).map((f) => ({
             ruleId: f.ruleId,
+            ruleVersion: f.ruleVersion,
             severity: f.severity,
             title: f.title,
             resourceName: f.resourceName,
-            summary: f.summary,
-            remediation: f.remediation,
+            detail: f.detail,
+            fix: f.fix,
+            consolePath: f.consolePath,
+            source: f.sources[0]?.url,
           })),
+          notChecked: report.rules.filter((r) => r.status === "skipped").map((r) => `${r.ruleId}: ${r.skippedReason}`),
         },
       };
     }

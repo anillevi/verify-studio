@@ -29,6 +29,7 @@ function pathQuery(itemId: string) {
   if (itemId === "lab-scim-filters" || itemId === "quiz-scim") return "?path=directory-scim";
   if (["lab-vishing-drills", "lab-passkey-stolen", "quiz-helpdesk"].includes(itemId)) return "?path=helpdesk-rescue";
   if (itemId.startsWith("lab-har-") || itemId === "quiz-har") return "?path=har-reading";
+  if (itemId === "lab-nhi-ci-client" || itemId === "quiz-nhi") return "?path=nhi-hygiene";
   if (GOVERNANCE_ITEMS.includes(itemId)) return "?path=governance-security";
   return SSO_ITEMS.includes(itemId) ? "?path=sso-engineer" : "";
 }
@@ -396,4 +397,41 @@ test("HAR autopsy decodes a SAMLResponse in the browser, with no request to the 
   await page.getByTestId("har-decode-saml").click();
   await expect(page.getByTestId("har-saml-xml")).toContainText("Assertion");
   expect(posts.slice(before)).toEqual([]);
+});
+
+test("lab: NHI hygiene — posture finding explains, fix the CI client, rescan shows it fixed", async ({ page }) => {
+  await openItem(page, "lab-nhi-ci-client");
+  await page.goto("/posture");
+  const finding = page.locator('[data-testid^="finding-NHI-001:"]').first();
+  await expect(finding).toContainText("CI/CD Super Admin Automation");
+  await finding.getByRole("button").click();
+  await expect(finding.getByTestId("finding-console-path")).toContainText("Security → API access");
+  await expect(finding).toContainText("manageAPIClients");
+  await expect(page.getByTestId("posture-score")).toBeVisible();
+  const before = Number((await page.getByTestId("posture-score").innerText()).split("/")[0]);
+  expect(before).toBeLessThan(70); // a critical finding caps the score
+
+  await page.goto("/");
+  const panel = page.getByTestId("api-clients-panel");
+  await panel.getByRole("button", { name: "Edit entitlements of CI/CD Super Admin Automation" }).click();
+  await panel.getByTestId("edit-entitlements-input").fill("manageAppAccessAdmin");
+  await panel.getByTestId("edit-ip-allow-input").fill("10.20.0.0/16");
+  await panel.getByTestId("edit-entitlements-save").click();
+  await expect(panel.locator('[data-api-client="CI/CD Super Admin Automation"]')).toContainText("IP allow: 1");
+
+  await page.goto("/posture");
+  await expect(page.getByTestId("posture-fixed")).toContainText("NHI-001");
+  await expect(page.locator('[data-testid^="finding-NHI-001:"]')).toHaveCount(0);
+  const after = Number((await page.getByTestId("posture-score").innerText()).split("/")[0]);
+  expect(after).toBeGreaterThan(before);
+  await expectCheck(page, "lab-nhi-ci-client", true);
+});
+
+test("posture: rules tab lists every rule with version and result; client entitlements coloured", async ({ page }) => {
+  await page.goto("/posture");
+  await radixTab(page, "Rules");
+  await expect(page.getByTestId("rule-NHI-001")).toHaveAttribute("data-status", /failed|passed/);
+  await expect(page.getByTestId("rule-OIDC-002")).toContainText("v2");
+  await radixTab(page, "API clients");
+  await expect(page.getByTestId("posture-api-clients")).toContainText("not in IBM's table");
 });

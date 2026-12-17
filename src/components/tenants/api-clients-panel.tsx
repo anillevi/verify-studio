@@ -20,7 +20,7 @@ export function ApiClientsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ name: string; secret?: string } | null>(null);
-  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string; ips: string } | null>(null);
   const writeLocked = !demoMode && safeMode;
   const tenantQs = demoMode || !activeTenant ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant.id)}`;
   const tenantBody = demoMode || !activeTenant ? { demoMode: true } : { tenantId: activeTenant.id };
@@ -86,9 +86,11 @@ export function ApiClientsPanel() {
     }
   };
 
-  const saveEntitlements = async (c: ApiClientSummary, text: string) => {
+  const saveEntitlements = async (c: ApiClientSummary, text: string, ipText: string) => {
     setError(null);
     const entitlements = [...new Set(text.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean))];
+    // Documented: ipFilterOp "allow" | "deny" | null (null = filter off). An allow list is the safe choice.
+    const ipFilters = [...new Set(ipText.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean))];
     try {
       await write(
         {
@@ -97,8 +99,8 @@ export function ApiClientsPanel() {
           description: c.description,
           enabled: c.enabled,
           entitlements,
-          ipFilterOp: c.ipFilterOp,
-          ipFilters: c.ipFilters,
+          ipFilterOp: ipFilters.length ? (c.ipFilterOp === "deny" && ipFilters.join() === c.ipFilters.join() ? "deny" : "allow") : null,
+          ipFilters,
         },
         `PUT /v1.0/apiclients/${c.id}`
       );
@@ -175,24 +177,32 @@ export function ApiClientsPanel() {
                       size="sm"
                       className="ml-auto h-7"
                       disabled={writeLocked}
-                      title={writeLocked ? "Unlock Read-only Safe Mode to edit" : "Edit entitlements"}
-                      onClick={() => setEditing({ id: c.id, text: c.entitlements.join(", ") })}
+                      title={writeLocked ? "Unlock Read-only Safe Mode to edit" : "Edit entitlements and IP allow list"}
+                      onClick={() => setEditing({ id: c.id, text: c.entitlements.join(", "), ips: c.ipFilters.join(", ") })}
                       aria-label={`Edit entitlements of ${c.clientName}`}
                     >
                       Edit entitlements
                     </Button>
                   </div>
                   {editing?.id === c.id ? (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <input
                         list="known-entitlements"
                         className="flex-1 rounded-md border border-border bg-background px-2 py-1 font-mono text-xs"
                         value={editing.text}
-                        onChange={(e) => setEditing({ id: c.id, text: e.target.value })}
+                        onChange={(e) => setEditing({ ...editing, text: e.target.value })}
                         aria-label="Entitlements (comma separated)"
                         data-testid="edit-entitlements-input"
                       />
-                      <Button size="sm" onClick={() => void saveEntitlements(c, editing.text)} data-testid="edit-entitlements-save">
+                      <input
+                        className="w-48 rounded-md border border-border bg-background px-2 py-1 font-mono text-xs"
+                        value={editing.ips}
+                        placeholder="IP allow list, e.g. 10.20.0.0/16"
+                        onChange={(e) => setEditing({ ...editing, ips: e.target.value })}
+                        aria-label="IP allow list (comma separated; empty turns the filter off)"
+                        data-testid="edit-ip-allow-input"
+                      />
+                      <Button size="sm" onClick={() => void saveEntitlements(c, editing.text, editing.ips)} data-testid="edit-entitlements-save">
                         <Save className="h-3.5 w-3.5" /> Save
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>

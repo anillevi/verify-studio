@@ -87,6 +87,14 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Redacted export:** removes cookies, auth headers, codes and tokens wherever they appear (URLs, Referer, Location, bodies, HTML forms, base64 bodies) and email addresses, then checks nothing token-like remains before saving.
 - **Learning:** *Case files* on the page, and the *Reading a customer HAR* path on `/learn`.
 
+## Posture Auditor (Phase 4.1)
+
+`/posture` checks a tenant read-only against a versioned rule catalogue (`src/lib/posture/rules.ts`):
+- **Rules are data:** each has an id, version, severity, rationale, fix, console path and sources (IBM Verify API docs or RFC 9700). Rules that can't read their data are shown as *not checked*, never as passed.
+- **Entitlements:** API client entitlements are classed by IBM's published table (`entitlement-catalog.ts`, verified 2026-12-17): can take over the tenant, reads secrets, changes things, or read-only. Ids not in the table are flagged and still treated by prefix.
+- **History:** every scan is recorded (sandbox in memory; live tenants in `.verify-workbench/posture-history.jsonl`, mode 0600, last 50). The page shows the trend, the score change, and which findings were fixed.
+- **Course "NHI hygiene" (`nhi-hygiene`):** a lab to cut an over-privileged CI client down to its job (checked by re-running the real rules) and a 5-question quiz.
+
 ## Testing
 
 ```bash

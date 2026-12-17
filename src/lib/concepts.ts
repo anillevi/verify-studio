@@ -357,9 +357,9 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     whatItIs:
       "The total damage an attacker could inflict if a machine credential (Verify API Client secret) is leaked in CI/CD logs, Git, or a compromised server.",
     whyItMatters:
-      "An API client holding manageAPIClients + manageUsers/manageApplications can mint shadow admin credentials and take over the entire Verify tenant.",
+      "An API client with manageAPIClients can create more API clients and pass its entitlements on to them, so a leaked secret survives being rotated.",
     inVerify:
-      "Posture Auditor flags high-blast-radius API clients as NHI-001 (Critical) and surfaces every manage* scope in the searchable NHI inventory.",
+      "Posture Auditor flags takeover entitlements (manageAPIClients, manageAdminGroup, manageIdentitySources…) as NHI-001 and colours every entitlement by what it allows.",
   },
   api_client_ip_filter: {
     id: "api_client_ip_filter",
@@ -370,7 +370,7 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     whyItMatters:
       "Even if an API client_secret leaks, IP filtering prevents attackers from replaying it from arbitrary internet hosts.",
     inVerify:
-      "Configured under Security -> API access -> Edit API Client -> IP filters; audited as rule NHI-002.",
+      "Security → API access → (client) → Edit → IP filter. ipFilterOp is allow, deny or null (off). Only an allow list passes rule NHI-002.",
   },
   oauth21_deprecated_grants: {
     id: "oauth21_deprecated_grants",

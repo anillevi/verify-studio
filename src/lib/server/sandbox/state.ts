@@ -58,6 +58,8 @@ export interface SandboxPolicy {
   id: string;
   name: string;
   description: string;
+  /** Documented meta.predefined: true for IBM's built-in policies. */
+  predefined?: boolean;
 }
 
 export interface SandboxTheme {
@@ -97,6 +99,8 @@ export interface SandboxState {
   helpdesk: { audit: import("@/lib/server/helpdesk-audit").AuditEntry[]; drills: Record<string, string> };
   /** HAR case files: which cases were opened and the diagnosis submitted. The HAR itself never reaches the server. */
   har: { opened: string[]; diagnoses: Record<string, string> };
+  /** Posture scan summaries (posture-history.ts). */
+  posture: { history: import("@/lib/server/posture-history").PostureHistoryEntry[] };
 }
 
 export type SandboxScenarioId =
@@ -246,13 +250,12 @@ const OVERPRIVILEGED_CLIENT: SandboxApiClient = {
   clientName: "CI/CD Super Admin Automation",
   description: "Legacy Jenkins pipeline client",
   enabled: true,
-  // "manageApplications" and "manageIdentitySources" are kept for the Posture
-  // Auditor's older rule set (Phase 4.1 re-bases it on documented ids).
+  // All ids are in IBM's published entitlement list (createapiclient).
   entitlements: [
     "manageAPIClients",
     "manageUsers",
     "manageAppAccessAdmin",
-    "manageApplications",
+    "readAppConfigAndClientSecret",
     "manageGroups",
     "manageIdentitySources",
     "readReports",
@@ -310,7 +313,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     })),
     apiClients: [clone(SCOPED_CI_CLIENT), clone(SIEM_CLIENT)],
     policies: [
-      { id: "pol-default", name: "Default Policy", description: "Built-in default access policy" },
+      { id: "pol-default", name: "Default Policy", description: "Built-in default access policy", predefined: true },
       {
         id: "pol-mfa-always",
         name: "Require MFA for admins",
@@ -339,6 +342,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     xray: { inspected: [], diagnoses: {} },
     helpdesk: { audit: [], drills: {} },
     har: { opened: [], diagnoses: {} },
+    posture: { history: [] },
   };
 }
 

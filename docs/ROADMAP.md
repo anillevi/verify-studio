@@ -300,6 +300,17 @@ Original plan:
 | 4.2 | **Verify Sync** | File-based snapshots (GitOps), semantic diff, dry-run plan, then gated apply | Change-management course: Dev → Stage → Prod promotion |
 | 4.3 | **Flow Linter** | Confirm the real flow export format/API; graph view; rule catalogue | Identity orchestration basics; anti-pattern gallery |
 
+**4.1 status ✅ (branch `feat/phase4-posture`):**
+- **Rules as data:** `src/lib/posture/rules.ts` holds 14 versioned rules (id, version, severity, pillar, rationale, fix, console path, admin path, sources, limits). The engine (`engine.ts`) skips pillars it can't read (score `null`, not a pass) and caps the score at 69 when any critical finding exists. The old `posture-auditor.ts` engine is deleted; the MCP tool uses the same collector and engine.
+- **Fixed facts:** the old rules used entitlement names that don't exist (`manageApplications`, `manageSecurity`, `manageTenantConfig`) and treated any IP filter as safe. Entitlements now come from IBM's `createapiclient` table (151 ids); only `ipFilterOp: "allow"` counts as pinned (`deny` and `null` don't). Access policies use the documented PolicyVaultList shape with `meta.predefined`.
+- **Live finding:** `GET /v1.0/apiclients` without `pagination` returns only 200 clients (the test tenant has 1000). The collector and the API clients route now send `pagination=count=1000&page=1&limit=1000` (the documented maximum) and the UI warns when `total` exceeds what was read. The live tenant also holds 23 entitlement ids missing from IBM's table (for example `manageFlows`, `manageWebhooks`, `readSecrets`); NHI-004 reports them once per tenant.
+- **History/trend:** `posture-history.ts` records each scan and diffs it against the previous one (fixed, new, rules whose version changed).
+- **UI:** `posture-auditor.tsx` is a shell with a state hook and context; panes for the scorecard and trend, findings (why, fix, where, sources), API clients (entitlements coloured by risk) and the rule list.
+- **Course "NHI hygiene" (`nhi-hygiene`):** `lab-nhi-ci-client` on `overprivileged-api-client` (checks re-run the real rules and fail an over-fix that breaks the pipeline; a before/after rescan is required) and `quiz-nhi`. The API clients editor can now set an IP allow list.
+- **Sources:** Verify `createapiclient` (entitlements, `ipFilterOp`), `getapiclients` (pagination), `listaccesspolicies`, `getallevents`, `createapplication`; IBM "Managing API clients"; RFC 9700 §2.1, §2.4 (ROPC MUST NOT), §2.1.2 (implicit SHOULD NOT), PKCE.
+- **Not verified:** the `/ui/admin/...` deep links and console menu paths; the takeover set is our reading of IBM's descriptions, not an IBM classification.
+- **Carried forward:** page past 1000 API clients; secret-age and last-used checks (no documented field found); policy-content rules (MFA strength per app); a per-rule "explain" overlay; split `rules.ts` (359 lines) by pillar if it grows.
+
 ### Phase 5 — Experience & logic
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
