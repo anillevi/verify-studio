@@ -1,4 +1,5 @@
 import { POSTURE_RULES } from "@/lib/posture/rules";
+import { FLOW_RULES } from "@/lib/flows/rules";
 export interface EducationalLink {
   title: string;
   url: string;
@@ -786,78 +787,71 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
 
   "/flows": {
     route: "/flows",
-    title: "Flow Linter & Visual Diff Guide",
-    subtitle: "Static security analysis & topology diff for Verify Flows",
+    title: "Flow Linter Guide",
+    subtitle: "Read, check and compare Flow designer models before you publish",
     purpose:
-      "Statically analyzes live or exported IBM Verify Identity Orchestration flows for hardcoded credentials, plaintext HTTP callouts, unhandled error branches, unreachable orphan nodes, and Dev vs Prod drift.",
+      "Loads a Flow designer model from the tenant (or an exported JSON file), draws it as a graph of tasks, and checks it against a rule catalogue with sources: what blocks publishing, what is unsafe, what breaks when a call fails, and what must change per environment. Read-only on live tenants.",
     howToSteps: [
-      "Choose a live tenant flow, select one of the built-in sample flows (Dev Draft vs Prod Hardened), or click Import Flow JSON to load an exported Verify Flow file.",
-      "Inspect the interactive SVG Topology Graph — red borders flag nodes with lint errors and dashed borders flag unreachable orphan nodes.",
-      "Review each static finding (FLOW-001 through FLOW-005) and its fix advice, then click Copy lint report for PR or change-control documentation.",
-      "Switch to Visual Flow Diff to compare any two flow versions side-by-side by added, removed, and modified nodes and transitions.",
+      "Pick a flow from the tenant list, or open an exported .json file (the file the Flow designer imports). Nothing leaves your machine for a file.",
+      "Follow the graph from Start. Click a task to see its inputs, the CELx statements of a Function, and its findings.",
+      "Fix blockers first (they stop Publish), then security findings. Each finding has a why, a fix and a source.",
+      "Use Compare to diff two versions by task id. It shows changed fields, connections, and which findings appeared or were fixed.",
+      "On the practice tenant you can edit the model and publish it to finish a lab. On live tenants, edit in the Flow designer.",
     ],
     verifyApis: [
-      "GET /v1.0/flows (or /v1.0/workflows)",
-      "Local Verify Flow JSON parser & graph analyzer",
+      "GET /v1.0/config/models (list)",
+      "GET /v1.0/config/models/{reference}?includeModelData=true&showErrors=true",
+      "PUT /v1.0/config/models/{reference} and POST …/publish (practice tenant only)",
     ],
-    requiredEntitlements: ["Read flows (optional — JSON import works offline)"],
+    requiredEntitlements: [
+      "readFlows or manageFlows to list and read models",
+      "manageFlows to export, update or publish",
+      "The Flow designer feature on the tenant (otherwise 403 'not subscribed to this feature')",
+    ],
     tips: [
       {
-        title: "Never Hardcode Connector Tokens (FLOW-001)",
-        detail:
-          "Always reference secrets via Verify's secret placeholder syntax (e.g., ${secrets.CRM_API_TOKEN}) instead of embedding literal API keys in flow definitions.",
+        title: "Drafts can be broken; publish can't",
+        detail: "IBM allows disconnected tasks in a draft, but publish fails on them. showErrors=true lists the tenant's own validation errors; Flow Linter shows them next to its findings.",
       },
       {
-        title: "Always Wire Error Branches on HTTP Nodes (FLOW-002)",
-        detail:
-          "External webhook outages will stall user registration or login flows unless every HTTP callout has an explicit error/timeout fallback edge.",
+        title: "Debug with the trace view, not an outside site",
+        detail: "A trace URL (up to 8 hours) runs the flow with debug statements on. Posting the context to webhook.site copies user data to a third party.",
       },
     ],
     links: [
       {
-        title: "IBM Verify Flow Designer Overview",
-        url: "https://docs.verify.ibm.com/verify/docs/flow-designer",
-        source: "IBM Verify Docs",
-        summary: "Building, versioning, and publishing Identity Orchestration journeys in Verify SaaS.",
+        title: "Verify API: Get details of a model",
+        url: "https://docs.verify.ibm.com/verify/reference/get_v1-0-config-models-reference",
+        source: "IBM",
+        summary: "includeModelData, showErrors and the task schema (next, branches, input, output).",
       },
       {
-        title: "IBM Verify Flow Designer HTTP & Webhook Tasks",
-        url: "https://docs.verify.ibm.com/verify/docs/flow-designer-tasks",
-        source: "IBM Verify Docs",
-        summary: "Configuring external callouts, error handling branches, and secret references.",
+        title: "IBM: Orchestration guides",
+        url: "https://docs.verify.ibm.com/verify/docs/flow-designer",
+        source: "IBM",
+        summary: "Sample flows to import, and how the Flow designer is enabled on a tenant.",
+      },
+      {
+        title: "IBM-Security/verify-saas-resources: flows",
+        url: "https://github.com/IBM-Security/verify-saas-resources/tree/main/flows",
+        source: "IBM (MIT)",
+        summary: "Exported sample models in the JSON format Flow Linter reads.",
+      },
+      {
+        title: "IBM: Trace flows in Flow designer",
+        url: "https://docs.verify.ibm.com/verify/docs/flow-designer-trace-flows-in-flow-designer",
+        source: "IBM",
+        summary: "Trace URL, trace view and debug statements in Function tasks.",
       },
     ],
     cheatSheet: {
-      tabLabel: "Lint Rules",
-      searchPlaceholder: "Filter FLOW-001..005 lint rules...",
-      items: [
-        {
-          term: "FLOW-001",
-          badge: "Critical",
-          summary: "Hardcoded API key, bearer token, password, or client_secret literal inside node configuration.",
-          code: `Use \${secrets.MY_API_TOKEN} instead of literal tokens`,
-        },
-        {
-          term: "FLOW-002",
-          badge: "High",
-          summary: "External HTTP / webhook connector node missing an error or timeout fallback edge.",
-        },
-        {
-          term: "FLOW-003",
-          badge: "High",
-          summary: "Plaintext http:// external connector URL (non-localhost) exposes PII and tokens in transit.",
-        },
-        {
-          term: "FLOW-004",
-          badge: "Medium",
-          summary: "Unreachable / orphan node with no transition path from the Start node (detected via BFS).",
-        },
-        {
-          term: "FLOW-005",
-          badge: "Medium",
-          summary: "Transition cycle detected via DFS — confirm bounded retry counters prevent infinite loops.",
-        },
-      ],
+      tabLabel: "Rules",
+      searchPlaceholder: "Filter rules (FLOW-P01, FLOW-S04)...",
+      items: FLOW_RULES.map((r) => ({
+        term: r.id,
+        badge: r.blocksPublish ? "Blocks publish" : r.severity[0].toUpperCase() + r.severity.slice(1),
+        summary: `${r.title}. ${r.fix}`,
+      })),
     },
   },
 

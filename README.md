@@ -103,6 +103,16 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Dry-run plan, then gated apply:** the plan lists each documented call. Apply runs only selected steps, needs weaker steps accepted by name and the tenant's name typed, re-reads the target and refuses if it changed, never deletes, stops at the first failure, and is audited (`.verify-workbench/sync-audit.jsonl`). Safe Mode blocks apply on live tenants. Applications and API clients are written; access policies and attributes are compared only.
 - **Course "Change management" (`change-management`):** a mission (promote a new app), two labs (a Dev shortcut that mustn't ship; a Prod hotfix a blind copy would undo) and a 5-question quiz, on the `promotion-drift` and `prod-hotfix` scenarios.
 
+## Flow Linter (Phase 4.3)
+
+`/flows` reads IBM Verify **Flow designer** models and checks them before you publish:
+- **Real API and format:** `GET /v1.0/config/models` and `GET /v1.0/config/models/{reference}?includeModelData=true&showErrors=true` (readFlows or manageFlows). Exported files (`{ reference, propertiesSchemaVersion, model: [tasks] }`, the format the Flow designer imports and IBM's [sample flows](https://github.com/IBM-Security/verify-saas-resources/tree/main/flows) use) are linted entirely in the browser. BPMN is refused (IBM is deprecating it). A tenant without the feature gets a clear "not subscribed" hint.
+- **Graph view:** tasks laid out by their path from Start, with default branches, unreachable tasks, dangling connections and findings marked. Keyboard accessible; click a task to see its inputs and CELx statements.
+- **Rule catalogue (`src/lib/flows/rules.ts`):** 16 versioned rules with sources, grouped as *blocks publish* (one Start, every task connected, no dangling ids, unique names), reliability (unreachable, no default branch, server-only loops, unchecked `hc.*` calls), security (credentials in the model, data sent to webhook.site-style sites, plain http, open redirects from request values, sessions minted without a factor check, traces that dump tokens) and portability (tenant-specific ids, unknown task types). The tenant's own `showErrors` validation is shown next to them.
+- **Compare:** diff two versions by task id (layout ignored), with the findings each version fixed or introduced. Edits in the JSON editor are linted and diffed as you type.
+- **Writes:** none on live tenants. On the practice tenant the editor can save (`PUT`, multipart) and publish a model, to finish a lab.
+- **Course "Identity orchestration basics" (`orchestration-basics`):** a mission (read a flow as a graph), two labs (a flow that won't publish; a security review of a partner login with an open redirect and a debug call) and a 5-question quiz. Checks re-run the real rules and fail an over-fix that deletes needed tasks.
+
 ## Testing
 
 ```bash

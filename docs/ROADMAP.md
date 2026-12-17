@@ -298,7 +298,7 @@ Original plan:
 |---|---|---|---|
 | 4.1 | **Posture Auditor** | Rules as versioned data (id, severity, rationale, fix, doc link); fix policy paths; history/trend | Every finding links to *why* plus a console fix path; NHI hygiene course |
 | 4.2 | **Verify Sync** | File-based snapshots (GitOps), semantic diff, dry-run plan, then gated apply | Change-management course: Dev → Stage → Prod promotion |
-| 4.3 | **Flow Linter** | Confirm the real flow export format/API; graph view; rule catalogue | Identity orchestration basics; anti-pattern gallery |
+| 4.3 ✅ | **Flow Linter** | Confirm the real flow export format/API; graph view; rule catalogue | Identity orchestration basics; anti-pattern gallery |
 
 **4.1 status ✅ (branch `feat/phase4-posture`):**
 - **Rules as data:** `src/lib/posture/rules.ts` holds 14 versioned rules (id, version, severity, pillar, rationale, fix, console path, admin path, sources, limits). The engine (`engine.ts`) skips pillars it can't read (score `null`, not a pass) and caps the score at 69 when any critical finding exists. The old `posture-auditor.ts` engine is deleted; the MCP tool uses the same collector and engine.
@@ -320,6 +320,16 @@ Original plan:
 - **Sources:** Verify `createapplication`, `updateapplication` (manageAppAccessAdmin), `createapiclient`/`updateapiclient` (APIClientConfig; clientName and entitlements required; 204), `getapiclients` (pagination), `listaccesspolicies`; RFC 9700 §2.4.
 - **Not verified:** whether `GET /v1.0/attributes` output can be written back; writing access policies (`/v5.0/policyvault`) is not attempted. Application entitlements (who can sign in) aren't in the file because they hold tenant-specific group and user ids.
 - **Carried forward:** promote access policies and attributes once their write APIs are checked; map group names to ids for entitlements; a Stage step with history per environment; read the snapshot straight from a git repo; more than 100 applications.
+
+**4.3 status ✅ (branch `feat/phase4-flows`):**
+- **Facts fixed:** the old linter called `/v1.0/flows` and `/v1.0/workflows`, which IBM doesn't document, and parsed an invented node/edge format. The documented API is `/v1.0/config/models` (list, `{reference}` with `includeModelData`/`showErrors`, `/export`, `/publish`, `/tasks`; readFlows/manageFlows). The manifest now has six verified entries (2026-12-17). The format was confirmed against IBM's ten exported sample flows (IBM-Security/verify-saas-resources, MIT).
+- **Rewrite:** `src/lib/flow-linter.ts` (444 lines) and the 576-line component are replaced by `src/lib/flows/` (`types`, `parse` with Zod, `graph` with reachability and Tarjan cycles, `rules`, `engine` with lint/score/diff/Markdown, `layout`) and `src/components/flows/` (state hook + context, source, graph, panes, shell). The old `${secrets.*}` advice was dropped: no IBM doc for it was found.
+- **Rule catalogue:** 16 rules (P01–P04 block publish, R01–R04 reliability, S01–S06 security, E01–E02 portability), each with why, fix and sources. On IBM's ten samples the publish rules raise nothing, and each remaining hit was read and is real (for example the username-only sample's webhook.site call and session minting, which IBM itself says is never for production).
+- **Live check (read-only):** the test tenant answers 403 CSIBZ0098E "not subscribed to this feature" (Flow designer isn't enabled), which the UI explains. Live publish is refused (`VS_FLOWS_LIVE_PUBLISH_DISABLED`).
+- **Sandbox:** fake `/v1.0/config/models` API with publish validation, two flows, and scenarios `flow-publish-blocked` and `flow-open-redirect`.
+- **Course "Identity orchestration basics" (`orchestration-basics`):** `m-read-a-flow`, `lab-flow-publish`, `lab-flow-redirect`, `quiz-flows`; six new concepts. 20 unit tests (`src/lib/flows/flows.test.ts`), 3 E2E labs, axe on `/flows` with a flow open. Totals: 224 unit, 64 E2E.
+- **Not verified:** how separate condition groups in a branch combine (shown as separate groups); CELx semantics beyond what the samples show (rules use text patterns, so they can miss things); real tenant validation messages beyond CSIBZ0059E; console paths.
+- **Carried forward:** an anti-pattern gallery built from IBM's samples (fetched, not bundled); lint via the export endpoint when the client has manageFlows; a CELx parser instead of patterns; theme/form id mapping when promoting flows (with Verify Sync).
 
 ### Phase 5 — Experience & logic
 | Order | Module | Engineering | Learning content |
