@@ -95,6 +95,8 @@ export interface SandboxState {
   xray: { inspected: string[]; diagnoses: Record<string, string> };
   /** MFA Rescue: server-side audit log and vishing-drill answers. */
   helpdesk: { audit: import("@/lib/server/helpdesk-audit").AuditEntry[]; drills: Record<string, string> };
+  /** HAR case files: which cases were opened and the diagnosis submitted. The HAR itself never reaches the server. */
+  har: { opened: string[]; diagnoses: Record<string, string> };
 }
 
 export type SandboxScenarioId =
@@ -111,7 +113,8 @@ export type SandboxScenarioId =
   | "token-debugging"
   | "directory-audit"
   | "vishing-drill"
-  | "passkey-only-user";
+  | "passkey-only-user"
+  | "har-casebook";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -206,6 +209,11 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     id: "passkey-only-user",
     title: "Lost the only passkey",
     summary: "Elena lost her laptop with her only passkey. Her TOTP app is fine. Remove the right one, with a full audit trail.",
+  },
+  {
+    id: "har-casebook",
+    title: "Customer HAR case files",
+    summary: "Four support cases, each with the customer's HAR. Read the capture and name the root cause.",
   },
 ];
 
@@ -330,6 +338,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     reads: [],
     xray: { inspected: [], diagnoses: {} },
     helpdesk: { audit: [], drills: {} },
+    har: { opened: [], diagnoses: {} },
   };
 }
 
@@ -389,6 +398,7 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "directory-audit":
     case "vishing-drill":
+    case "har-casebook":
     case "token-debugging":
       unlockMarcus(s);
       removeLostPhone(s);

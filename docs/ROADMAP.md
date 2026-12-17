@@ -283,6 +283,16 @@ Original plan:
 | 3.2 | **MFA Rescue** | Server-side audit log of every action; two-step confirmation; caller-verification checklist enforced | Helpdesk playbooks; social-engineering drills (spot the vishing script); factor types explained |
 | 3.3 | **HAR Autopsy** | Split the analyzer; redaction test corpus (tokens, cookies, SAMLResponse, PII); prove zero-upload | "Reading a customer HAR" course with a sample-case library mapped to scenarios |
 
+**3.3 status ✅ (branch `feat/phase3-har-autopsy`):**
+- **Split:** `har-analyzer.ts` (1463 lines) is now `src/lib/har/` (`types`, `classify`, `analyze`, `live-diff`, `brief`, `redact`, `saml-decode`), with the old path kept as a re-export. `har-autopsy.tsx` (1363 lines) is a shell plus a state hook, context and nine panes (largest 276 lines). The analyzer's output for all five samples is unchanged.
+- **Redaction (`src/lib/har/redact.ts`):** walks every string in the HAR instead of a few known fields. The old sanitizer leaked codes and tokens in URLs, fragments, `queryString`, `Referer`, `Location`, `redirectURL`, the `cookies[]` arrays, SAMLResponse in HTML auto-post forms, base64 response bodies, and email addresses; all are now covered. It reports what it removed and keeps error ids, `client_id`, `redirect_uri` and correlation IDs. A final `findResidualSecrets` check stops the export if anything token-like remains.
+- **Corpus:** `redact.test.ts` has one canary per leak point (14 cases), plus PII, "keep what support needs", base64/binary bodies, and a check that each redacted sample still gives the same diagnoses.
+- **Zero-upload:** SAML decoding moved into the browser (`DecompressionStream("deflate-raw")`); `POST /api/har/decode-saml` is deleted. E2E tests record every request while loading, decoding and exporting, and assert none carries HAR content, cookies or a SAMLResponse. The page states the HAR was analysed in the browser.
+- **Course "Reading a customer HAR" (`har-reading`):** four case labs on the `har-casebook` scenario (redirect URI, entitlement, push timeout, a script with 409/403/429) and a 5-question quiz on HAR safety. Cases live in `src/lib/server/har-cases.ts`: answers stay on the server, a wrong answer gets a hint, and the server only learns "case opened" and the chosen answer.
+- **Sources:** RFC 9700 §2.1 (exact redirect URI match), Verify `updateentitlements` (manageAppAccessAdmin / manageAppAccessOwner), Verify `createuser` (409 "The user exists."), Chrome DevTools (a "sanitized" HAR drops only Cookie, Set-Cookie and Authorization).
+- **Not verified:** the CSIA error ids inside the bundled sample HARs are illustrative; the push-timeout lesson says so.
+- **Carried forward:** a redaction preview (diff) before export; user-defined redaction rules; more cases (CORS, clock skew, SAML audience); split `analyze.ts` (606 lines, mostly `analyzeHarDocument`), `classify.ts` (472) and `use-har-state.ts` (431) below 400.
+
 ### Phase 4 — Governance & security
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|

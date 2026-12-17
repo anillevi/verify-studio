@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
  * Accessibility: no serious or critical axe violations (WCAG 2.1 A/AA) on
  * modules that have been through the Module Upgrade Checklist.
  */
-const UPGRADED = ["/", "/learn", "/wizard", "/xray", "/directory", "/mfa-rescue"];
+const UPGRADED = ["/", "/learn", "/wizard", "/xray", "/directory", "/mfa-rescue", "/har"];
 
 for (const href of UPGRADED) {
   test(`a11y ${href}`, async ({ page }) => {

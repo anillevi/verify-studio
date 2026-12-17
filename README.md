@@ -80,6 +80,13 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Audit log:** every attempt is logged on the server; live entries go to `.verify-workbench/helpdesk-audit.jsonl`.
 - **Learning:** factor types are explained in place, and the *Helpdesk MFA Rescue* path on `/learn` adds vishing drills and an audited-removal lab.
 
+## HAR Autopsy (Phase 3.3)
+
+`/har` reads a customer's browser capture without uploading it:
+- **In the browser only:** parsing, analysis, SAML decoding and redaction all run in the page. The server only sees which practice case you opened and your answer.
+- **Redacted export:** removes cookies, auth headers, codes and tokens wherever they appear (URLs, Referer, Location, bodies, HTML forms, base64 bodies) and email addresses, then checks nothing token-like remains before saving.
+- **Learning:** *Case files* on the page, and the *Reading a customer HAR* path on `/learn`.
+
 ## Testing
 
 ```bash

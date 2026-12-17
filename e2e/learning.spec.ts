@@ -28,6 +28,7 @@ function pathQuery(itemId: string) {
   if (itemId.startsWith("lab-xray-") || itemId === "quiz-tokens") return "?path=debugging-tokens";
   if (itemId === "lab-scim-filters" || itemId === "quiz-scim") return "?path=directory-scim";
   if (["lab-vishing-drills", "lab-passkey-stolen", "quiz-helpdesk"].includes(itemId)) return "?path=helpdesk-rescue";
+  if (itemId.startsWith("lab-har-") || itemId === "quiz-har") return "?path=har-reading";
   if (GOVERNANCE_ITEMS.includes(itemId)) return "?path=governance-security";
   return SSO_ITEMS.includes(itemId) ? "?path=sso-engineer" : "";
 }
@@ -338,4 +339,61 @@ test("lab: stolen passkey — preview, type the username, and it's logged", asyn
   await expect(page.getByTestId("factor-fac-elena-totp")).toBeVisible();
   await expect(page.getByTestId("helpdesk-audit").locator('[data-phase="executed"]')).toContainText("INC-1187");
   await expectCheck(page, "lab-passkey-stolen", true);
+});
+
+test("lab: HAR case — open the customer HAR, wrong cause gets a hint, right one passes", async ({ page }) => {
+  await openItem(page, "lab-har-redirect");
+  await page.goto("/har");
+  const card = page.getByTestId("har-case-redirect");
+  await card.getByTestId("har-case-open-redirect").click();
+  await expect(page.getByTestId("har-findings").locator('[data-diag-id="har-redirect-mismatch"]')).toBeVisible();
+  await card.getByTestId("har-case-redirect-opt-pkce").check();
+  await card.getByTestId("har-case-submit-redirect").click();
+  await expect(card.getByTestId("har-case-verdict-redirect")).toHaveAttribute("data-correct", "false");
+  await expectCheck(page, "lab-har-redirect", false);
+  await page.goto("/har");
+  await page.getByTestId("har-case-open-redirect").click();
+  await page.getByTestId("har-case-redirect-opt-redirect").check();
+  await page.getByTestId("har-case-submit-redirect").click();
+  await expect(page.getByTestId("har-case-verdict-redirect")).toHaveAttribute("data-correct", "true");
+  await expectCheck(page, "lab-har-redirect", true);
+});
+
+test("HAR autopsy is zero-upload: no request carries HAR content, export is redacted", async ({ page }) => {
+  const bodies: string[] = [];
+  page.on("request", (r) => {
+    const b = r.postData();
+    bodies.push(`${r.method()} ${r.url()} ${b ?? ""}`);
+  });
+  await page.goto("/har");
+  await page.getByTestId("har-case-open-redirect").click();
+  await expect(page.getByTestId("har-zero-upload")).toBeAttached();
+  await expect(page.getByTestId("har-findings")).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByTestId("har-export-redacted").click();
+  const file = await download;
+  const text = await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString("utf8"));
+  await expect(page.getByTestId("har-redaction-summary")).toBeVisible();
+  expect(file.suggestedFilename()).toMatch(/\.redacted\.har$/);
+  expect(text).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\.eyJ/);
+  expect(text).toContain("[REDACTED]");
+
+  const leaked = bodies.filter((b) => /secret-session-cookie-value|"log"\s*:|SAMLResponse|PD-S-SESSION-ID|\/api\/har\/decode-saml/.test(b));
+  expect(leaked).toEqual([]);
+});
+
+test("HAR autopsy decodes a SAMLResponse in the browser, with no request to the server", async ({ page }) => {
+  const posts: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") posts.push(r.url());
+  });
+  await page.goto("/har");
+  await page.getByRole("combobox", { name: "Load a sample customer HAR" }).click();
+  await page.getByRole("option", { name: /SAML 2\.0 AWS/ }).click();
+  await page.locator('[data-testid^="har-hop-"][data-path*="acs"], [data-testid^="har-hop-"][data-path*="saml"]').last().click();
+  const before = posts.length;
+  await page.getByTestId("har-decode-saml").click();
+  await expect(page.getByTestId("har-saml-xml")).toContainText("Assertion");
+  expect(posts.slice(before)).toEqual([]);
 });
