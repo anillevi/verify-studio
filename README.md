@@ -171,6 +171,16 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 
 Live tenants are read-only. On the practice tenant you can toggle enabled, show, JIT and linking flags. Course **Identity sources** (`/learn?path=identity-sources`) has the lab "Anyone with GitHub can sign up".
 
+## Lifecycle & Access Reviews (Phase 7.3)
+
+`/lifecycle` reads each app's account lifecycle (`GET /v1.0/applications/{id}`, manageAppAccessAdmin), its accounts (`/accounts?accountStats=true`), the last account sync, and certification campaigns (`GET /v2.0/campaigns`, manageAccessCertification). It shows:
+
+- **A leaver simulator**: pick "access removed" or "disabled in Verify" and see, per app, whether the account is suspended, deleted after the grace period, or kept, with IBM's wording.
+- **A review**: apps that provision but never deprovision, accounts with no owner (no adoption rule), and campaigns that approve unreviewed access at the end.
+- **Accounts and owners** for apps that provision.
+
+Live tenants are read-only, and campaigns show as "not available" when the tenant doesn't return a list. On the practice tenant you can enable deprovisioning, set an adoption rule, run account sync and change a campaign's end action. Course **Lifecycle** (`/learn?path=lifecycle`) has the lab "The contractor who left still has a CRM account".
+
 ## Testing
 
 ```bash

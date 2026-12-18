@@ -88,6 +88,7 @@ export function appToVerifyRecord(a: SandboxApp): Json {
     created: a.createdAt,
     entitlement: a.entitlementType ? { accessType: a.entitlementType } : undefined,
     providers,
+    ...(a.provisioning ? { provisioning: structuredClone(a.provisioning) } : {}),
     _links: { self: { href: `/v1.0/applications/${a.id}` } },
   };
 }
@@ -106,6 +107,22 @@ function applyBody(s: SandboxState, app: SandboxApp, payload: Json, isCreate: bo
   app.description = typeof payload.description === "string" ? payload.description : (app.description ?? "");
   app.templateId = String(payload.templateId ?? app.templateId ?? "1");
   if (payload.applicationState !== undefined) app.applicationState = truthy(payload.applicationState);
+  // Account lifecycle: only apps that already provision keep a lifecycle; documented policy keys only.
+  const prov = payload.provisioning as Json | undefined;
+  const pol = prov?.policies as Json | undefined;
+  if (!isCreate && app.provisioning && pol) {
+    const cur = app.provisioning.policies;
+    for (const k of ["provPolicy", "deProvPolicy", "deProvAction", "passwordSync"] as const) if (typeof pol[k] === "string") cur[k] = String(pol[k]);
+    if (typeof pol.gracePeriod === "number") cur.gracePeriod = pol.gracePeriod;
+    const ad = pol.adoptionPolicy as Json | undefined;
+    if (ad && Array.isArray(ad.matchingAttributes)) {
+      cur.adoptionPolicy.matchingAttributes = (ad.matchingAttributes as Json[])
+        .filter((m) => typeof m.sourceId === "string" && typeof m.targetName === "string")
+        .map((m) => ({ sourceId: String(m.sourceId), targetName: String(m.targetName) }));
+    }
+    const rp = (ad?.remediationPolicy as Json | undefined)?.policy;
+    if (typeof rp === "string" && ["ON_CI", "NONE", "ON_TARGET"].includes(rp)) cur.adoptionPolicy.remediationPolicy = { policy: rp };
+  }
 
   if (isOidc) {
     const props = (oidc?.properties as Json | undefined) ?? {};
