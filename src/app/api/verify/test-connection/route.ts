@@ -30,7 +30,7 @@ export async function POST(req: Request) {
         latencyMs: 0,
         tokenEndpoint: String(legacy.token_endpoint),
         discoveryEndpoint: `${issuer}/.well-known/openid-configuration`,
-        scopes: ["openid", "manageApplications", "readApplications", "readAttributes", "readUsers", "readGroups"],
+        scopes: ["manageAppAccessAdmin", "readAttributes", "readUserGroups", "manageAPIClients", "readReports"],
         tokenExpiresIn: 7200,
         discovery: legacy as unknown as OidcDiscoveryDoc,
       };

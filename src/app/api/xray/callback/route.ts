@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { recordedFetch } from "@/lib/server/call-log";
 import { NextResponse } from "next/server";
 import {
   consumePendingOidcSession,
@@ -103,7 +104,7 @@ export async function GET(req: Request) {
   }
 
   const tokenStart = performance.now();
-  const tokenRes = await fetch(session.tokenEndpoint, {
+  const tokenRes = await recordedFetch(session.tokenEndpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -143,7 +144,7 @@ export async function GET(req: Request) {
   if (accessToken && session.userinfoEndpoint) {
     const uiStart = performance.now();
     try {
-      const uiRes = await fetch(session.userinfoEndpoint, {
+      const uiRes = await recordedFetch(session.userinfoEndpoint, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
           Accept: "application/json",

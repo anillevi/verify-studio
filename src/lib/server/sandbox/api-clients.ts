@@ -90,6 +90,8 @@ export function handleApiClients(s: SandboxState, method: string, seg: string[],
     return undefined;
   }
   const idx = s.apiClients.findIndex((c) => c.id === id);
+  // IBM deleteapiclient: "A successful response is returned even if the object does not exist."
+  if (idx === -1 && method === "DELETE") return { status: 204, data: {} };
   if (idx === -1) return { status: 404, data: { messageId: "SANDBOX_NOT_FOUND", messageDescription: `API client '${id}' was not found.` } };
   if (method === "GET") return { status: 200, data: apiClientToVerifyRecord(s.apiClients[idx]) };
   if (method === "PUT") {

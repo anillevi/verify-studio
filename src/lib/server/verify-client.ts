@@ -4,6 +4,8 @@ import type {
   TenantProfileStored,
   VerifyApiErrorPayload,
 } from "@/lib/types";
+import { callLogEnabled, maskBody, maskHeaders, recordCall, recordedFetch } from "@/lib/server/call-log";
+import { DEMO_TENANT_HOST } from "@/lib/server/sandbox/urls";
 import { normalizeTenantUrl } from "@/lib/utils";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
 import { getSandboxTenant, isSandboxTenantId } from "@/lib/server/sandbox/tenant";
@@ -212,7 +214,7 @@ export async function fetchClientCredentialsToken(params: {
   });
 
   const started = performance.now();
-  const res = await fetch(tokenEndpoint, {
+  const res = await recordedFetch(tokenEndpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -267,7 +269,7 @@ export async function fetchOidcDiscovery(tenantUrl: string): Promise<{
   const primary = `${baseUrl}/oidc/endpoint/default/.well-known/openid-configuration`;
   const fallback = `${baseUrl}/v1.0/endpoint/default/.well-known/openid-configuration`;
 
-  const resPrimary = await fetch(primary, {
+  const resPrimary = await recordedFetch(primary, {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
@@ -276,7 +278,7 @@ export async function fetchOidcDiscovery(tenantUrl: string): Promise<{
     return { discovery, discoveryEndpoint: primary };
   }
 
-  const resFallback = await fetch(fallback, {
+  const resFallback = await recordedFetch(fallback, {
     headers: { Accept: "application/json" },
     cache: "no-store",
   });
@@ -404,7 +406,20 @@ async function request<T>(
 ): Promise<{ data: T; tenant: TenantProfileStored; status: number; headers: Headers }> {
   // Practice tenant: served in-process by the fake Verify API (never the network).
   if (isSandboxTenantId(tenantId)) {
+    const started = performance.now();
     const res = handleSandboxRequest(init?.method, apiPath, init?.body);
+    if (callLogEnabled()) {
+      recordCall({
+        method: (init?.method ?? "GET").toUpperCase(),
+        url: `practice-tenant://${DEMO_TENANT_HOST}${apiPath}`,
+        status: res.status,
+        ms: Math.round(performance.now() - started),
+        requestHeaders: { Accept: "application/json", Authorization: "Bearer «practice tenant, no token»" },
+        requestBody: maskBody(init?.body as string | undefined),
+        responseHeaders: maskHeaders(res.headers),
+        responseBody: maskBody(typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? null)),
+      });
+    }
     if (res.status >= 400) {
       const body = (res.data ?? {}) as Record<string, unknown>;
       const sandboxErr: VerifyApiErrorPayload = {
@@ -440,7 +455,7 @@ async function request<T>(
   });
 
   const url = `${assertAllowedTenantUrl(normalizeTenantUrl(tenant.tenantUrl))}${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
-  const res = await fetch(url, {
+  const res = await recordedFetch(url, {
     ...init,
     headers: {
       Accept: "application/json",
@@ -461,7 +476,7 @@ async function request<T>(
       cacheKey: tenant.id,
       forceRefresh: true,
     });
-    const retryRes = await fetch(url, {
+    const retryRes = await recordedFetch(url, {
       ...init,
       headers: {
         Accept: "application/json",
@@ -514,7 +529,7 @@ export async function verifyApiGetBytes(
   const url = `${assertAllowedTenantUrl(normalizeTenantUrl(tenant.tenantUrl))}${apiPath.startsWith("/") ? apiPath : `/${apiPath}`}`;
   const go = async (force: boolean) => {
     const token = await fetchClientCredentialsToken({ tenantUrl: tenant.tenantUrl, clientId: tenant.clientId, clientSecret: tenant.clientSecret, cacheKey: tenant.id, forceRefresh: force });
-    return fetch(url, { method: "GET", headers: { Accept: accept, Authorization: `Bearer ${token.accessToken}` }, cache: "no-store" });
+    return recordedFetch(url, { method: "GET", headers: { Accept: accept, Authorization: `Bearer ${token.accessToken}` }, cache: "no-store" });
   };
   let res = await go(false);
   if (res.status === 401) {
@@ -535,7 +550,7 @@ export async function fetchBothDiscoveryDocs(tenantUrl: string): Promise<{ oauth
   const urls = { oauth2: `${base}/oauth2/.well-known/openid-configuration`, legacy: `${base}/oidc/endpoint/default/.well-known/openid-configuration` };
   const get = async (u: string) => {
     try {
-      const r = await fetch(u, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      const r = await recordedFetch(u, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
       if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) return undefined;
       return (await r.json()) as Record<string, unknown>;
     } catch {
