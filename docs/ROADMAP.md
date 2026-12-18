@@ -117,7 +117,7 @@ Original plan:
   - Glossary 2.0 (MDX).
   - 1C AI tutor.
   - More scenarios: `broken-redirect-uri`, `missing-entitlement`, `expired-saml-cert`.
-  - Moving the OIDC discovery and X-Ray demo fallbacks (`discovery`, `test-connection`, `xray/*`, `protocol-lab`, `sync/snapshot`) and the MCP demo branches onto the sandbox.
+  - ✅ Moving the OIDC discovery and X-Ray demo fallbacks and the MCP demo branches onto the sandbox (see "Demo fallbacks onto the practice tenant" below).
   - Missions on read-only live state.
 **1A. Sandbox tenant (replace scattered demo branches)**
 - Use MSW (or a local route-handler adapter) implementing the same Verify contract as live; delete per-route `isDemo` branches.
@@ -431,6 +431,17 @@ Read-only probes on the live tenant, each API from IBM's reference:
 - **Done:** the Posture Auditor has a fifth pillar, **Identity & governance** (weight 0.15, alongside the existing weights, so scores are unchanged when it can't be read). Its 15 rules (`src/lib/posture/rules-governance.ts`) mirror the high, medium and low findings of the identity-source, lifecycle and privacy reviews; info findings are not posture problems. Each module's read path moved to a shared collector (`src/lib/server/{idsources,lifecycle,privacy}-collect.ts`) used by both its own route and the scan, so the logic lives in one place. A feed that can't be read skips only its rules, with the entitlement it needs. Findings link to the Verify Studio page that teaches the fix. Lifecycle campaign findings now carry `campaignId`. The practice tenant keeps the last 1,000 reads (was 200), so a scan can't push a learner's directory lookups out of the log the checks read.
 - **Verified:** on the practice tenant, `healthy` raises no governance findings and the three Phase 7 scenarios raise theirs. On the live tenant (read-only scan): governance 83, with 3 × `IDS-SECRET-READABLE` and 1 × `IDS-UNUSED`; lifecycle and privacy pass. None of the 7 identity-source property values appears in the scan response.
 - **Not verified / limits:** deep links for these screens open the console home (`/ui/admin`), since their exact paths are unverified. Access-policy simulator and event findings aren't fed yet.
+
+#### Demo fallbacks onto the practice tenant ✅ (branch `feat/sandbox-fallbacks`)
+- **Done:** demo mode now reads from the practice tenant instead of hard-coded answers in the routes.
+  - The practice tenant has one discovery document set (`sandbox/oauth-lab.ts`), shaped like a live tenant's: `/oauth2` keeps its endpoints under the issuer, and the legacy issuer `/oidc/endpoint/default` serves them from `/v1.0/endpoint/default`. `DEMO_DISCOVERY_DOC` is now that legacy document, so `discovery`, `test-connection`, X-Ray and the MCP discovery tool all show the same thing.
+  - The practice tenant serves FIDO2 relying parties at `GET /config/v2.0/factors/fido2/relyingparties` (`sandbox/fido2.ts`), and the Protocol Lab's capabilities route no longer has a demo branch.
+  - The MCP tools `verify_list_applications`, `verify_list_attributes` and `verify_query_audit_events` go through the practice tenant like every other tool. The events tool now reads `event_type`, which is what Verify returns.
+  - A live tenant's attribute list is no longer padded with demo attributes when it is empty or unreadable, because a claim mapped to an attribute the tenant doesn't have would fail on save.
+  - `DEMO_TENANT_URL` lives in the leaf module `sandbox/urls.ts`, which avoids an import cycle with `sandbox/state`.
+- **Bug fixed:** the FIDO2 relying-party path was `/v2.0/factors/fido2/relyingparties`, which returns 405 (`CSIAK4305E`) on a live tenant, so the Passkey Inspector never showed live relying parties. IBM documents `/config/v2.0/...` (reference `list_4`, readMFAMethods or manageMFAMethods). The manifest entry is now verified, and the card shows the documented fields (attestation types, credProtect, metadata enforcement) instead of two fields that don't exist.
+- **Verified:** read-only on the live tenant: the corrected path returns 200 with 1 relying party, and the page shows it with a clean console. Discovery endpoint paths were compared with the live tenant's. The wizard gets the live tenant's 61 attributes and the practice tenant's 13.
+- **Not changed:** X-Ray still mints demo tokens in `/api/xray/start`, signed with the practice key the discovery JWKS publishes, since the fake API has no authorize or token endpoint.
 
 ---
 

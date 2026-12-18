@@ -4,8 +4,9 @@ import {
   buildVerifyProxyResponseHeaders,
   testVerifyTenantConnection,
 } from "@/lib/server/verify-client";
-import { DEMO_DISCOVERY_DOC, DEMO_TENANT_URL } from "@/lib/server/demo-crypto";
-import type { ConnectionTestResult } from "@/lib/types";
+import { sandboxDiscovery } from "@/lib/server/sandbox/oauth-lab";
+import { SANDBOX_TENANT_ID } from "@/lib/server/sandbox/tenant";
+import type { ConnectionTestResult, OidcDiscoveryDoc } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,22 +20,19 @@ export async function POST(req: Request) {
       clientSecret?: string;
     };
 
-    if (body.demoMode || body.tenantId === "__demo__") {
+    if (body.demoMode || body.tenantId === SANDBOX_TENANT_ID) {
+      // The practice tenant is in-process: there is no token to request. Report its own
+      // discovery document (the one the Protocol Lab reads) and the scopes it grants.
+      const { legacy } = sandboxDiscovery();
+      const issuer = String(legacy.issuer);
       const result: ConnectionTestResult = {
         ok: true,
-        latencyMs: 42,
-        tokenEndpoint: `${DEMO_TENANT_URL}/v1.0/endpoint/default/token`,
-        discoveryEndpoint: `${DEMO_TENANT_URL}/oidc/endpoint/default/.well-known/openid-configuration`,
-        scopes: [
-          "openid",
-          "manageApplications",
-          "readApplications",
-          "readAttributes",
-          "readUsers",
-          "readGroups",
-        ],
+        latencyMs: 0,
+        tokenEndpoint: String(legacy.token_endpoint),
+        discoveryEndpoint: `${issuer}/.well-known/openid-configuration`,
+        scopes: ["openid", "manageApplications", "readApplications", "readAttributes", "readUsers", "readGroups"],
         tokenExpiresIn: 7200,
-        discovery: DEMO_DISCOVERY_DOC,
+        discovery: legacy as unknown as OidcDiscoveryDoc,
       };
       return NextResponse.json(result);
     }

@@ -48,7 +48,7 @@ export function useWizardLoaders(sandbox: boolean, safeMode: boolean) {
           tenantLabel: activeTenant?.label,
         });
         const data = await res.json();
-        if (!cancelled) setDirectoryAttributes(data.attributes ?? data.fallbackAttributes ?? []);
+        if (!cancelled && res.ok) setDirectoryAttributes(data.attributes ?? []);
       } catch {
         // Keep current list
       } finally {

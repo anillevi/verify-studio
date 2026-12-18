@@ -143,7 +143,7 @@ export function ProtocolPasskeyLab() {
 
   // DPoP State
   const [dpopHtm, setDpopHtm] = useState("POST");
-  const [dpopHtu, setDpopHtu] = useState("https://demo.verify.ibm.com/oidc/endpoint/default/token");
+  const [dpopHtu, setDpopHtu] = useState("https://demo.verify.ibm.com/v1.0/endpoint/default/token");
   const [dpopAlg, setDpopAlg] = useState<"ES256" | "RS256">("ES256");
   const [dpopAccessToken, setDpopAccessToken] = useState("");
   const [dpopNonce, setDpopNonce] = useState("");
@@ -288,12 +288,12 @@ export function ProtocolPasskeyLab() {
     `  --data-urlencode "nonce=${parNonce}"`,
     ``,
     `# Step 2: Redirect browser with tamper-proof request_uri only:`,
-    `# ${caps?.authorizationEndpoint ?? "https://demo.verify.ibm.com/oidc/endpoint/default/authorize"}?client_id=${encodeURIComponent(parClientId)}&request_uri=urn:ietf:params:oauth:request_uri:6esc_11ACC5bwc014ltc14eY22c`,
+    `# ${caps?.authorizationEndpoint ?? "https://demo.verify.ibm.com/v1.0/endpoint/default/authorize"}?client_id=${encodeURIComponent(parClientId)}&request_uri=urn:ietf:params:oauth:request_uri:6esc_11ACC5bwc014ltc14eY22c`,
   ].join("\n");
 
   const tokenExchangeCurl = [
     `# RFC 8693 OAuth 2.0 Token Exchange (${txMode === "delegation" ? "Delegation with actor_token" : "Impersonation"})`,
-    `curl -sS -X POST "${caps?.tokenEndpoint ?? "https://demo.verify.ibm.com/oidc/endpoint/default/token"}" \\`,
+    `curl -sS -X POST "${caps?.tokenEndpoint ?? "https://demo.verify.ibm.com/v1.0/endpoint/default/token"}" \\`,
     `  -H "Content-Type: application/x-www-form-urlencoded" \\`,
     `  -u "<service_client_id>:<service_client_secret>" \\`,
     `  --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \\`,
@@ -774,7 +774,7 @@ export function ProtocolPasskeyLab() {
                   Tenant FIDO2 Relying Parties
                 </CardTitle>
                 <CardDescription>
-                  Read-only lookup via <code className="font-mono">GET /v2.0/factors/fido2/relyingparties</code>
+                  Read-only lookup via <code className="font-mono">GET /config/v2.0/factors/fido2/relyingparties</code> (readMFAMethods)
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -795,10 +795,10 @@ export function ProtocolPasskeyLab() {
                           </div>
                         ) : null}
                         <div className="text-muted-foreground">
-                          Attestation: <code className="font-mono">{rp.attestation ?? "default"}</code>
-                          {rp.allowBackupEligible !== undefined
-                            ? ` · Synced passkeys: ${rp.allowBackupEligible ? "Allowed" : "Hardware-bound only"}`
-                            : ""}
+                          {rp.enabled === false ? "Disabled · " : ""}
+                          Attestation types: <code className="font-mono">{rp.attestationTypes.length ? rp.attestationTypes.join(", ") : "default"}</code>
+                          {rp.credProtect ? <> · credProtect: <code className="font-mono">{rp.credProtect}</code></> : null}
+                          {rp.metadataEnforced !== undefined ? ` · Metadata ${rp.metadataEnforced ? "required" : "not required"}` : ""}
                         </div>
                       </div>
                     ))

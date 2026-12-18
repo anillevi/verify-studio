@@ -19,6 +19,7 @@ import { handleIdentitySources } from "@/lib/server/sandbox/idsource-api";
 import { handleLifecycle } from "@/lib/server/sandbox/lifecycle-api";
 import { handlePrivacy } from "@/lib/server/sandbox/privacy-api";
 import { parseQuotedList } from "@/lib/events/catalog";
+import { fido2RelyingPartiesResponse } from "@/lib/server/sandbox/fido2";
 import { matchesScimFilter, normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
@@ -247,6 +248,7 @@ export function handleSandboxRequest(
     const r = privRes.status >= 400 ? err(s, privRes.status, String((privRes.data as Json).messageId), String((privRes.data as Json).messageDescription)) : ok(s, privRes.data, privRes.status);
     return isWrite && privRes.status < 400 ? done(r) : r;
   }
+  if (method === "GET" && path === "/config/v2.0/factors/fido2/relyingparties") return ok(s, fido2RelyingPartiesResponse());
   const idsRes = handleIdentitySources(s, method, seg, json());
   if (idsRes) {
     const r = idsRes.status >= 400 ? err(s, idsRes.status, String((idsRes.data as Json).messageId), String((idsRes.data as Json).messageDescription)) : ok(s, idsRes.data, idsRes.status);

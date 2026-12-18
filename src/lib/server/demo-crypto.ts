@@ -7,7 +7,9 @@ import type {
   VerifyDirectoryAttribute,
 } from "@/lib/types";
 
-export const DEMO_TENANT_URL = "https://demo.verify.ibm.com";
+import { DEMO_TENANT_URL } from "@/lib/server/sandbox/urls";
+import { sandboxDiscovery } from "@/lib/server/sandbox/oauth-lab";
+export { DEMO_TENANT_URL };
 export const DEMO_ISSUER = `${DEMO_TENANT_URL}/oidc/endpoint/default`;
 export const DEMO_KID = "verify-demo-rs256-key-2026";
 
@@ -40,26 +42,11 @@ export async function getDemoKeyBundle(): Promise<DemoKeyBundle> {
   return globalForDemo.__verifyStudioDemoKeys;
 }
 
-export const DEMO_DISCOVERY_DOC: OidcDiscoveryDoc = {
-  issuer: DEMO_ISSUER,
-  authorization_endpoint: `${DEMO_ISSUER}/authorize`,
-  token_endpoint: `${DEMO_ISSUER}/token`,
-  userinfo_endpoint: `${DEMO_ISSUER}/userinfo`,
-  jwks_uri: `${DEMO_ISSUER}/jwks`,
-  introspection_endpoint: `${DEMO_ISSUER}/introspect`,
-  revocation_endpoint: `${DEMO_ISSUER}/revoke`,
-  end_session_endpoint: `${DEMO_ISSUER}/logout`,
-  scopes_supported: ["openid", "profile", "email", "phone", "address", "offline_access"],
-  response_types_supported: ["code", "id_token", "code id_token"],
-  grant_types_supported: [
-    "authorization_code",
-    "refresh_token",
-    "client_credentials",
-    "urn:ietf:params:oauth:grant-type:device_code",
-  ],
-  id_token_signing_alg_values_supported: ["RS256", "ES256"],
-  code_challenge_methods_supported: ["S256", "plain"],
-};
+/**
+ * The practice tenant's legacy discovery document (sandbox/oauth-lab.ts), the issuer demo
+ * tokens use. One source of truth for every demo-mode path.
+ */
+export const DEMO_DISCOVERY_DOC = sandboxDiscovery().legacy as unknown as OidcDiscoveryDoc;
 
 export const DEMO_DIRECTORY_ATTRIBUTES: VerifyDirectoryAttribute[] = [
   {

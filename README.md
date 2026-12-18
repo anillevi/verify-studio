@@ -142,6 +142,7 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Fixes:** a `hardening` edit kind on the existing app-edit route sets only those fields (grants can only be turned off). On live tenants it needs a Safe Mode unlock, like every other edit.
 - **Explainers:** RAR (RFC 9396), WebAuthn Level 3 (passkey autofill, hybrid, `getClientCapabilities()` read from your browser) and Shared Signals/CAEP. Neither RAR nor an SSF endpoint was advertised by the tested tenant, and the UI says so.
 - **Course "Modern auth" (`modern-auth`):** a mission (the two endpoints), the lab `fapi-payments` (get a copied Payments API client through a FAPI review without turning off sign-in) and a quiz.
+- **FIDO2 relying parties:** the Passkey Inspector reads `GET /config/v2.0/factors/fido2/relyingparties` (needs readMFAMethods or manageMFAMethods) and shows each relying party's origins, accepted attestation types, credProtect level and whether metadata is required. The practice tenant serves two relying parties of its own, and its discovery documents follow a live tenant's layout.
 
 ## MCP server for AI agents (Phase 6.2)
 

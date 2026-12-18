@@ -2,10 +2,7 @@ import { listPublicTenants, getTenantWithSecret } from "@/lib/server/tenant-stor
 import { fetchBothDiscoveryDocs, verifyApiRequest } from "@/lib/server/verify-client";
 import { getMcpPolicy, tenantAllowed } from "@/lib/server/mcp/policy";
 import {
-  DEMO_DIRECTORY_ATTRIBUTES,
   DEMO_DISCOVERY_DOC,
-  buildDemoAuditEvents,
-  getDemoApplications,
 } from "@/lib/server/demo-crypto";
 import { inspectTokenOrSaml } from "@/lib/server/xray-inspector";
 import { runPosture } from "@/lib/posture/engine";
@@ -78,10 +75,6 @@ export async function executeMcpTool(
       if (!tenantId) {
         return { result: { error: "Missing required argument: tenantId" }, isError: true };
       }
-      if (isDemo) {
-        const apps = getDemoApplications();
-        return { result: { isDemo: true, count: apps.length, applications: apps } };
-      }
       const limit = Math.min(30, Math.max(1, Number(args.limit) || 20));
       const { data } = await verifyApiRequest<{
         _embedded?: { applications?: Record<string, unknown>[] };
@@ -125,7 +118,7 @@ export async function executeMcpTool(
       );
       return {
         result: {
-          isDemo: false,
+          isDemo,
           totalFound: rawList.length,
           returned: hydrated.length,
           applications: hydrated,
@@ -137,22 +130,13 @@ export async function executeMcpTool(
       if (!tenantId) {
         return { result: { error: "Missing required argument: tenantId" }, isError: true };
       }
-      if (isDemo) {
-        return {
-          result: {
-            isDemo: true,
-            count: DEMO_DIRECTORY_ATTRIBUTES.length,
-            attributes: DEMO_DIRECTORY_ATTRIBUTES,
-          },
-        };
-      }
       const { data } = await verifyApiRequest<unknown>(tenantId, "/v1.0/attributes");
       const rawList = Array.isArray(data)
         ? data
         : ((data as Record<string, unknown>)?.attributes as Record<string, unknown>[]) ?? [];
       return {
         result: {
-          isDemo: false,
+          isDemo,
           count: rawList.length,
           attributes: rawList.map((a: Record<string, unknown>) => ({
             name: a.name,
@@ -174,12 +158,6 @@ export async function executeMcpTool(
       const size = Math.min(100, Math.max(1, Number(args.size) || 25));
       const toMs = Date.now();
       const fromMs = toMs - hoursBack * 60 * 60 * 1000;
-
-      if (isDemo) {
-        const events = buildDemoAuditEvents(toMs - 10 * 60 * 1000).slice(0, size);
-        // Note: practice tenant narrative events (HAR correlation). Route parity: /api/verify/events.
-        return { result: { isDemo: true, count: events.length, events } };
-      }
 
       const qs = new URLSearchParams({
         from: String(Math.floor(fromMs)),
@@ -205,14 +183,14 @@ export async function executeMcpTool(
 
       return {
         result: {
-          isDemo: false,
+          isDemo,
           count: rawList.length,
           events: rawList.map((ev) => {
             const d = (ev.data as Record<string, unknown> | undefined) ?? {};
             return {
               id: ev.id,
               timeIso: ev.time ? new Date(Number(ev.time)).toISOString() : undefined,
-              type: ev.type,
+              type: ev.event_type ?? ev.type,
               result: d.result ?? ev.result,
               username: d.username ?? d.performedby_username,
               applicationName: d.applicationname,
@@ -270,7 +248,7 @@ export async function executeMcpTool(
         return { result: { error: "Missing required argument: tenantId" }, isError: true };
       }
       if (isDemo) {
-        return { result: { isDemo: true, discovery: DEMO_DISCOVERY_DOC } };
+        return { result: { isDemo: true, discoveryEndpoint: `${DEMO_DISCOVERY_DOC.issuer}/.well-known/openid-configuration`, discovery: DEMO_DISCOVERY_DOC } };
       }
       const tenant = await getTenantWithSecret(tenantId);
       if (!tenant) {
