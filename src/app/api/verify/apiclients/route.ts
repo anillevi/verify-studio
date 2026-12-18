@@ -117,13 +117,49 @@ export async function POST(req: Request) {
       { method: isUpdate ? "PUT" : "POST", body: JSON.stringify(payload), headers: { "Content-Type": "application/json" } }
     );
     const out: Record<string, unknown> = { ok: true, status };
-    if (!isUpdate && data && typeof data === "object") {
-      out.apiClient = mapClient(data, 0);
-      // Shown once to the user; never logged or stored by Verify Studio.
-      if (typeof data.clientSecret === "string") out.clientSecret = data.clientSecret;
+    if (!isUpdate) {
+      // IBM createapiclient: 201 with an empty body. "You must perform a GET operation on
+      // the returned location header to get the generated client ID and secret."
+      // (Live tenant 2026-12-18: Location .../apisecurity/v1.0/apiclients/{id}.) The
+      // practice tenant returns the record in the body instead.
+      let record = data && typeof data === "object" && Object.keys(data).length > 0 ? data : undefined;
+      const newId = headers.get("location")?.split("/").filter(Boolean).pop();
+      if (!record && newId) {
+        const got = await verifyApiRequest<Record<string, unknown>>(tenantId, `/v1.0/apiclients/${encodeURIComponent(newId)}`);
+        record = got.data;
+      }
+      if (record) {
+        out.apiClient = mapClient(record, 0);
+        // Shown once to the user; never logged or stored by Verify Studio.
+        if (typeof record.clientSecret === "string") out.clientSecret = record.clientSecret;
+      }
     }
     return NextResponse.json(out, { status: isUpdate ? 200 : 201, headers: buildVerifyProxyResponseHeaders(label, headers) });
   } catch (err) {
     return errorResponse(err, label, isUpdate ? "Failed to update the API client." : "Failed to create the API client.");
+  }
+}
+
+/**
+ * DELETE /api/verify/apiclients?tenantId=…&clientId=… → DELETE /v1.0/apiclients/{clientId}
+ * (IBM deleteapiclient, manageAPIClients; "A successful response is returned even if the
+ * object does not exist"). Live tenants need a Safe Mode unlock like every write.
+ */
+export async function DELETE(req: Request) {
+  const sp = new URL(req.url).searchParams;
+  const tenantId = resolveTenantIdFromSearch(sp);
+  const clientId = sp.get("clientId")?.trim();
+  if (!clientId) {
+    return NextResponse.json({ messageId: "VS_APICLIENT_ID_REQUIRED", messageDescription: "clientId is required." }, { status: 400 });
+  }
+  const label = `DELETE /v1.0/apiclients/${clientId}`;
+  if (isSafeModeBlocked(tenantId, isSandboxTenantId(tenantId))) {
+    return NextResponse.json(safeModeBlockedPayload(), { status: 403 });
+  }
+  try {
+    const { headers } = await verifyApiRequest(tenantId, `/v1.0/apiclients/${encodeURIComponent(clientId)}`, { method: "DELETE" });
+    return NextResponse.json({ ok: true, clientId }, { headers: buildVerifyProxyResponseHeaders(label, headers) });
+  } catch (err) {
+    return errorResponse(err, label, "Failed to delete the API client.");
   }
 }

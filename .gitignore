@@ -13,6 +13,7 @@
 
 # next.js
 /.next/
+/.next-live/
 /out/
 
 # production
@@ -42,3 +43,6 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
+
+# live-tenant test report (holds tenant data)
+/live-report/

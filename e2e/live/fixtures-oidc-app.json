@@ -1,0 +1,58 @@
+{
+  "name": "vs-e2e-APP",
+  "description": "Created by the Verify Studio live test suite; deleted at the end of the run.",
+  "templateId": "1",
+  "applicationState": true,
+  "customization": {
+    "themeId": "default"
+  },
+  "provisioning": {
+    "provisioningState": "disabled",
+    "policies": {
+      "provPolicy": "disabled",
+      "deProvPolicy": "disabled",
+      "deProvAction": "disabled",
+      "passwordSync": "disabled"
+    }
+  },
+  "visibleOnLaunchpad": true,
+  "providers": {
+    "sso": {
+      "idpInitiatedSSOSupport": "false",
+      "userOptions": "oidc"
+    },
+    "oidc": {
+      "applicationUrl": "https://localhost:3000",
+      "consentAction": "never_prompt",
+      "requirePkceVerification": "true",
+      "restrictScopes": "false",
+      "scopes": [],
+      "token": {
+        "accessTokenType": "jwt"
+      },
+      "properties": {
+        "grantTypes": {
+          "authorizationCode": "true",
+          "clientCredentials": "false",
+          "implicit": "false",
+          "ropc": "false",
+          "deviceFlow": "false",
+          "jwtBearer": "false"
+        },
+        "redirectUris": [
+          "https://localhost:3000/callback"
+        ],
+        "doNotGenerateClientSecret": "true",
+        "generateRefreshToken": "true",
+        "accessTokenExpiry": 7200,
+        "refreshTokenExpiry": 259200,
+        "renewRefreshToken": "false",
+        "sendAllKnownUserAttributes": "true",
+        "idTokenSigningAlg": "RS256",
+        "idTokenEncryptAlg": "none",
+        "idTokenEncryptEnc": "none",
+        "consentType": "dpcm"
+      }
+    }
+  }
+}

@@ -13,7 +13,9 @@
     "mcp:stdio": "node scripts/verify-mcp-stdio.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:live": "playwright test -c playwright.live.config.ts",
+    "test:live:read": "playwright test -c playwright.live.config.ts --project=live-read"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.14",
