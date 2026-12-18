@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     };
 
     const htm = (body.htm || "POST").toUpperCase();
-    const htu = (body.htu || "https://demo.verify.ibm.com/oidc/endpoint/default/token").split(
+    const htu = (body.htu || "https://demo.verify.ibm.com/v1.0/endpoint/default/token").split(
       "?"
     )[0];
     const alg = body.alg === "RS256" ? "RS256" : "ES256";

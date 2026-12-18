@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
 import { fetchOidcDiscovery } from "@/lib/server/verify-client";
 import { DEMO_DISCOVERY_DOC, getDemoKeyBundle } from "@/lib/server/demo-crypto";
+import { isSandboxTenantId } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +10,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const tenantId = searchParams.get("tenantId");
-  const demoMode = searchParams.get("demoMode") === "true" || tenantId === "__demo__";
+  const demoMode = searchParams.get("demoMode") === "true" || (tenantId !== null && isSandboxTenantId(tenantId));
 
+  // Practice tenant: its own legacy discovery document (the issuer demo tokens use) and the
+  // public key that really signs them, so a learner can verify a demo token by hand.
   if (demoMode) {
     const { publicJwk } = await getDemoKeyBundle();
     return NextResponse.json({

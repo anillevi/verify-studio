@@ -357,11 +357,13 @@ export const VERIFY_API = {
   fido2RelyingParties: {
     id: "fido2RelyingParties",
     method: "GET",
-    path: "/v2.0/factors/fido2/relyingparties",
+    path: "/config/v2.0/factors/fido2/relyingparties",
     summary: "List FIDO2 relying-party configurations.",
-    entitlements: [],
-    docUrl: `${DOCS}/authentication-factors-20`,
-    status: "unverified",
+    entitlementsVerified: true,
+    entitlements: ["readMFAMethods", "manageMFAMethods"],
+    docUrl: `${DOCS}/list_4`,
+    status: "verified",
+    verifiedAt: "2026-12-18",
   },
   apiClientCreate: {
     id: "apiClientCreate",

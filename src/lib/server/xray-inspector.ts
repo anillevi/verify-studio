@@ -14,7 +14,7 @@ import type {
   XRayInspectionResult,
 } from "@/lib/types";
 import { formatTimestamp, normalizeTenantUrl } from "@/lib/utils";
-import { DEMO_ISSUER, DEMO_TENANT_URL, getDemoKeyBundle } from "@/lib/server/demo-crypto";
+import { DEMO_DISCOVERY_DOC, DEMO_ISSUER, DEMO_TENANT_URL, getDemoKeyBundle } from "@/lib/server/demo-crypto";
 import { fetchOidcDiscovery } from "@/lib/server/verify-client";
 
 const CLAIM_META: Record<
@@ -291,7 +291,7 @@ async function inspectJwtToken(
         status: "demo-verified",
         algorithm: alg ?? "RS256",
         kid: kid ?? publicJwk.kid,
-        jwksUri: `${DEMO_ISSUER}/jwks`,
+        jwksUri: DEMO_DISCOVERY_DOC.jwks_uri,
         message: "Signature cryptographically verified against Demo Tenant RS256 JWKS.",
       };
     } catch {
@@ -299,7 +299,7 @@ async function inspectJwtToken(
         status: "invalid",
         algorithm: alg,
         kid,
-        jwksUri: `${DEMO_ISSUER}/jwks`,
+        jwksUri: DEMO_DISCOVERY_DOC.jwks_uri,
         message:
           "Signature verification failed against Demo Tenant JWKS (token may be tampered or signed by another key).",
       };

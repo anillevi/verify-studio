@@ -3,7 +3,6 @@ import {
   buildVerifyProxyResponseHeaders,
   verifyApiRequest,
 } from "@/lib/server/verify-client";
-import { DEMO_DIRECTORY_ATTRIBUTES } from "@/lib/server/demo-crypto";
 import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import type { VerifyApiErrorPayload, VerifyDirectoryAttribute } from "@/lib/types";
 
@@ -39,7 +38,9 @@ export async function GET(req: Request) {
 
     return NextResponse.json(
       {
-        attributes: attributes.length > 0 ? attributes : DEMO_DIRECTORY_ATTRIBUTES,
+        // The practice tenant serves its own attribute list. A live tenant gets exactly what
+        // Verify returned: mapping a claim to an attribute it doesn't have would fail on save.
+        attributes,
         isDemo,
       },
       { headers: buildVerifyProxyResponseHeaders("GET /v1.0/attributes", headers) }
@@ -52,7 +53,6 @@ export async function GET(req: Request) {
         messageDescription:
           apiErr?.messageDescription ?? "Failed to fetch attributes from /v1.0/attributes.",
         raw: apiErr?.raw,
-        fallbackAttributes: DEMO_DIRECTORY_ATTRIBUTES,
       },
       {
         status: apiErr?.status ?? 502,

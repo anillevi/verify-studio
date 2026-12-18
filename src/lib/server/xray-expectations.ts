@@ -4,7 +4,7 @@
  * Server-only.
  */
 import type { XRayDiagnostic, XRayInspectionResult } from "@/lib/types";
-import { DEMO_ISSUER, DEMO_KID } from "@/lib/server/demo-crypto";
+import { DEMO_DISCOVERY_DOC, DEMO_KID } from "@/lib/server/demo-crypto";
 
 export interface XRayExpectations {
   expectedNonce?: string;
@@ -40,7 +40,7 @@ export function applyExpectationDiagnostics(result: XRayInspectionResult, exp: X
   }
 
   const sig = result.signatureVerification;
-  if (sig?.status === "invalid" && sig.jwksUri === `${DEMO_ISSUER}/jwks` && header.kid && header.kid !== DEMO_KID) {
+  if (sig?.status === "invalid" && sig.jwksUri === DEMO_DISCOVERY_DOC.jwks_uri && header.kid && header.kid !== DEMO_KID) {
     add.push({
       id: "kid-not-in-jwks",
       severity: "error",
