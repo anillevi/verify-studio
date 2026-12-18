@@ -181,6 +181,16 @@ Live tenants are read-only. On the practice tenant you can toggle enabled, show,
 
 Live tenants are read-only, and campaigns show as "not available" when the tenant doesn't return a list. On the practice tenant you can enable deprovisioning, set an adoption rule, run account sync and change a campaign's end action. Course **Lifecycle** (`/learn?path=lifecycle`) has the lab "The contractor who left still has a CRM account".
 
+## Data Privacy & Consent (Phase 7.4)
+
+`/privacy` reads purposes, privacy rules, the policy's rule order (`GET /config/v1.0/privacy/policies/default`) and consent counts (readPurpose, readPrivacyPolicy, readPrivacyConsent). It shows:
+
+- **A data usage approval simulator**: pick a purpose, place and the user's answer so far, and see which rule decides and why, rule by rule. It runs in the browser; the approval API is never called on a live tenant.
+- **A review**: a catch-all rule placed before others, rules that ask for consent but decide Allow, pre-ticked opt-ins, expired or unused rules.
+- **Purposes**, with whether a new version makes users re-consent, and **consent counts**. Consent records stay on the server.
+
+Live tenants are read-only. On the practice tenant you can reorder the policy and change a rule's decision and opt-in default. Course **Privacy** (`/learn?path=privacy`) has the lab "Marketing emails to EU users who never opted in".
+
 ## Testing
 
 ```bash

@@ -6,6 +6,7 @@ import {
   Route,
   DoorOpen,
   UserMinus,
+  FileLock,
   Cpu,
   FileSearch,
   Fingerprint,
@@ -36,6 +37,7 @@ const ICON_MAP = {
   Route,
   DoorOpen,
   UserMinus,
+  FileLock,
 } as const;
 
 export function ModuleIcon({

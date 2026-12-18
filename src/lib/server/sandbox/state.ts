@@ -4,6 +4,7 @@
  * reproducible state (fixed seed) so lessons and labs behave the same way
  * every time.
  */
+import { bypassPrivacy, defaultPrivacy, type SandboxPrivacy } from "@/lib/server/sandbox/privacy";
 import { LEAVER_USER_ID, SALESFORCE_APP, defaultLifecycle, leaverLifecycle, provisioningFor, type SandboxLifecycle, type SandboxProvisioning } from "@/lib/server/sandbox/lifecycle";
 import { CLOUD_DIRECTORY_ID, defaultSources, githubSource, type SandboxIdentitySource } from "@/lib/server/sandbox/idsources";
 import { presetPolicies, workforcePolicy, WORKFORCE_POLICY_ID, type SandboxPolicyRecord } from "@/lib/server/sandbox/policies";
@@ -116,6 +117,8 @@ export interface SandboxState {
   flows: import("@/lib/server/sandbox/flow-lab").SandboxFlowModel[];
   /** Accounts and certification campaigns (sandbox/lifecycle.ts). */
   lifecycle: SandboxLifecycle;
+  /** Data privacy: purposes, rules, policy, consents (sandbox/privacy.ts). */
+  privacy: SandboxPrivacy;
   /** Identity sources (sandbox/idsources.ts). */
   identitySources: SandboxIdentitySource[];
   /** Custom attributes with functions (attribute-function labs). */
@@ -152,7 +155,8 @@ export type SandboxScenarioId =
   | "agent-api-client"
   | "policy-rule-order"
   | "idp-public-signup"
-  | "leaver-keeps-access";
+  | "leaver-keeps-access"
+  | "marketing-consent-bypass";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -331,6 +335,12 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "David Park's contract ended and he was disabled in Verify, but the Salesforce CRM audit still lists his account, plus one nobody owns.",
     injectedProblem: "Salesforce CRM provisions accounts with deprovisioning off and no adoption rule, and the quarterly review approves everything nobody reviewed.",
   },
+  {
+    id: "marketing-consent-bypass",
+    title: "Marketing emails went to EU users who never opted in",
+    summary: "A complaint says the shop emailed an EU customer who never ticked the marketing box. The privacy policy approved it.",
+    injectedProblem: "The catch-all rule sits first in the privacy policy, and the EU marketing rule's decision is Allow with the opt-in pre-ticked.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -463,6 +473,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     themeSaves: [],
     identitySources: defaultSources(),
     lifecycle: defaultLifecycle(),
+    privacy: defaultPrivacy(),
     directory: createInitialDemoDir(),
     actions: [],
     reads: [],
@@ -582,6 +593,9 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
     case "leaver-keeps-access":
       s.apps.push({ ...SALESFORCE_APP, entitledGroupIds: ["grp-sales", "grp-admins"], entitledUserIds: [LEAVER_USER_ID], provisioning: provisioningFor(false) });
       s.lifecycle = leaverLifecycle();
+      break;
+    case "marketing-consent-bypass":
+      s.privacy = bypassPrivacy();
       break;
     case "idp-public-signup":
       s.identitySources.push(githubSource(false));

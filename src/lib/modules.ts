@@ -28,7 +28,8 @@ export interface StudioModuleDefinition {
     | "Braces"
     | "Route"
     | "DoorOpen"
-    | "UserMinus";
+    | "UserMinus"
+    | "FileLock";
   tagline: string;
   complementValue: string;
   verifyApis: string[];
@@ -375,6 +376,22 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     requiredPermissions: ["manageAppAccessAdmin", "manageAccessCertification (for campaigns)"],
     mutatesTenant: false,
     keywords: ["lifecycle", "provisioning", "deprovisioning", "leaver", "joiner", "mover", "account sync", "reconciliation", "adoption", "orphan", "certification", "campaign", "access review", "recertification", "governance"],
+  },
+  {
+    id: "privacy",
+    name: "Data Privacy & Consent",
+    shortName: "Privacy",
+    href: "/privacy",
+    category: "config-governance",
+    status: "active",
+    iconName: "FileLock",
+    tagline: "Purposes, the ordered privacy policy and a data usage approval simulator: see why a user was or wasn't asked.",
+    complementValue:
+      "The console lists rules and the policy separately. See them in check order, simulate an approval for any purpose, place and answer, and spot catch-all rules placed first, rules that ask for consent but decide Allow, and pre-ticked opt-ins.",
+    verifyApis: ["GET /config/v1.0/privacy/purposes", "GET /config/v1.0/privacy/rules", "GET /config/v1.0/privacy/policies/default", "GET /config/v1.0/privacy/consents"],
+    requiredPermissions: ["readPurpose", "readPrivacyPolicy", "readPrivacyConsent (for consent counts)"],
+    mutatesTenant: false,
+    keywords: ["privacy", "consent", "gdpr", "purpose", "data purpose", "privacy rule", "privacy policy", "opt in", "opt out", "transparency", "data usage approval", "dua", "eula", "dpcm"],
   },
 ];
 
