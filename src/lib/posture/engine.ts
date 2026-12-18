@@ -6,7 +6,7 @@ import { POSTURE_RULES, RULES_VERIFIED_AT, type PosturePillar, type PostureRule,
 import type { PostureFinding, PostureInput, PostureReport, RuleStatus } from "@/lib/posture/types";
 
 const PENALTY: Record<PostureSeverity, number> = { critical: 25, high: 12, medium: 5, low: 2 };
-const PILLAR_WEIGHT: Record<PosturePillar, number> = { nhi: 0.35, apps: 0.35, policies: 0.15, telemetry: 0.15 };
+const PILLAR_WEIGHT: Record<PosturePillar, number> = { nhi: 0.35, apps: 0.35, policies: 0.15, telemetry: 0.15, governance: 0.15 };
 export const CRITICAL_CAP = 69;
 const SEVERITY_RANK: Record<PostureSeverity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -15,6 +15,11 @@ function skippedReason(rule: PostureRule, input: PostureInput): string | undefin
   if (rule.pillar === "apps" && !input.appsAccessible) return "Applications couldn't be read.";
   if (rule.pillar === "policies" && !input.policies.accessible) return "Access policies couldn't be read (needs readAccessPolicies or manageAccessPolicies).";
   if (rule.pillar === "telemetry" && !input.events.accessible) return "Events couldn't be read (needs manageReports or readReports).";
+  if (rule.feed) {
+    const feed = input.feeds?.[rule.feed];
+    if (!feed) return "Not collected in this scan.";
+    if (!feed.accessible) return feed.reason ?? "Couldn't be read.";
+  }
   return undefined;
 }
 
@@ -50,6 +55,7 @@ export function runPosture(input: PostureInput, rules: PostureRule[] = POSTURE_R
         adminPath: rule.adminPath,
         sources: rule.sources,
         ...(rule.limits ? { limits: rule.limits } : {}),
+        ...(rule.studioHref ? { studioHref: rule.studioHref } : {}),
       });
     }
   }

@@ -65,6 +65,7 @@ export interface LifecycleFinding {
   id: string;
   severity: Severity;
   appId?: string;
+  campaignId?: string;
   title: string;
   detail: string;
   fix: string;
@@ -119,6 +120,7 @@ export function reviewLifecycle(apps: LifecycleView[], campaigns: CampaignView[]
       f.push({
         id: "CERT-APPROVE-ALL",
         severity: "high",
+        campaignId: c.id,
         title: `Campaign "${c.name}" approves everything nobody reviewed`,
         detail: "IBM: Approve all \"grants the entitlement to any unreviewed users and groups.\" A reviewer who ignores the campaign certifies all access.",
         fix: "Edit the campaign: set the end action to Take no action or Reject all, and turn on reminders.",

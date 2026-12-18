@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { usePosture } from "@/components/posture/use-posture-state";
@@ -41,6 +42,13 @@ function FindingRow({ f, tenantUrl, open, toggle }: { f: PostureFinding; tenantU
               open console <ExternalLink className="h-3 w-3" />
             </a>
           </p>
+          {f.studioHref ? (
+            <p>
+              <Link href={f.studioHref} className="text-primary underline" data-testid="finding-studio-link">
+                Learn and fix it in Verify Studio
+              </Link>
+            </p>
+          ) : null}
           {f.limits ? <p className="text-xs text-muted-foreground">Limits: {f.limits}</p> : null}
           <ul className="text-xs space-y-0.5">
             {f.sources.map((s) => (

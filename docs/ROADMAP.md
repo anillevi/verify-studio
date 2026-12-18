@@ -427,6 +427,11 @@ Read-only probes on the live tenant, each API from IBM's reference:
 - **Not verified / limits:** `run report` (`POST /v1.0/reports/{name}`) isn't used; webhooks; event types the live tenant doesn't produce (adaptive_risk, threat, cert_campaign, account_sync, privacy_consent); the live `filter_key`/`filter_value` behaviour (built as documented, not exercised); usernames are shown (as in the console's reports), only credentials are removed.
 - **Carried forward:** correlation view (all events for one correlationid); "simulate this sign-in" from an authentication event into the Access Policy Simulator; report runs; CSV export with the same redaction; event-based findings for the Posture Auditor. **Phase 7 is complete.**
 
+#### Posture feeds from Phase 7 ✅ (branch `feat/posture-feeds`)
+- **Done:** the Posture Auditor has a fifth pillar, **Identity & governance** (weight 0.15, alongside the existing weights, so scores are unchanged when it can't be read). Its 15 rules (`src/lib/posture/rules-governance.ts`) mirror the high, medium and low findings of the identity-source, lifecycle and privacy reviews; info findings are not posture problems. Each module's read path moved to a shared collector (`src/lib/server/{idsources,lifecycle,privacy}-collect.ts`) used by both its own route and the scan, so the logic lives in one place. A feed that can't be read skips only its rules, with the entitlement it needs. Findings link to the Verify Studio page that teaches the fix. Lifecycle campaign findings now carry `campaignId`. The practice tenant keeps the last 1,000 reads (was 200), so a scan can't push a learner's directory lookups out of the log the checks read.
+- **Verified:** on the practice tenant, `healthy` raises no governance findings and the three Phase 7 scenarios raise theirs. On the live tenant (read-only scan): governance 83, with 3 × `IDS-SECRET-READABLE` and 1 × `IDS-UNUSED`; lifecycle and privacy pass. None of the 7 identity-source property values appears in the scan response.
+- **Not verified / limits:** deep links for these screens open the console home (`/ui/admin`), since their exact paths are unverified. Access-policy simulator and event findings aren't fed yet.
+
 ---
 
 ## 4. Module Upgrade Checklist (applied to every module)
