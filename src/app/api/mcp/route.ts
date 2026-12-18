@@ -6,7 +6,7 @@ import { auditMcpCall, decideMcpCall } from "@/lib/server/mcp/policy";
 
 /**
  * MCP Streamable HTTP endpoint (spec revision 2025-11-25, JSON responses only).
- * The /api middleware already refuses non-loopback Hosts, foreign Origins (403) and
+ * The /api proxy (src/proxy.ts) already refuses non-loopback Hosts, foreign Origins (403) and
  * token-less non-browser writes. Authorization is the local token: the spec makes OAuth
  * optional, and local stdio servers take credentials from the environment.
  */

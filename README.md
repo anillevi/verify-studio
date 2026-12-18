@@ -44,7 +44,7 @@ Press `Cmd+K` to jump anywhere, `Cmd+J` for the API activity log (each call expl
 ## Install
 
 Requirements:
-- **Node.js 20 or later** (developed on Node 24) and npm.
+- **Node.js 20.9 or later** (Next 16's minimum; developed on Node 24) and npm.
 - **Google Chrome**, for the end-to-end tests (Playwright uses the installed Chrome, no browser download).
 - macOS or Linux. Windows should work under WSL; it isn't tested.
 
@@ -113,7 +113,7 @@ The app starts in **demo mode** on the practice tenant. Switch with the flask bu
 
 ```bash
 npm run typecheck    # TypeScript
-npm run lint         # ESLint (incl. jsx-a11y)
+npm run lint         # ESLint (Next 16 flat config, incl. jsx-a11y and React Compiler rules)
 npm test             # Vitest unit tests (~350)
 npm run test:e2e     # Playwright + axe, ~100 tests on the practice tenant
 ```
@@ -178,6 +178,7 @@ If a write test fails midway, its cleanup still runs. To check by hand, search t
 ## Project layout
 
 ```
+src/proxy.ts             Local API guard for /api/* (Next 16 "proxy", formerly middleware)
 src/app/                 Next.js pages and API routes (/api/verify/* talk to Verify)
 src/components/          UI, one folder per module
 src/lib/<module>/        Pure logic per module (parsers, engines, rule catalogues), unit tested

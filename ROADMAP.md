@@ -36,13 +36,14 @@ Status as of **2026-12-18**: all planned phases are done. Pull requests are on `
 | — | **Posture feeds from Phase 7**: identity and governance pillar | #19 | 2026-12-18 |
 | — | **Demo fallbacks onto the practice tenant**; FIDO2 relying-party path fixed (`/config/v2.0/...`) | #20 | 2026-12-18 |
 | — | **Standing write unlock** ("until I lock it again"), persisted per tenant | #21 | 2026-12-18 |
-| — | **Housekeeping**: README rewrite, this file, live-tenant test suite with HTML call report, API client create fix, entitlement name fixes | this PR | — |
+| — | **Housekeeping**: README rewrite, this file, live-tenant test suite with HTML call report, API client create fix, entitlement name fixes | #22 | 2026-12-18 |
+| — | **Dependency upgrades** to clear `npm audit` (0 vulnerabilities): Next 16 (middleware → `src/proxy.ts`, ESLint CLI with flat config), zod 4, vitest 5 | this PR | — |
 
 Each phase was built on its own branch and checked against IBM's API reference before merging. Unverified facts are marked as such in the manifest (`src/lib/verify-api/manifest.ts`) and listed below.
 
 ## Quality gates (current)
 
-- `npm run typecheck`, `npm run lint`: clean
+- `npm run typecheck`: clean; `npm run lint`: 0 errors (48 React Compiler warnings, below); `npm audit`: 0 vulnerabilities
 - `npm test`: 353 unit tests
 - `npm run test:e2e`: 101 Playwright tests on the practice tenant, with axe accessibility checks
 - `npm run test:live`: 20 API-level tests on a real tenant (read, plus create/edit/delete and edit-and-restore when unlocked) with an HTML call report
@@ -53,4 +54,4 @@ Each phase was built on its own branch and checked against IBM's API reference b
 - **Simulate-only on live tenants by design:** access policies, identity sources, lifecycle and privacy edits. Flow saves and attribute-function saves are practice-tenant only.
 - **Token X-Ray** still creates its demo tokens in `/api/xray/start` rather than on the practice tenant.
 - **Not started:** an AI tutor (Phase 1C), a shared team-hosted mode (would need real user authentication), OAuth for the MCP endpoint with Verify as the authorization server.
-- **Dependencies (checked 2026-12-18):** `npm audit` reports 2 critical, 2 high and 2 moderate advisories, so CI's `npm audit --audit-level=high` step fails. The fixes are major upgrades: vitest 3 → 5 (tinypool, @vitest/mocker; dev only), zod 3 → 4 (memory use on oversized collections; zod 4 changes the API), and Next 15 → 16 (its bundled PostCSS). Each needs its own branch and a full test run.
+- **Lint warnings to work off:** Next 16 brings eslint-plugin-react-hooks 7, whose React Compiler rules flag 48 places (mostly `setState` inside `useEffect` for loading data, plus 2 `Date.now()` in render and 3 skipped memoizations). They are warnings for now; rework module by module.

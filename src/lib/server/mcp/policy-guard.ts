@@ -1,5 +1,5 @@
 /**
- * Only the Verify Studio page may change MCP permissions. The /api middleware also lets
+ * Only the Verify Studio page may change MCP permissions. The /api proxy (src/proxy.ts) also lets
  * token holders write, and the MCP bridge holds that token, so without this check an
  * agent could enable tenants for itself. Browsers always send Origin and
  * Sec-Fetch-Site on a fetch; the bridge sends neither.
