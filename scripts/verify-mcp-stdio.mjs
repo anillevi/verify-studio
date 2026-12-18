@@ -3,6 +3,10 @@
  * Zero-dependency stdio-to-HTTP MCP bridge for Verify Studio.
  * Connects stdio MCP clients (Claude Desktop, Cursor, VS Code, Antigravity)
  * to Verify Studio's local read-only MCP endpoint at http://localhost:10100/api/mcp.
+ *
+ * MCP 2025-11-25: credentials come from the environment (stdio servers don't use the
+ * OAuth flow), the negotiated protocol version is sent as MCP-Protocol-Version on every
+ * request after initialize, and logs go to stderr only (stdout carries JSON-RPC).
  */
 import readline from "node:readline";
 import fs from "node:fs";
@@ -27,6 +31,8 @@ function readLocalToken() {
   return "";
 }
 const API_TOKEN = readLocalToken();
+if (!API_TOKEN) process.stderr.write("verify-studio-mcp: no local API token found; calls will be refused (401).\n");
+let protocolVersion = "";
 
 const MCP_ENDPOINT =
   process.env.VERIFY_STUDIO_MCP_URL || "http://127.0.0.1:10100/api/mcp";
@@ -59,6 +65,9 @@ rl.on("line", async (line) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "User-Agent": "verify-studio-mcp-stdio",
+        ...(protocolVersion && msg.method !== "initialize" ? { "MCP-Protocol-Version": protocolVersion } : {}),
         ...(API_TOKEN ? { "x-verify-studio-token": API_TOKEN } : {}),
       },
       body: JSON.stringify(msg),
@@ -68,6 +77,11 @@ rl.on("line", async (line) => {
     if (res.status === 202 || res.status === 204) return;
 
     const text = await res.text();
+    if (msg.method === "initialize") {
+      try {
+        protocolVersion = JSON.parse(text)?.result?.protocolVersion ?? "";
+      } catch {}
+    }
     if (text.trim()) {
       process.stdout.write(text.trim() + "\n");
     }

@@ -194,7 +194,7 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     category: "config-governance",
     status: "active",
     iconName: "Cpu",
-    tagline: "Read-only Model Context Protocol (JSON-RPC 2.0) server & interactive tool playground.",
+    tagline: "Read-only MCP 2025-11-25 server with per-tenant permissions, an audit and a tool playground.",
     complementValue:
       "Connect Claude, Cursor, Antigravity, or VS Code to your IBM Verify SaaS tenant safely — AI agents can inspect apps, audit events, posture scores, and tokens without ever accessing client secrets.",
     verifyApis: [
@@ -202,7 +202,7 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
       "stdio bridge (scripts/verify-mcp-stdio.mjs)",
       "7 read-only Verify SaaS MCP tools",
     ],
-    requiredPermissions: ["Read-only tenant scopes (zero writes allowed)"],
+    requiredPermissions: ["Per tool, read entitlements only: readAttributes, readReports, readAPIClients, readAccessPolicies; manageAppAccessAdmin to read applications (IBM requires it)"],
     verifyAdminPath: "/ui/admin/security/api-access",
     mutatesTenant: false,
     keywords: ["mcp", "ai", "agent", "claude", "cursor", "json-rpc", "stdio", "tools", "server"],

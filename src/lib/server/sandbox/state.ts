@@ -145,7 +145,8 @@ export type SandboxScenarioId =
   | "attrfn-missing-values"
   | "theme-contrast"
   | "theme-broken-login"
-  | "fapi-payments";
+  | "fapi-payments"
+  | "agent-api-client";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -300,6 +301,12 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "A new payments app was set up like the old portal app and fails the FAPI 2.0 review.",
     injectedProblem: "Legacy endpoint, implicit and password grants, no PKCE or PAR, bearer tokens, a shared secret and 2-hour tokens.",
   },
+  {
+    id: "agent-api-client",
+    title: "AI agent with an admin's API client",
+    summary: "An AI assistant's API client was copied from an admin client and can change the tenant.",
+    injectedProblem: "'Support Copilot (MCP)' holds manageUsers, manageAttributes, manageAppAccessAdmin and can read client secrets.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -392,6 +399,18 @@ const HELPDESK_BOT: SandboxApiClient = {
   ipFilters: ["198.51.100.20/32"],
   ipFilterOp: "allow",
   created: "2026-09-14T09:00:00.000Z",
+};
+
+export const AGENT_CLIENT_NAME = "Support Copilot (MCP)";
+
+const AGENT_CLIENT: SandboxApiClient = {
+  id: "demo-apic-agent",
+  clientName: AGENT_CLIENT_NAME,
+  description: "AI assistant connected through Verify Studio's MCP server. Copied from the admin automation client.",
+  enabled: true,
+  entitlements: ["manageUsers", "manageAttributes", "manageAppAccessAdmin", "readAppConfigAndClientSecret", "readReports"],
+  ipFilters: [],
+  created: "2026-12-10T09:00:00.000Z",
 };
 
 function clone<T>(v: T): T {
@@ -537,6 +556,9 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "fapi-payments":
       s.apps.push(clone(PAYMENTS_APP));
+      break;
+    case "agent-api-client":
+      s.apiClients.push(clone(AGENT_CLIENT));
       break;
     case "attrfn-claim-mapping":
       s.attributes = [deptAttr(true), rolesAttr(false)];
