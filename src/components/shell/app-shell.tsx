@@ -180,7 +180,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               title={
                 safeMode
                   ? "Read-Only Safe Mode armed. Mutating API calls are blocked. Click to unlock."
-                  : "Writes unlocked on the server (time-boxed). Click to re-arm Read-Only Safe Mode."
+                  : safeModeUnlock?.persistent
+                    ? "Writes unlocked on the server until you lock them again (survives restarts). Click to re-arm Read-Only Safe Mode."
+                    : "Writes unlocked on the server (time-boxed). Click to re-arm Read-Only Safe Mode."
               }
               className={cn(
                 "h-8 px-2.5 rounded-md border text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer",
@@ -195,7 +197,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="hidden lg:inline" data-testid="safe-mode-label">
                 {safeMode
                   ? "Read-only"
-                  : `Write OK${safeModeUnlock ? ` · until ${new Date(safeModeUnlock.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`}
+                  : safeModeUnlock?.persistent
+                    ? "Write OK · until locked"
+                    : `Write OK${safeModeUnlock?.expiresAt ? ` · until ${new Date(safeModeUnlock.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`}
               </span>
             </button>
           ) : null}

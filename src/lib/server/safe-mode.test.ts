@@ -72,4 +72,27 @@ describe("isSafeModeBlocked (route helper)", () => {
     unlockTenantWrites("t1", "CHG-1");
     expect(isSafeModeBlocked("t1", false)).toBe(false);
   });
+
+  it("can stay unlocked until locked again", () => {
+    const now = Date.now();
+    const s = unlockTenantWrites("t1", "Dev tenant, I own it", "always", now);
+    expect(s.readOnly).toBe(false);
+    expect(s.unlock).toMatchObject({ persistent: true });
+    expect(s.unlock?.expiresAt).toBeUndefined();
+    // Still writable a year later.
+    expect(isTenantWritable("t1", now + 365 * 24 * 3600_000)).toBe(true);
+    expect(() => assertTenantWritable("t1", "PUT")).not.toThrow();
+    // Only that tenant.
+    expect(isTenantWritable("t2")).toBe(false);
+    lockTenantWrites("t1");
+    expect(isTenantWritable("t1")).toBe(false);
+  });
+
+  it("still needs a reason for a standing unlock, and a timed unlock replaces it", () => {
+    expect(() => unlockTenantWrites("t1", " ", "always")).toThrow();
+    unlockTenantWrites("t1", "standing", "always");
+    const s = unlockTenantWrites("t1", "back to a timer", 5);
+    expect(s.unlock?.persistent).toBe(false);
+    expect(s.unlock?.remainingSeconds).toBe(300);
+  });
 });

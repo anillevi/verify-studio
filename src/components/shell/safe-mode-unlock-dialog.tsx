@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const DURATIONS = [5, 15, 30, 60];
+type Duration = number | "always";
 
 /**
  * Asks for a reason + duration before the server grants a time-boxed write
@@ -25,7 +26,7 @@ export function SafeModeUnlockDialog() {
   const { safeModeUnlockDialogOpen, setSafeModeUnlockDialogOpen, unlockTenantWrites, activeTenant } =
     useStudio();
   const [reason, setReason] = useState("");
-  const [minutes, setMinutes] = useState(15);
+  const [minutes, setMinutes] = useState<Duration>(15);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isProd = activeTenant?.environment === "Prod";
@@ -66,7 +67,7 @@ export function SafeModeUnlockDialog() {
             <DialogDescription>
               Live tenants are read-only by default. Unlocking lets Verify Studio create, change, or
               delete configuration on <code className="font-mono">{activeTenant?.tenantUrl}</code> until the
-              timer runs out. The lock is enforced on the server and re-arms automatically.
+              timer runs out, or until you lock it again if you choose that. The lock is enforced on the server.
             </DialogDescription>
           </DialogHeader>
 
@@ -86,16 +87,28 @@ export function SafeModeUnlockDialog() {
             <select
               id="unlock-minutes"
               className="h-9 w-full rounded-md border border-border-strong bg-background px-2 text-sm"
-              value={minutes}
-              onChange={(e) => setMinutes(Number(e.target.value))}
+              value={String(minutes)}
+              onChange={(e) => setMinutes(e.target.value === "always" ? "always" : Number(e.target.value))}
             >
               {DURATIONS.map((m) => (
                 <option key={m} value={m}>
                   {m} minutes
                 </option>
               ))}
+              <option value="always">Until I lock it again (turn off read-only)</option>
             </select>
           </div>
+
+          {minutes === "always" ? (
+            <p
+              data-testid="safe-mode-always-warning"
+              className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200"
+            >
+              This tenant stays writable until you click <strong>Write OK</strong> in the top bar to lock it
+              again, including after Verify Studio restarts. Every write still goes through the same
+              server checks, and other tools (such as the MCP server) follow their own permissions.
+            </p>
+          ) : null}
 
           {isProd ? (
             <div className="space-y-1.5">
@@ -123,7 +136,7 @@ export function SafeModeUnlockDialog() {
               Keep read-only
             </Button>
             <Button type="submit" disabled={!canSubmit} variant={isProd ? "destructive" : "default"}>
-              {busy ? "Unlocking…" : `Unlock for ${minutes} min`}
+              {busy ? "Unlocking…" : minutes === "always" ? "Turn off read-only" : `Unlock for ${minutes} min`}
             </Button>
           </DialogFooter>
         </form>

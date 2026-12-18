@@ -51,10 +51,10 @@ interface StudioContextValue {
   /** Arm read-only (lock) or request an unlock. Unlocking opens a reason dialog. */
   setSafeMode: (enabled: boolean) => void;
   /** Server-side write-unlock details for the active tenant, if unlocked. */
-  safeModeUnlock: { reason: string; expiresAt: string } | null;
+  safeModeUnlock: { reason: string; expiresAt?: string; persistent: boolean } | null;
   safeModeUnlockDialogOpen: boolean;
   setSafeModeUnlockDialogOpen: (open: boolean) => void;
-  unlockTenantWrites: (reason: string, minutes: number) => Promise<{ ok: boolean; message?: string }>;
+  unlockTenantWrites: (reason: string, minutes: number | "always") => Promise<{ ok: boolean; message?: string }>;
   refreshSafeMode: () => Promise<void>;
   experienceMode: ExperienceMode;
   setExperienceMode: (mode: ExperienceMode) => void;
@@ -103,7 +103,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   const [demoMode, setDemoModeState] = useState<boolean>(true);
   // Live tenants are read-only until the server grants a time-boxed unlock.
   const [safeMode, setSafeModeState] = useState<boolean>(true);
-  const [safeModeUnlock, setSafeModeUnlock] = useState<{ reason: string; expiresAt: string } | null>(null);
+  const [safeModeUnlock, setSafeModeUnlock] = useState<{ reason: string; expiresAt?: string; persistent: boolean } | null>(null);
   const [safeModeUnlockDialogOpen, setSafeModeUnlockDialogOpen] = useState(false);
   const [experienceMode, setExperienceModeState] = useState<ExperienceMode>("standard");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -260,10 +260,14 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       null;
 
   const applySafeStatus = useCallback(
-    (status: { readOnly?: boolean; unlock?: { reason: string; expiresAt: string } } | null) => {
+    (status: { readOnly?: boolean; unlock?: { reason: string; expiresAt?: string; persistent?: boolean } } | null) => {
       const readOnly = status?.readOnly !== false;
       setSafeModeState(readOnly);
-      setSafeModeUnlock(!readOnly && status?.unlock ? { reason: status.unlock.reason, expiresAt: status.unlock.expiresAt } : null);
+      setSafeModeUnlock(
+        !readOnly && status?.unlock
+          ? { reason: status.unlock.reason, expiresAt: status.unlock.expiresAt, persistent: status.unlock.persistent === true }
+          : null
+      );
     },
     []
   );
@@ -323,7 +327,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   );
 
   const unlockTenantWrites = useCallback(
-    (reason: string, minutes: number) => postSafeMode({ action: "unlock", reason, minutes }),
+    (reason: string, minutes: number | "always") => postSafeMode({ action: "unlock", reason, minutes }),
     [postSafeMode]
   );
 
