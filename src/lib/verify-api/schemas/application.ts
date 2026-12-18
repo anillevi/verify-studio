@@ -187,7 +187,7 @@ export const applicationRequestSchema = z
     templateId: z.string().min(1),
     providers,
     provisioning,
-    properties: z.record(z.unknown()).optional(),
+    properties: z.record(z.string(), z.unknown()).optional(),
     attributeMappings: z.array(z.unknown()).optional(),
     applicationState: z.boolean().optional(),
     description: z.string().optional(),
@@ -200,7 +200,7 @@ export const applicationRequestSchema = z
     apiAccessClients: z.array(z.unknown()).optional(),
     adaptiveAuthentication: z.unknown().optional(),
     owners: z.array(z.unknown()).optional(),
-    target: z.record(z.unknown()).optional(),
+    target: z.record(z.string(), z.unknown()).optional(),
     customIcon: z.string().optional(),
     defaultIcon: z.string().optional(),
   })
@@ -219,6 +219,16 @@ export interface PayloadIssue {
   kind: "invalid" | "missing" | "undocumented";
 }
 
+/** zod 4 dropped `received` from invalid_type issues, so look the value up. */
+function valueAt(root: unknown, path: PropertyKey[]): unknown {
+  let cur: unknown = root;
+  for (const k of path) {
+    if (cur === null || typeof cur !== "object") return undefined;
+    cur = (cur as Record<PropertyKey, unknown>)[k];
+  }
+  return cur;
+}
+
 export function validateApplicationRequest(payload: unknown): { ok: boolean; issues: PayloadIssue[] } {
   const r = applicationRequestSchema.safeParse(payload);
   if (r.success) return { ok: true, issues: [] };
@@ -229,7 +239,7 @@ export function validateApplicationRequest(payload: unknown): { ok: boolean; iss
       for (const k of i.keys) {
         issues.push({ path: base ? `${base}.${k}` : k, message: "Not in IBM's documented request schema.", kind: "undocumented" });
       }
-    } else if (i.code === "invalid_type" && i.received === "undefined") {
+    } else if (i.code === "invalid_type" && valueAt(payload, i.path) === undefined) {
       issues.push({ path: base, message: "Required by IBM's documented schema.", kind: "missing" });
     } else {
       issues.push({ path: base, message: i.message, kind: "invalid" });

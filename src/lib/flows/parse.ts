@@ -15,7 +15,7 @@ const taskSchema = z
     branches: z
       .array(z.object({ condition: z.any().optional(), next: nextSchema }).passthrough())
       .optional(),
-    input: z.record(z.unknown()).optional(),
+    input: z.record(z.string(), z.unknown()).optional(),
     output: z.array(z.string()).optional(),
   })
   .passthrough();

@@ -5,7 +5,7 @@ What each module does, which IBM Verify APIs and entitlements it uses, what it w
 ## Security model (Phase 0)
 
 - **Loopback only:** the dev/start scripts bind to `127.0.0.1:10100`.
-- **Local API guard** (`src/middleware.ts` → `src/lib/server/request-guard.ts`): rejects non-localhost `Host` headers (DNS rebinding), cross-origin / cross-site requests (CSRF), non-JSON write bodies, and non-browser writes without the local API token.
+- **Local API guard** (`src/proxy.ts` → `src/lib/server/request-guard.ts`): rejects non-localhost `Host` headers (DNS rebinding), cross-origin / cross-site requests (CSRF), non-JSON write bodies, and non-browser writes without the local API token.
 - **Local API token:** generated on first run at `.verify-workbench/api-token` (mode 600). The MCP stdio bridge reads it automatically; HTTP MCP clients send it as `x-verify-studio-token`.
 - **Tenant URL allow-list** (`src/lib/tenant-url.ts`): `https` only, on `*.verify.ibm.com`, `*.ice.ibmcloud.com` or `*.ibmcloudsecurity.com`. Add vanity domains with `VERIFY_STUDIO_ALLOWED_TENANT_HOSTS=login.acme.com,*.idp.acme.com`.
 - **Verify API manifest** (`src/lib/verify-api/manifest.ts`): endpoints, entitlements and doc links, each marked verified or unverified.

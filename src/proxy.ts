@@ -5,9 +5,10 @@ import { getLocalApiToken } from "@/lib/server/local-api-token";
 /**
  * Guards every /api/* route: loopback Host only, same-origin browser calls,
  * JSON bodies for writes, and a local token for non-browser clients.
- * Runs on the Node.js runtime so the token file can be read.
+ * Next 16 "proxy" (formerly middleware); it always runs on the Node.js runtime, which
+ * the token file read needs.
  */
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const result = evaluateApiRequest({
     method: req.method,
     pathname: req.nextUrl.pathname,
@@ -31,5 +32,4 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: ["/api/:path*"],
-  runtime: "nodejs",
 };
