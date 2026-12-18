@@ -26,11 +26,12 @@ export async function GET(req: Request) {
 
 /**
  * POST /api/safe-mode
- *   { tenantId, action: "unlock", reason, minutes? }  → time-boxed write unlock
+ *   { tenantId, action: "unlock", reason, minutes? }  → time-boxed write unlock (1–60 min)
+ *   { tenantId, action: "unlock", reason, minutes: "always" } → writable until locked again
  *   { tenantId, action: "lock" }                      → re-arm read-only
  */
 export async function POST(req: Request) {
-  let body: { tenantId?: string; action?: string; reason?: string; minutes?: number };
+  let body: { tenantId?: string; action?: string; reason?: string; minutes?: number | "always" };
   try {
     body = await req.json();
   } catch {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { deleteTenant, updateTenant } from "@/lib/server/tenant-store";
 import { clearCachedToken } from "@/lib/server/verify-client";
+import { lockTenantWrites } from "@/lib/server/safe-mode";
 import type { EnvironmentTag, TenantFormInput } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -69,6 +70,7 @@ export async function DELETE(
     const { id } = await context.params;
     const deleted = await deleteTenant(id);
     clearCachedToken(id);
+    if (deleted) lockTenantWrites(id);
 
     if (!deleted) {
       return NextResponse.json(

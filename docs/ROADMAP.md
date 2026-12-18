@@ -443,6 +443,10 @@ Read-only probes on the live tenant, each API from IBM's reference:
 - **Verified:** read-only on the live tenant: the corrected path returns 200 with 1 relying party, and the page shows it with a clean console. Discovery endpoint paths were compared with the live tenant's. The wizard gets the live tenant's 61 attributes and the practice tenant's 13.
 - **Not changed:** X-Ray still mints demo tokens in `/api/xray/start`, signed with the practice key the discovery JWKS publishes, since the fake API has no authorize or token endpoint.
 
+#### Standing write unlock ✅ (branch `feat/always-unlocked`)
+- **Done (user's request):** the Safe Mode unlock dialog has a new duration, **Until I lock it again**, which turns off read-only for that tenant until the admin locks it. It needs a reason like any unlock (and the tenant's name typed for Prod), shows a warning first, and appears as "Write OK · until locked". It is stored in `.verify-workbench/safe-mode.json` (0600), so it survives a restart; time-boxed unlocks stay in memory only. Locking, or deleting the tenant profile, removes it. Enforcement is unchanged: `verifyApiRequest()` still checks every write, and the other gates still apply.
+- **Verified:** unit tests (no expiry, per tenant, a reason is required, a timed unlock replaces it), a simulated restart keeps it and locking clears it, and an E2E test that turns it on, reloads, then locks again and confirms the live tenant is read-only. No tenant writes were made.
+
 ---
 
 ## 4. Module Upgrade Checklist (applied to every module)
