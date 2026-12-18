@@ -1,3 +1,4 @@
+import { POLICY_CONCEPTS } from "@/lib/concepts-policies";
 export interface ConceptEntry {
   id: string;
   term: string;
@@ -663,6 +664,7 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     inVerify:
       "Set on the MCP page. Stored in .verify-workbench/mcp-policy.json; only the page can change it, not an MCP client. The practice tenant is always allowed.",
   },
+  ...POLICY_CONCEPTS,
 };
 
 export interface ClaimReferenceItem {

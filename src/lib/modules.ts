@@ -25,7 +25,8 @@ export interface StudioModuleDefinition {
     | "Palette"
     | "Fingerprint"
     | "Workflow"
-    | "Braces";
+    | "Braces"
+    | "Route";
   tagline: string;
   complementValue: string;
   verifyApis: string[];
@@ -323,6 +324,23 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     verifyAdminPath: "/ui/admin/directory/attributes",
     mutatesTenant: false,
     keywords: ["celx", "cel", "attributes", "functions", "claims", "expressions", "playground", "mapping", "test"],
+  },
+  {
+    id: "policy-simulator",
+    name: "Access Policy Simulator",
+    shortName: "Policy Simulator",
+    href: "/policies",
+    category: "config-governance",
+    status: "active",
+    iconName: "Route",
+    tagline: "What-if evaluation of access policy rules, with a rule-by-rule trace.",
+    complementValue:
+      "The console shows rules but not what they decide. Simulate admins, employees, contractors and devices against the real rules before publishing, and see which rule decides and why.",
+    verifyApis: ["GET /v5.0/policyvault/accesspolicy"],
+    requiredPermissions: ["readAccessPolicies (or manageAccessPolicies)"],
+    verifyAdminPath: "/ui/admin/security/access-policies",
+    mutatesTenant: false,
+    keywords: ["access policy", "policy", "mfa", "rules", "simulate", "what-if", "adaptive", "device", "ip", "conditional access"],
   },
 ];
 
