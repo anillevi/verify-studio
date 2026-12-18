@@ -152,6 +152,15 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Bridge:** `scripts/verify-mcp-stdio.mjs` sends `Accept` and the negotiated `MCP-Protocol-Version`, and logs only to stderr.
 - **Course "Securing AI agents" (`ai-agents`):** a mission (where limits are really enforced), the lab `agent-api-client` (make a copilot's admin-copied API client read-only and pinned, without breaking it, and see a refusal in the audit) and a quiz.
 
+## Access Policy Simulator (Phase 7.1)
+
+`/policies` answers "what would Verify decide for this sign-in?":
+- **Reads** every policy with `GET /v5.0/policyvault/accesspolicy` (readAccessPolicies or manageAccessPolicies) and accepts both IBM shapes (the GET array and the documented POST object).
+- **Evaluates** as IBM documents: first rule whose conditions are all true wins; alwaysRun rules are added and the most restrictive action applies; EQ all / NEQ none / IN one; MATCH / NOMATCH for IP lists, ranges and CIDR; time windows with time zones; factor lifetime; a policy needing a missing subscription is skipped with an MFA decision.
+- **Honest about limits:** risk signals (new device, location history, adaptive access) show "can't simulate"; override actions carry a note because IBM doesn't define how they combine.
+- **Draft editor:** reorder rules and flip operators, see the new result at once. Saving works on the practice tenant only; live tenants are simulate-only (`VS_POLICIES_LIVE_READ_ONLY`).
+- **Course "Access policies":** a mission on reading policies, the lab `policy-rule-order` (admins skip MFA because of rule order, and an IP operator is backwards; over-fixes fail) and a quiz.
+
 ## Testing
 
 ```bash

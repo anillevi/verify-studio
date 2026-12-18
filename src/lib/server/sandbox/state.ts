@@ -4,6 +4,7 @@
  * reproducible state (fixed seed) so lessons and labs behave the same way
  * every time.
  */
+import { presetPolicies, workforcePolicy, WORKFORCE_POLICY_ID, type SandboxPolicyRecord } from "@/lib/server/sandbox/policies";
 import { INITIAL_DEMO_APPS } from "@/lib/server/demo-crypto";
 import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps";
 import { seedHotfixProd, seedPromotionProd } from "@/lib/server/sandbox/sync-lab";
@@ -61,13 +62,7 @@ export interface SandboxApiClient {
   createdByLearner?: boolean;
 }
 
-export interface SandboxPolicy {
-  id: string;
-  name: string;
-  description: string;
-  /** Documented meta.predefined: true for IBM's built-in policies. */
-  predefined?: boolean;
-}
+export type SandboxPolicy = SandboxPolicyRecord;
 
 export interface SandboxTheme {
   id: string;
@@ -146,7 +141,8 @@ export type SandboxScenarioId =
   | "theme-contrast"
   | "theme-broken-login"
   | "fapi-payments"
-  | "agent-api-client";
+  | "agent-api-client"
+  | "policy-rule-order";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -307,6 +303,12 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "An AI assistant's API client was copied from an admin client and can change the tenant.",
     injectedProblem: "'Support Copilot (MCP)' holds manageUsers, manageAttributes, manageAppAccessAdmin and can read client secrets.",
   },
+  {
+    id: "policy-rule-order",
+    title: "Admins get in without MFA",
+    summary: "The 'Workforce apps' access policy lets admins in without MFA and blocks contractors in the office.",
+    injectedProblem: "The employees rule sits above the admins rule, and the contractor rule uses MATCH instead of NOMATCH.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -430,14 +432,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
       signResponse: false,
     })),
     apiClients: [clone(SCOPED_CI_CLIENT), clone(SIEM_CLIENT)],
-    policies: [
-      { id: "pol-default", name: "Default Policy", description: "Built-in default access policy", predefined: true },
-      {
-        id: "pol-mfa-always",
-        name: "Require MFA for admins",
-        description: "Always require a second factor for members of Verify-Admins",
-      },
-    ],
+    policies: [...presetPolicies(), workforcePolicy(false)],
     themes: [
       { id: "default", name: "default", description: "Default Theme", isDefault: true },
       { id: "theme-partner-portal", name: "Partner Portal", description: "Branding for the partner SSO apps", isDefault: false, lastModified: "2026-12-01T09:30:00Z" },
@@ -559,6 +554,9 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "agent-api-client":
       s.apiClients.push(clone(AGENT_CLIENT));
+      break;
+    case "policy-rule-order":
+      s.policies = s.policies.map((p) => (p.id === WORKFORCE_POLICY_ID ? workforcePolicy(true) : p));
       break;
     case "attrfn-claim-mapping":
       s.attributes = [deptAttr(true), rolesAttr(false)];

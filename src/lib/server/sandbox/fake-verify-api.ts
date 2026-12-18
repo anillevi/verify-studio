@@ -14,6 +14,7 @@ import { handleApplications } from "@/lib/server/sandbox/applications";
 import { handleFlows } from "@/lib/server/sandbox/flows";
 import { handleAttributeFunctions } from "@/lib/server/sandbox/attributes";
 import { handleThemes } from "@/lib/server/sandbox/themes";
+import { handlePolicies } from "@/lib/server/sandbox/policy-api";
 import { matchesScimFilter, normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
@@ -231,10 +232,10 @@ export function handleSandboxRequest(
     if (r) return done(r.status >= 400 ? err(s, r.status, String((r.data as Json).messageId), String((r.data as Json).messageDescription)) : ok(s, r.data, r.status));
   }
 
-  if (path === "/v5.0/policyvault/accesspolicy" && method === "GET") {
-    // Documented PolicyVaultList shape: { total, count, limit, page, policies }, meta.predefined per policy.
-    const policies = s.policies.map((p) => ({ id: p.id, name: p.name, description: p.description, meta: { predefined: Boolean(p.predefined) } }));
-    return ok(s, { total: policies.length, count: policies.length, limit: 1000, page: 1, policies });
+  const polRes = handlePolicies(s, method, seg, json());
+  if (polRes) {
+    const r = polRes.status >= 400 ? err(s, polRes.status, String((polRes.data as Json).messageId), String((polRes.data as Json).messageDescription)) : ok(s, polRes.data, polRes.status);
+    return isWrite && polRes.status < 400 ? done(r) : r;
   }
 
   if (path === "/v1.0/events" && method === "GET") {

@@ -377,11 +377,30 @@ Original plan:
 - **Carried forward:** MCP OAuth with IBM Verify as the authorization server (RFC 9728 metadata, `WWW-Authenticate`, JWT check against the tenant's JWKS, scopes per tool); a per-session token instead of one install-wide token; audit retention and rotation; show the agent's API client entitlements next to each tool (read from the tenant).
 
 ### Phase 7 — New modules (after a docs check)
-- **Access Policy & Adaptive Access Simulator**: "what-if" evaluation of `/v5.0/policyvault/accesspolicy` rules (user, device, risk, network), with a teaching overlay.
+- ✅ **Access Policy & Adaptive Access Simulator** (7.1): "what-if" evaluation of `/v5.0/policyvault/accesspolicy` rules (user, device, risk, network), with a teaching overlay.
 - **Lifecycle & Governance Explorer**: recertification campaigns, access requests, provisioning/reconciliation status.
 - **Identity Sources & Sign-in Options**: visualise federation/identity sources and the end-user login experience.
 - **Consent & Data Privacy Lab**: purposes, policies and consent decisions.
 - **Events & Reports Explorer**: guided query builder over `/v1.0/events` with learning-oriented "what does this event mean?" labels.
+
+#### 7 docs check (done)
+Read-only probes on the live tenant, each API from IBM's reference:
+| Module | API | Entitlement (IBM) | Live tenant |
+|---|---|---|---|
+| Access policies | `GET /v5.0/policyvault/accesspolicy` (`listaccesspolicies`) | readAccessPolicies or manageAccessPolicies | 18 policies with rules |
+| Identity sources | `GET /v2.0/identitysources` (`getinstancesv2`), `GET /v1.0/identitysourcetypes` | readIdentitySources or manageIdentitySources | 5 sources, 19 types |
+| Sign-in options | `GET /v1.0/config/firstfactorpolicy` | tenantadmin or readIdentitySources | empty list |
+| Federations | `GET /v1.0/saml/federations` | readFederations, manageFederations or manageAppAccessAdmin | 2 |
+| Consent | `GET /config/v1.0/privacy/purposes`, `/consents` | readPurpose; readPrivacyConsent (and others) | 1 purpose, 2 consents |
+| Certification | `GET /v2.0/campaigns`, `/v2.0/instances` | manageAccessCertification | answers `{operation}` only (not subscribed or no data) |
+| Reconciliation | `GET /v1.0/applications/{id}/reconciliation/status` | manageAppAccessAdmin | not probed |
+| Reports | `POST /v1.0/reports/{name}` | readReports or manageReports | not probed (POST) |
+
+#### 7.1 status ✅ (branch `feat/phase7-policy-sim`)
+- **Done:** `src/lib/policy/` (normalise both IBM shapes, first-match evaluation, alwaysRun "most restrictive", EQ/NEQ/IN and MATCH/NOMATCH, IPv4 CIDR and ranges, time-of-day with time zones, factor lifetime, the subscription skip); `/policies` page with presets, a rule-by-rule trace and a draft editor (reorder, operators; saves on the practice tenant only); `GET/PUT /api/verify/access-policies` (live PUT refused `VS_POLICIES_LIVE_READ_ONLY`); practice policies that mirror IBM's presets; scenario `policy-rule-order`; course `access-policies` (mission, lab with 5 checks and over-fixes, quiz); 4 concepts. 312 unit, 83 E2E; `/policies` in the axe list.
+- **Verified:** semantics quoted from IBM's "Managing access policies through APIs" and "Managing policy rules". All 18 live policies parse and simulate (read-only); a single-policy GET has the same shape.
+- **Not verified / limits:** how `*_OVERRIDE` actions combine (IBM doesn't say; the simulator assumes the override replaces the result and says so); risk conditions (Trusteer, geoLocation, adaptive access) are "can't simulate"; IPv6; OIDC context attributes are evaluated as plain lists; the live `PUT` was never called.
+- **Carried forward:** show which apps use each policy (application `authPolicy.id`); simulate from a real event in the event log; a JSON condition editor; feed unreachable rules and missing catch-alls into the Posture Auditor; then 7.2–7.5 (identity sources and sign-in options first, since the live tenant answers).
 
 ---
 
