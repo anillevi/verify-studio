@@ -5,6 +5,7 @@ import {
   Braces,
   Route,
   DoorOpen,
+  UserMinus,
   Cpu,
   FileSearch,
   Fingerprint,
@@ -34,6 +35,7 @@ const ICON_MAP = {
   Braces,
   Route,
   DoorOpen,
+  UserMinus,
 } as const;
 
 export function ModuleIcon({

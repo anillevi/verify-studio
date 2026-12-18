@@ -27,7 +27,8 @@ export interface StudioModuleDefinition {
     | "Workflow"
     | "Braces"
     | "Route"
-    | "DoorOpen";
+    | "DoorOpen"
+    | "UserMinus";
   tagline: string;
   complementValue: string;
   verifyApis: string[];
@@ -358,6 +359,22 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     requiredPermissions: ["readIdentitySources (or manageIdentitySources)"],
     mutatesTenant: false,
     keywords: ["identity source", "identity provider", "idp", "sign-in options", "social", "github", "google", "jit", "linking", "realm", "cloud directory", "ibmid", "saml enterprise"],
+  },
+  {
+    id: "lifecycle",
+    name: "Lifecycle & Access Reviews",
+    shortName: "Lifecycle",
+    href: "/lifecycle",
+    category: "config-governance",
+    status: "active",
+    iconName: "UserMinus",
+    tagline: "What happens to app accounts when people leave, who owns each account, and whether reviews pass by default.",
+    complementValue:
+      "Lifecycle settings, account sync and campaigns sit on separate tabs per app. Simulate a leaver across every app at once, and spot apps that never remove accounts, accounts with no owner and reviews that approve by default.",
+    verifyApis: ["GET /v1.0/applications/{id}", "GET /v1.0/applications/{id}/accounts", "GET /v1.0/applications/{id}/reconciliation/status", "GET /v2.0/campaigns"],
+    requiredPermissions: ["manageAppAccessAdmin", "manageAccessCertification (for campaigns)"],
+    mutatesTenant: false,
+    keywords: ["lifecycle", "provisioning", "deprovisioning", "leaver", "joiner", "mover", "account sync", "reconciliation", "adoption", "orphan", "certification", "campaign", "access review", "recertification", "governance"],
   },
 ];
 

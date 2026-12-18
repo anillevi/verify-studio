@@ -378,7 +378,7 @@ Original plan:
 
 ### Phase 7 — New modules (after a docs check)
 - ✅ **Access Policy & Adaptive Access Simulator** (7.1): "what-if" evaluation of `/v5.0/policyvault/accesspolicy` rules (user, device, risk, network), with a teaching overlay.
-- **Lifecycle & Governance Explorer**: recertification campaigns, access requests, provisioning/reconciliation status.
+- ✅ **Lifecycle & Governance Explorer** (7.3): recertification campaigns, access requests, provisioning/reconciliation status.
 - ✅ **Identity Sources & Sign-in Options** (7.2): visualise federation/identity sources and the end-user login experience.
 - **Consent & Data Privacy Lab**: purposes, policies and consent decisions.
 - **Events & Reports Explorer**: guided query builder over `/v1.0/events` with learning-oriented "what does this event mean?" labels.
@@ -408,6 +408,12 @@ Read-only probes on the live tenant, each API from IBM's reference:
 - **Verified:** IBM's "Managing identity providers", "Adding a social identity provider", "Managing sign-in options", "Identity provider instance creation payloads" and the V2 GET/PUT reference (`getinstancesv2`, `updateidentitysourcev2`: manageIdentitySources, 204). Live tenant read-only: 5 sources, user page = Cloud Directory only, admin page = Cloud Directory and IBMid; `firstfactorpolicy` is an empty list; apps return `identitySources: []`.
 - **Not verified / limits:** what an app's `identitySources` list does when empty vs set (IBM's schema says only "a collection of application IdentitySources"); the first-factor policy's meaning beyond the list; the live PUT (never called); attribute mappings (empty on this tenant); SAML/OIDC Enterprise and LDAP sources (none on the tenant).
 - **Carried forward:** per-app sign-in options (application `identitySources`); federations (`/v1.0/saml/federations`); identity source test mode; secret findings into the Posture Auditor; then 7.3–7.5.
+
+#### 7.3 status ✅ (branch `feat/phase7-lifecycle`)
+- **Done:** `src/lib/lifecycle/` (lifecycle view from `provisioning.policies`, account stats, campaign view; leaver simulator with IBM-quoted outcomes; review rules `LC-DEPROV-OFF`, `LC-NO-ADOPTION`, `LC-UNMATCHED`, `LC-REVERSE-MISSING`, `CERT-APPROVE-ALL`); `/lifecycle` page; `GET/POST /api/verify/lifecycle` (POST practice tenant only, `VS_LIFECYCLE_LIVE_READ_ONLY` on live; policy edits go through the documented `PUT /v1.0/applications/{id}` body from `recordToRequest`); practice accounts, account sync (`POST .../reconciliation {"action":"start"}`), campaigns and scenario `leaver-keeps-access`; course `lifecycle` (mission, lab AUD-7781 with 5 server checks that fail over-fixes, quiz); 4 concepts; module guide.
+- **Verified:** IBM's "Managing an account lifecycle", "Setting account synchronization for the application", "Creating a campaign", and the reference for `getlastreconciliationstatus`, `getaccountslist`, `startreconciliation`, `getallapplicationreconciliationdetails`, `campaignconfigurationfind`, `campaigninstancefind`, `createcampaignconfiguration` (overdueAction rejectAll/approveAll/doNothing, signOff, mitigationAction). Live tenant read-only: 4 apps, none provisions (`provPolicy`/`deProvPolicy` "disabled", `deProvAction` "delete", `gracePeriod` 30); accounts and `/v1.0/reconciliation` empty; `/v2.0/campaigns` and `/v2.0/instances` answer `{"operation":"login"}` (no list), shown as "not available" rather than guessed.
+- **Not verified / limits:** the enum values of `provPolicy`/`deProvPolicy`/`deProvAction`/`passwordSync` (IBM's schema gives none; the UI uses the live values and IBM's console wording); campaign list shape (never seen live; the practice tenant uses CampaignConfiguration fields); reviewer type values (`getreviewertypesbycampaigntype` documents no response body, so they aren't editable); real account sync timing and remediation; access requests.
+- **Carried forward:** campaign instances and reviewer progress; access requests (`findrequestableaccessesforself`); account expiration config; lifecycle findings into the Posture Auditor; then 7.4 Consent & Data Privacy and 7.5 Events & Reports.
 
 ---
 

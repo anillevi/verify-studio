@@ -4,6 +4,7 @@
  * reproducible state (fixed seed) so lessons and labs behave the same way
  * every time.
  */
+import { LEAVER_USER_ID, SALESFORCE_APP, defaultLifecycle, leaverLifecycle, provisioningFor, type SandboxLifecycle, type SandboxProvisioning } from "@/lib/server/sandbox/lifecycle";
 import { CLOUD_DIRECTORY_ID, defaultSources, githubSource, type SandboxIdentitySource } from "@/lib/server/sandbox/idsources";
 import { presetPolicies, workforcePolicy, WORKFORCE_POLICY_ID, type SandboxPolicyRecord } from "@/lib/server/sandbox/policies";
 import { INITIAL_DEMO_APPS } from "@/lib/server/demo-crypto";
@@ -48,6 +49,8 @@ export interface SandboxApp extends VerifyApplicationSummary {
   updatedByLearner?: boolean;
   /** OIDC: documented providers.oidc.properties.additionalConfig fields (oidcv3, DPoP, PAR…). */
   additionalConfig?: Record<string, unknown>;
+  /** Account lifecycle (ProvisioningBean), only on apps that provision (sandbox/lifecycle.ts). */
+  provisioning?: SandboxProvisioning;
 }
 
 export interface SandboxApiClient {
@@ -111,6 +114,8 @@ export interface SandboxState {
   sync: { audit: import("@/lib/server/sync/promote").SyncAuditEntry[]; exports: number };
   /** Flow designer models (flow-lab.ts) and which ones the learner linted in Flow Linter. */
   flows: import("@/lib/server/sandbox/flow-lab").SandboxFlowModel[];
+  /** Accounts and certification campaigns (sandbox/lifecycle.ts). */
+  lifecycle: SandboxLifecycle;
   /** Identity sources (sandbox/idsources.ts). */
   identitySources: SandboxIdentitySource[];
   /** Custom attributes with functions (attribute-function labs). */
@@ -146,7 +151,8 @@ export type SandboxScenarioId =
   | "fapi-payments"
   | "agent-api-client"
   | "policy-rule-order"
-  | "idp-public-signup";
+  | "idp-public-signup"
+  | "leaver-keeps-access";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -319,6 +325,12 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "A GitHub sign-in was added for a developer portal and is now offered to every user, creating accounts on first sign-in.",
     injectedProblem: "GitHub is shown to all users with JIT on and no linking, its secret isn't marked sensitive, and Cloud Directory is hidden from admins.",
   },
+  {
+    id: "leaver-keeps-access",
+    title: "The contractor who left still has a CRM account",
+    summary: "David Park's contract ended and he was disabled in Verify, but the Salesforce CRM audit still lists his account, plus one nobody owns.",
+    injectedProblem: "Salesforce CRM provisions accounts with deprovisioning off and no adoption rule, and the quarterly review approves everything nobody reviewed.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -450,6 +462,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     themeFiles: defaultThemeFiles(),
     themeSaves: [],
     identitySources: defaultSources(),
+    lifecycle: defaultLifecycle(),
     directory: createInitialDemoDir(),
     actions: [],
     reads: [],
@@ -565,6 +578,10 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "agent-api-client":
       s.apiClients.push(clone(AGENT_CLIENT));
+      break;
+    case "leaver-keeps-access":
+      s.apps.push({ ...SALESFORCE_APP, entitledGroupIds: ["grp-sales", "grp-admins"], entitledUserIds: [LEAVER_USER_ID], provisioning: provisioningFor(false) });
+      s.lifecycle = leaverLifecycle();
       break;
     case "idp-public-signup":
       s.identitySources.push(githubSource(false));
