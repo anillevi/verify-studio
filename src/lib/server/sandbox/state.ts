@@ -4,6 +4,7 @@
  * reproducible state (fixed seed) so lessons and labs behave the same way
  * every time.
  */
+import { CLOUD_DIRECTORY_ID, defaultSources, githubSource, type SandboxIdentitySource } from "@/lib/server/sandbox/idsources";
 import { presetPolicies, workforcePolicy, WORKFORCE_POLICY_ID, type SandboxPolicyRecord } from "@/lib/server/sandbox/policies";
 import { INITIAL_DEMO_APPS } from "@/lib/server/demo-crypto";
 import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps";
@@ -110,6 +111,8 @@ export interface SandboxState {
   sync: { audit: import("@/lib/server/sync/promote").SyncAuditEntry[]; exports: number };
   /** Flow designer models (flow-lab.ts) and which ones the learner linted in Flow Linter. */
   flows: import("@/lib/server/sandbox/flow-lab").SandboxFlowModel[];
+  /** Identity sources (sandbox/idsources.ts). */
+  identitySources: SandboxIdentitySource[];
   /** Custom attributes with functions (attribute-function labs). */
   attributes: import("@/lib/server/sandbox/attrfn-lab").SandboxAttribute[];
   attrFn: { saves: number; previews: number };
@@ -142,7 +145,8 @@ export type SandboxScenarioId =
   | "theme-broken-login"
   | "fapi-payments"
   | "agent-api-client"
-  | "policy-rule-order";
+  | "policy-rule-order"
+  | "idp-public-signup";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -309,6 +313,12 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "The 'Workforce apps' access policy lets admins in without MFA and blocks contractors in the office.",
     injectedProblem: "The employees rule sits above the admins rule, and the contractor rule uses MATCH instead of NOMATCH.",
   },
+  {
+    id: "idp-public-signup",
+    title: "Anyone with GitHub can sign up",
+    summary: "A GitHub sign-in was added for a developer portal and is now offered to every user, creating accounts on first sign-in.",
+    injectedProblem: "GitHub is shown to all users with JIT on and no linking, its secret isn't marked sensitive, and Cloud Directory is hidden from admins.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -439,6 +449,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     ],
     themeFiles: defaultThemeFiles(),
     themeSaves: [],
+    identitySources: defaultSources(),
     directory: createInitialDemoDir(),
     actions: [],
     reads: [],
@@ -554,6 +565,10 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "agent-api-client":
       s.apiClients.push(clone(AGENT_CLIENT));
+      break;
+    case "idp-public-signup":
+      s.identitySources.push(githubSource(false));
+      for (const x of s.identitySources) if (x.id === CLOUD_DIRECTORY_ID) x.properties = x.properties.map((q) => (q.key === "show_admin_user" ? { ...q, value: "false" } : q));
       break;
     case "policy-rule-order":
       s.policies = s.policies.map((p) => (p.id === WORKFORCE_POLICY_ID ? workforcePolicy(true) : p));

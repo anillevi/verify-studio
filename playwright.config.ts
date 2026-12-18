@@ -28,6 +28,7 @@ export default defineConfig({
     { name: "learning-modern-auth", testMatch: /learning-modern-auth\.spec\.ts/, dependencies: ["learning-themes"] },
     { name: "learning-agents", testMatch: /learning-agents\.spec\.ts/, dependencies: ["learning-modern-auth"] },
     { name: "learning-policies", testMatch: /learning-policies\.spec\.ts/, dependencies: ["learning-agents"] },
+    { name: "learning-idsources", testMatch: /learning-idsources\.spec\.ts/, dependencies: ["learning-policies"] },
     { name: "smoke", testMatch: /(smoke|a11y)\.spec\.ts/ },
   ],
   webServer: {

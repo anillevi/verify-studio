@@ -161,6 +161,16 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Draft editor:** reorder rules and flip operators, see the new result at once. Saving works on the practice tenant only; live tenants are simulate-only (`VS_POLICIES_LIVE_READ_ONLY`).
 - **Course "Access policies":** a mission on reading policies, the lab `policy-rule-order` (admins skip MFA because of rule order, and an IP operator is backwards; over-fixes fail) and a quiz.
 
+## Sign-in & Identity Sources (Phase 7.2)
+
+`/identity-sources` reads `GET /v2.0/identitysources`, `GET /v1.0/identitysourcetypes` and `GET /v1.0/config/firstfactorpolicy` (readIdentitySources or manageIdentitySources) and shows:
+
+- **Sign-in previews** for end users and administrators, built from `enabled`, `show_end_user` and `show_admin_user` (IBM adds both as `true` if not set). Social sources never appear for administrators; IBMid is for administrators only.
+- **A review**: no enabled source, no administrator sign-in, secrets the API returns unmasked, social sources with JIT and no linking, disabled sources that still hold credentials.
+- **Secrets stay on the server.** Property values are never sent to the browser; the table shows only whether each secret is masked.
+
+Live tenants are read-only. On the practice tenant you can toggle enabled, show, JIT and linking flags. Course **Identity sources** (`/learn?path=identity-sources`) has the lab "Anyone with GitHub can sign up".
+
 ## Testing
 
 ```bash

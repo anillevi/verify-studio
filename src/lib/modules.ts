@@ -26,7 +26,8 @@ export interface StudioModuleDefinition {
     | "Fingerprint"
     | "Workflow"
     | "Braces"
-    | "Route";
+    | "Route"
+    | "DoorOpen";
   tagline: string;
   complementValue: string;
   verifyApis: string[];
@@ -341,6 +342,22 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     verifyAdminPath: "/ui/admin/security/access-policies",
     mutatesTenant: false,
     keywords: ["access policy", "policy", "mfa", "rules", "simulate", "what-if", "adaptive", "device", "ip", "conditional access"],
+  },
+  {
+    id: "identity-sources",
+    name: "Sign-in & Identity Sources",
+    shortName: "Identity Sources",
+    href: "/identity-sources",
+    category: "config-governance",
+    status: "active",
+    iconName: "DoorOpen",
+    tagline: "Every identity source, the sign-in pages they produce, and what each one lets in.",
+    complementValue:
+      "Identity providers and sign-in options live on two console pages. See both sign-in pages side by side, and spot social sources with open sign-up, readable secrets and admins without a break-glass sign-in.",
+    verifyApis: ["GET /v2.0/identitysources", "GET /v1.0/identitysourcetypes", "GET /v1.0/config/firstfactorpolicy"],
+    requiredPermissions: ["readIdentitySources (or manageIdentitySources)"],
+    mutatesTenant: false,
+    keywords: ["identity source", "identity provider", "idp", "sign-in options", "social", "github", "google", "jit", "linking", "realm", "cloud directory", "ibmid", "saml enterprise"],
   },
 ];
 

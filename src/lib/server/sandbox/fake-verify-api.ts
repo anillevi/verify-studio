@@ -15,6 +15,7 @@ import { handleFlows } from "@/lib/server/sandbox/flows";
 import { handleAttributeFunctions } from "@/lib/server/sandbox/attributes";
 import { handleThemes } from "@/lib/server/sandbox/themes";
 import { handlePolicies } from "@/lib/server/sandbox/policy-api";
+import { handleIdentitySources } from "@/lib/server/sandbox/idsource-api";
 import { matchesScimFilter, normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
@@ -232,6 +233,11 @@ export function handleSandboxRequest(
     if (r) return done(r.status >= 400 ? err(s, r.status, String((r.data as Json).messageId), String((r.data as Json).messageDescription)) : ok(s, r.data, r.status));
   }
 
+  const idsRes = handleIdentitySources(s, method, seg, json());
+  if (idsRes) {
+    const r = idsRes.status >= 400 ? err(s, idsRes.status, String((idsRes.data as Json).messageId), String((idsRes.data as Json).messageDescription)) : ok(s, idsRes.data, idsRes.status);
+    return isWrite && idsRes.status < 400 ? done(r) : r;
+  }
   const polRes = handlePolicies(s, method, seg, json());
   if (polRes) {
     const r = polRes.status >= 400 ? err(s, polRes.status, String((polRes.data as Json).messageId), String((polRes.data as Json).messageDescription)) : ok(s, polRes.data, polRes.status);

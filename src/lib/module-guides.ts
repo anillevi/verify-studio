@@ -1,5 +1,6 @@
 import { POSTURE_RULES } from "@/lib/posture/rules";
 import { POLICIES_GUIDE } from "@/lib/module-guide-policies";
+import { IDSOURCES_GUIDE } from "@/lib/module-guide-idsources";
 import { FLOW_RULES } from "@/lib/flows/rules";
 import { FUNCTIONS } from "@/lib/attrfn/catalog";
 export interface EducationalLink {
@@ -49,6 +50,7 @@ const ATTRFN_CHEATSHEET: CheatSheetItem[] = FUNCTIONS.filter((f, i, all) => all.
 
 export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
   "/policies": POLICIES_GUIDE,
+  "/identity-sources": IDSOURCES_GUIDE,
   "/": {
     route: "/",
     title: "Workbench Hub Guide",

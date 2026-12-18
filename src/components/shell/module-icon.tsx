@@ -4,6 +4,7 @@ import React from "react";
 import {
   Braces,
   Route,
+  DoorOpen,
   Cpu,
   FileSearch,
   Fingerprint,
@@ -32,6 +33,7 @@ const ICON_MAP = {
   Workflow,
   Braces,
   Route,
+  DoorOpen,
 } as const;
 
 export function ModuleIcon({
