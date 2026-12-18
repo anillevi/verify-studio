@@ -132,6 +132,15 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Live saves (user's decision):** one file at a time, only with a Safe Mode unlock, refused while the file has critical or high findings, the master theme is never written, and the previous version is backed up to `.verify-workbench/theme-backups/`. Every attempt goes to `.verify-workbench/theme-audit.jsonl`.
 - **Course "Branding and themes" (`branding-themes`):** a mission, two labs (a low-contrast partner button; a login page broken by a chat widget) and a quiz. Checks re-lint the practice tenant's files and fail over-fixes (deleting the brand rule, resetting the page).
 
+## OAuth 2.1, FAPI 2.0 and passkeys (Phase 6.1)
+
+`/passkey` now starts from what the tenant really offers:
+- **Two endpoints:** every tenant serves `/oauth2` and the older `/oidc/endpoint/default`, each with its own public discovery document. On a live tenant (2026-12-18) only `/oauth2` advertised DPoP, signed request objects, the RFC 9207 `iss` parameter, token exchange and CIBA; the legacy one says `none` for DPoP. The readiness table (`GET /api/verify/protocol-lab/readiness`, read-only) compares both for 10 features, and the existing DPoP/PAR/exchange tabs now use `/oauth2` when it answers.
+- **FAPI 2.0 checklist per app (`src/lib/oauth/readiness.ts`):** 9 checks from the FAPI 2.0 Security Profile §5.3.2 and §6.1 (endpoint, no implicit, no ROPC, PKCE, PAR, sender-constrained tokens, confidential client, key-based client auth, token lifetime), read from IBM's documented fields (`requirePkceVerification`, `grantTypes`, `additionalConfig.oidcv3`, `requirePushAuthorize`, `dpopBoundAccessTokens`, `certificateBoundAccessTokens`, `clientAuthMethod`).
+- **Fixes:** a `hardening` edit kind on the existing app-edit route sets only those fields (grants can only be turned off). On live tenants it needs a Safe Mode unlock, like every other edit.
+- **Explainers:** RAR (RFC 9396), WebAuthn Level 3 (passkey autofill, hybrid, `getClientCapabilities()` read from your browser) and Shared Signals/CAEP. Neither RAR nor an SSF endpoint was advertised by the tested tenant, and the UI says so.
+- **Course "Modern auth" (`modern-auth`):** a mission (the two endpoints), the lab `fapi-payments` (get a copied Payments API client through a FAPI review without turning off sign-in) and a quiz.
+
 ## Testing
 
 ```bash

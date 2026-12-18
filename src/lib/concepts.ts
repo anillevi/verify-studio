@@ -385,6 +385,28 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
   },
 
   // --- OAUTH 2.1 & PASSKEY LAB ---
+  verify_oauth_endpoints: {
+    id: "verify_oauth_endpoints",
+    term: "Verify's two OAuth endpoints",
+    category: "OAuth 2.1",
+    whatItIs:
+      "Each tenant serves /oauth2 and the older /oidc/endpoint/default, each with its own /.well-known/openid-configuration. An app with additionalConfig.oidcv3 = true can only be used at /oauth2.",
+    whyItMatters:
+      "They advertise different features. On a live tenant (2026-12-18) only /oauth2 offered DPoP, signed request objects, the RFC 9207 iss parameter, token exchange and CIBA.",
+    inVerify:
+      "Compare both in the OAuth 2.1 & Passkey Lab's readiness table. Change oidcv3 under the app's OpenID Connect settings.",
+  },
+  fapi2_profile: {
+    id: "fapi2_profile",
+    term: "FAPI 2.0 Security Profile",
+    category: "OAuth 2.1",
+    whatItIs:
+      "The OpenID Foundation's profile for high-value APIs: PAR, PKCE S256, sender-constrained tokens (DPoP or mTLS), private_key_jwt or mTLS client auth, confidential clients, no password grant.",
+    whyItMatters:
+      "Banks, payment schemes and health APIs ask for it. Each requirement maps to a setting on the Verify app.",
+    inVerify:
+      "requirePkceVerification and additionalConfig requirePushAuthorize, dpopBoundAccessTokens, certificateBoundAccessTokens, clientAuthMethod and oidcv3.",
+  },
   dpop_proof: {
     id: "dpop_proof",
     term: "DPoP Proof JWT (RFC 9449)",
@@ -394,7 +416,7 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     whyItMatters:
       "Sender-constrains OAuth tokens so a stolen access token cannot be replayed by an attacker who doesn't possess the client's private key.",
     inVerify:
-      "Checked via dpop_signing_alg_values_supported in OIDC discovery; Verify Studio mints and cryptographically verifies real ES256/RS256 DPoP proofs.",
+      "Advertised as dpop_signing_alg_values_supported on the /oauth2 endpoint (the legacy endpoint says none). Turn it on per app with additionalConfig.dpopBoundAccessTokens.",
   },
   jwk_thumbprint: {
     id: "jwk_thumbprint",
@@ -416,7 +438,7 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     whyItMatters:
       "Prevents tampering with authorization parameters in the browser address bar and keeps sensitive scopes/claims out of browser history and proxy logs.",
     inVerify:
-      "Advertised via pushed_authorization_request_endpoint in IBM Verify's /.well-known/openid-configuration.",
+      "Advertised as pushed_authorization_request_endpoint on both endpoints. Make an app accept only pushed requests with additionalConfig.requirePushAuthorize.",
   },
   token_exchange_act: {
     id: "token_exchange_act",
@@ -427,7 +449,7 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     whyItMatters:
       "In Delegation mode, the resulting JWT preserves the user in sub AND records the calling microservice in act, giving downstream APIs full zero-trust auditability.",
     inVerify:
-      "Executed against /oidc/endpoint/default/token when Token Exchange is enabled on the OIDC application.",
+      "Advertised on /oauth2 only (grant urn:ietf:params:oauth:grant-type:token-exchange). Enable grantTypes.tokenExchange on the app.",
   },
   webauthn_authdata_flags: {
     id: "webauthn_authdata_flags",
@@ -438,7 +460,7 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
     whyItMatters:
       "Distinguishes synced cloud passkeys (BE=1, BS=1, e.g., iCloud Keychain) from hardware-bound security keys (BE=0, e.g., YubiKey)—critical for regulated AAL3 policies.",
     inVerify:
-      "IBM Verify's FIDO2 Relying Party policy (allowBackupEligible) controls whether synced passkeys are permitted for high-assurance logins.",
+      "Decode an assertion's authenticatorData in the Passkey tab to see the flags. Relying-party settings weren't readable on the tested tenant, so their field names aren't confirmed here.",
   },
 
   // --- ATTRIBUTE FUNCTIONS (verified on a live tenant's preview, 2026-12-17) ---

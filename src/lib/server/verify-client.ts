@@ -524,3 +524,24 @@ export async function verifyApiGetBytes(
   if (!res.ok) throw await parseVerifyError(res);
   return { bytes: new Uint8Array(await res.arrayBuffer()), contentType: res.headers.get("content-type") ?? "", status: res.status };
 }
+
+/**
+ * Both public discovery documents (no credentials). A Verify tenant serves
+ * /oauth2/.well-known/openid-configuration (the newer endpoint, used by apps with
+ * oidcv3) and /oidc/endpoint/default/... (legacy). They advertise different features.
+ */
+export async function fetchBothDiscoveryDocs(tenantUrl: string): Promise<{ oauth2?: Record<string, unknown>; legacy?: Record<string, unknown>; urls: { oauth2: string; legacy: string } }> {
+  const base = assertAllowedTenantUrl(normalizeTenantUrl(tenantUrl));
+  const urls = { oauth2: `${base}/oauth2/.well-known/openid-configuration`, legacy: `${base}/oidc/endpoint/default/.well-known/openid-configuration` };
+  const get = async (u: string) => {
+    try {
+      const r = await fetch(u, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) return undefined;
+      return (await r.json()) as Record<string, unknown>;
+    } catch {
+      return undefined;
+    }
+  };
+  const [oauth2, legacy] = await Promise.all([get(urls.oauth2), get(urls.legacy)]);
+  return { oauth2, legacy, urls };
+}

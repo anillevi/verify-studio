@@ -11,7 +11,23 @@ type Json = Record<string, unknown>;
 
 export type AppEdit =
   | { kind: "redirectUris"; redirectUris: string[] }
-  | { kind: "samlNameId"; defaultNameIdFormat: string; subjectAttributeId: string };
+  | { kind: "samlNameId"; defaultNameIdFormat: string; subjectAttributeId: string }
+  | { kind: "hardening"; changes: HardeningChanges };
+
+/**
+ * The FAPI 2.0 checklist's documented fields (Phase 6.1). Only these can be changed by a
+ * hardening edit; grants can only be turned off, never on.
+ */
+export interface HardeningChanges {
+  disableImplicit?: boolean;
+  disableRopc?: boolean;
+  requirePkce?: boolean;
+  oidcv3?: boolean;
+  requirePushAuthorize?: boolean;
+  dpopBoundAccessTokens?: boolean;
+  clientAuthMethod?: "private_key_jwt" | "tls_client_auth";
+  accessTokenExpiry?: number;
+}
 
 const OIDC_PROP_KEYS = [
   "grantTypes", "redirectUris", "idTokenSigningAlg", "accessTokenExpiry", "refreshTokenExpiry",
@@ -86,6 +102,32 @@ export function applyEdit(body: Json, edit: AppEdit): { body?: Json; error?: str
       }
     }
     oidc.properties = { ...((oidc.properties as Json) ?? {}), redirectUris: uris };
+    return { body };
+  }
+  if (edit.kind === "hardening") {
+    const oidc = providers.oidc as Json | undefined;
+    if (!oidc) return { error: "Only OpenID Connect applications have these settings." };
+    const c = edit.changes ?? {};
+    const props = { ...((oidc.properties as Json) ?? {}) };
+    const grants = { ...((props.grantTypes as Json) ?? {}) };
+    if (c.disableImplicit) grants.implicit = "false";
+    if (c.disableRopc) grants.ropc = "false";
+    props.grantTypes = grants;
+    const ac = { ...((props.additionalConfig as Json) ?? {}) };
+    if (c.oidcv3 !== undefined) ac.oidcv3 = c.oidcv3 === true;
+    if (c.requirePushAuthorize !== undefined) ac.requirePushAuthorize = c.requirePushAuthorize === true;
+    if (c.dpopBoundAccessTokens !== undefined) ac.dpopBoundAccessTokens = c.dpopBoundAccessTokens === true;
+    if (c.clientAuthMethod !== undefined) {
+      if (c.clientAuthMethod !== "private_key_jwt" && c.clientAuthMethod !== "tls_client_auth") return { error: "clientAuthMethod must be private_key_jwt or tls_client_auth." };
+      ac.clientAuthMethod = c.clientAuthMethod;
+    }
+    props.additionalConfig = ac;
+    if (c.accessTokenExpiry !== undefined) {
+      if (!Number.isInteger(c.accessTokenExpiry) || c.accessTokenExpiry < 60 || c.accessTokenExpiry > 86400) return { error: "accessTokenExpiry must be 60 to 86400 seconds." };
+      props.accessTokenExpiry = c.accessTokenExpiry;
+    }
+    oidc.properties = props;
+    if (c.requirePkce) oidc.requirePkceVerification = "true";
     return { body };
   }
   const saml = providers.saml as Json | undefined;

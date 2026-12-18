@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   buildVerifyProxyResponseHeaders,
-  fetchOidcDiscovery,
+  fetchBothDiscoveryDocs,
   verifyApiRequest,
 } from "@/lib/server/verify-client";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
@@ -104,11 +104,12 @@ export async function GET(req: Request) {
   let fido2RelyingParties: Fido2RelyingParty[] = [];
 
   await Promise.all([
-    // 1. Live OIDC Discovery Document (raw to inspect PAR / DPoP / RFC 8693 fields)
+    // 1. Discovery. Prefer /oauth2: on Verify only it advertises DPoP and token exchange
+    //    (the legacy /oidc/endpoint/default says DPoP "none"; seen live 2026-12-18).
     (async () => {
       try {
-        const { discovery } = await fetchOidcDiscovery(tenant.tenantUrl);
-        rawDisc = discovery as unknown as Record<string, unknown>;
+        const docs = await fetchBothDiscoveryDocs(tenant.tenantUrl);
+        rawDisc = docs.oauth2 ?? docs.legacy ?? {};
       } catch {
         // fallback defaults below
       }

@@ -9,6 +9,7 @@ import { CRM_APP, EXPENSE_APP, PAYROLL_APP } from "@/lib/server/sandbox/lab-apps
 import { seedHotfixProd, seedPromotionProd } from "@/lib/server/sandbox/sync-lab";
 import { defaultFlows, loginFlow, regFlow } from "@/lib/server/sandbox/flow-lab";
 import { defaultAttributeFunctions, deptAttr, rolesAttr } from "@/lib/server/sandbox/attrfn-lab";
+import { FAPI_APP_ID, legacyAdditionalConfig } from "@/lib/server/sandbox/oauth-app";
 import { BROKEN_LOGIN, defaultThemeFiles, LOGIN_PAGE, LOW_CONTRAST_CSS, PARTNER_THEME, STYLE_PAGE } from "@/lib/server/sandbox/themes";
 export {
   CRM_APP_ID,
@@ -43,6 +44,8 @@ export interface SandboxApp extends VerifyApplicationSummary {
   createdByLearner?: boolean;
   /** True once the learner has changed this app with PUT (used by lab checks). */
   updatedByLearner?: boolean;
+  /** OIDC: documented providers.oidc.properties.additionalConfig fields (oidcv3, DPoP, PAR…). */
+  additionalConfig?: Record<string, unknown>;
 }
 
 export interface SandboxApiClient {
@@ -141,7 +144,8 @@ export type SandboxScenarioId =
   | "attrfn-claim-mapping"
   | "attrfn-missing-values"
   | "theme-contrast"
-  | "theme-broken-login";
+  | "theme-broken-login"
+  | "fapi-payments";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -290,6 +294,12 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "After a chat widget was added to the login page, users can't sign in and see no error.",
     injectedProblem: "The login page lost @ERROR_MESSAGE@ and IBM's login script, and loads a third-party script.",
   },
+  {
+    id: "fapi-payments",
+    title: "Payments client must meet FAPI 2.0",
+    summary: "A new payments app was set up like the old portal app and fails the FAPI 2.0 review.",
+    injectedProblem: "Legacy endpoint, implicit and password grants, no PKCE or PAR, bearer tokens, a shared secret and 2-hour tokens.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -298,6 +308,24 @@ const DEFAULT_SEED = 20260521;
 export function isSandboxScenarioId(v: unknown): v is SandboxScenarioId {
   return SANDBOX_SCENARIOS.some((s) => s.id === v);
 }
+
+const PAYMENTS_APP: SandboxApp = {
+  id: FAPI_APP_ID,
+  name: "Payments API",
+  companyName: "Acme Cloud Corp",
+  description: "New open-banking payments client. Must meet FAPI 2.0 before go-live.",
+  templateId: "1001",
+  protocol: "oidc",
+  applicationState: true,
+  clientId: "5e1f0a11-pay0-4c2d-8a11-paymentsapi01",
+  redirectUris: ["https://pay.acme-corp.com/callback"],
+  grantTypes: ["authorization_code", "implicit", "password", "refresh_token"],
+  requirePkce: false,
+  accessTokenExpiry: 7200,
+  entitlementType: "default_entitlement_all",
+  createdAt: "2026-12-01T10:00:00.000Z",
+  additionalConfig: legacyAdditionalConfig(),
+};
 
 const LEGACY_ROPC_APP: SandboxApp = {
   id: "app-demo-legacy-ropc",
@@ -506,6 +534,9 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
       break;
     case "theme-broken-login":
       s.themeFiles.default.files[LOGIN_PAGE] = BROKEN_LOGIN;
+      break;
+    case "fapi-payments":
+      s.apps.push(clone(PAYMENTS_APP));
       break;
     case "attrfn-claim-mapping":
       s.attributes = [deptAttr(true), rolesAttr(false)];

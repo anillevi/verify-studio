@@ -361,8 +361,14 @@ Original plan:
 ### Phase 6 — Modern protocols & AI
 | Order | Module | Engineering | Learning content |
 |---|---|---|---|
-| 6.1 | **OAuth 2.1 & Passkey Lab** | Probe what the tenant actually supports via discovery; add RAR (RFC 9396), FAPI 2.0 profile checklist, WebAuthn L3 (conditional UI, hybrid), Shared Signals/CAEP explainer | "Modern auth" track: why DPoP/PAR/passkeys, with live demos |
+| 6.1 ✅ | **OAuth 2.1 & Passkey Lab** | Probe what the tenant actually supports via discovery; add RAR (RFC 9396), FAPI 2.0 profile checklist, WebAuthn L3 (conditional UI, hybrid), Shared Signals/CAEP explainer | "Modern auth" track: why DPoP/PAR/passkeys, with live demos |
 | 6.2 | **MCP Server** | Upgrade to MCP `2025-11-25`: OAuth-based authorization, tool annotations (`readOnlyHint`), structured output, tool-name guidance; audit log; per-tool scopes | Lesson: securing AI agents that touch your identity tenant (NHI for agents) |
+
+#### 6.1 status ✅ (branch `feat/phase6-oauth`)
+- **Done:** readiness from both discovery documents (`src/lib/oauth/readiness.ts`, `api/verify/protocol-lab/readiness`); a FAPI 2.0 checklist per OIDC app; a gated `hardening` app edit; RAR, WebAuthn L3 and SSF/CAEP explainers; course `modern-auth` with the `fapi-payments` lab (5 server checks, over-fixes fail); concepts `verify_oauth_endpoints`, `fapi2_profile`, and corrected DPoP/PAR/exchange/passkey concept text. 281 unit, 76 E2E; `/passkey` added to the axe list (unlabelled DPoP inputs fixed).
+- **Verified (read-only, live tenant 2026-12-18):** both discovery documents; the documented `additionalConfig` fields on real apps; a live hardening edit refused with `SAFE_MODE_READ_ONLY`. FAPI items quote the final FAPI 2.0 Security Profile.
+- **Not verified:** RAR and SSF (not advertised; explained only); how Verify enforces `requirePushAuthorize`/`dpopBoundAccessTokens` at runtime (no live writes); FIDO2 relying-party API (`/v2.0/factors/fido2/relyingparties` answered 404 on this tenant and its doc page wasn't found), so passkey policy fields stay unconfirmed; whether `clientAuthMethod` accepts values beyond the documented example `default`; mTLS-bound tokens are counted as a pass but not offered as a fix.
+- **Carried forward:** run a real PAR + DPoP flow against `/oauth2` with a practice client; JAR (signed request objects) builder; CIBA explainer; check the FIDO2 RP API once documented; feed FAPI findings into the Posture Auditor.
 
 ### Phase 7 — New modules (after a docs check)
 - **Access Policy & Adaptive Access Simulator**: "what-if" evaluation of `/v5.0/policyvault/accesspolicy` rules (user, device, risk, network), with a teaching overlay.

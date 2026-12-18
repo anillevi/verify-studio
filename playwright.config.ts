@@ -25,6 +25,7 @@ export default defineConfig({
     { name: "learning", testMatch: /learning\.spec\.ts/, dependencies: ["safe-mode-ui"] },
     { name: "learning-attrfn", testMatch: /learning-attrfn\.spec\.ts/, dependencies: ["learning"] },
     { name: "learning-themes", testMatch: /learning-themes\.spec\.ts/, dependencies: ["learning-attrfn"] },
+    { name: "learning-modern-auth", testMatch: /learning-modern-auth\.spec\.ts/, dependencies: ["learning-themes"] },
     { name: "smoke", testMatch: /(smoke|a11y)\.spec\.ts/ },
   ],
   webServer: {
