@@ -27,6 +27,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { McpPermissions } from "@/components/mcp/mcp-permissions";
 
 interface McpToolItem {
   name: string;
@@ -51,6 +52,7 @@ export function McpServerConsole() {
   const [lastError, setLastError] = useState<string | null>(null);
   const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [auditTick, setAuditTick] = useState(0);
 
   const effectiveTenantId = demoMode || !activeTenant ? "__demo__" : activeTenant.id;
 
@@ -150,6 +152,7 @@ export function McpServerConsole() {
       const json = await res.json();
       setLastLatencyMs(Math.round(performance.now() - started));
       setLastResponse(JSON.stringify(json, null, 2));
+      setAuditTick((n) => n + 1);
     } catch (err) {
       setLastError(err instanceof Error ? err.message : "MCP request failed.");
     } finally {
@@ -209,8 +212,8 @@ export function McpServerConsole() {
           </h1>
           <p className="text-[14px] text-muted-foreground max-w-2xl">
             Let AI coding assistants (Antigravity, Cursor, Claude, VS Code) inspect IBM Security
-            Verify apps, attributes, audit events, posture scores, and tokens safely over JSON-RPC
-            2.0 — strictly read-only with zero secret exposure.
+            Verify apps, attributes, audit events, posture scores and tokens over MCP 2025-11-25.
+            Read-only tools, live tenants off until you enable them, every call audited.
           </p>
         </div>
 
@@ -242,8 +245,9 @@ export function McpServerConsole() {
             <p>
               Instead of pasting IBM Verify API secrets or bearer tokens into an AI chat, point your
               agent to <code className="font-mono">http://localhost:10100/api/mcp</code>. Verify
-              Studio executes OAuth2 token exchange locally inside the Next.js server process and
-              only returns sanitized read-only JSON to the model.
+              Studio gets the tenant token inside its own server process and returns read-only JSON.
+              Give the tenant&apos;s API client read entitlements only: tool hints don&apos;t stop
+              anything, entitlements do.
             </p>
           </div>
         </div>
@@ -263,8 +267,8 @@ export function McpServerConsole() {
           <CardContent className="space-y-2.5 text-[13px]">
             {[
               {
-                title: "Read-only tool catalog",
-                desc: "All 7 tools set readOnlyHint: true. No POST/PUT/DELETE tenant actions are exposed.",
+                title: "Read-only tools",
+                desc: `All ${tools.length || 7} tools only read. Their readOnlyHint is a hint for clients; the server has no write tools at all.`,
               },
               {
                 title: "Zero secret leakage",
@@ -272,7 +276,7 @@ export function McpServerConsole() {
               },
               {
                 title: "Localhost transport",
-                desc: "Runs directly at http://localhost:10100/api/mcp or via scripts/verify-mcp-stdio.mjs.",
+                desc: "Loopback only: other Hosts get 421 and foreign Origins 403. Clients need the local token.",
               },
             ].map((item) => (
               <div
@@ -357,6 +361,8 @@ export function McpServerConsole() {
       </div>
 
       {/* Interactive MCP Tool Playground */}
+      <McpPermissions refreshKey={auditTick} />
+
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Interactive MCP Tool Playground</CardTitle>
@@ -375,13 +381,14 @@ export function McpServerConsole() {
         </CardHeader>
         <CardContent className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Tool selector list */}
-          <div className="lg:col-span-5 space-y-2">
+          <div className="lg:col-span-5 space-y-2" data-testid="mcp-tools">
             {tools.map((tool) => {
               const selected = tool.name === selectedTool?.name;
               return (
                 <button
                   key={tool.name}
                   type="button"
+                  data-tool={tool.name}
                   onClick={() => setSelectedToolName(tool.name)}
                   className={cn(
                     "w-full text-left rounded-lg border p-3 transition-colors duration-150 cursor-pointer space-y-1",
@@ -417,7 +424,7 @@ export function McpServerConsole() {
                 <label className="text-xs font-semibold text-foreground">
                   Tool arguments (JSON)
                 </label>
-                <Button size="sm" onClick={() => void runTool()} disabled={running || !selectedTool}>
+                <Button size="sm" onClick={() => void runTool()} disabled={running || !selectedTool} data-testid="mcp-run">
                   {running ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
@@ -427,6 +434,8 @@ export function McpServerConsole() {
                 </Button>
               </div>
               <Textarea
+                aria-label="Tool arguments (JSON)"
+                data-testid="mcp-args"
                 value={argsJson}
                 onChange={(e) => setArgsJson(e.target.value)}
                 rows={4}
@@ -457,7 +466,7 @@ export function McpServerConsole() {
                     Copy response
                   </button>
                 </div>
-                <pre className="rounded-lg border border-border bg-surface-sunken p-3 text-xs font-mono text-foreground overflow-x-auto max-h-96">
+                <pre tabIndex={0} role="region" aria-label="MCP response" data-testid="mcp-response" className="rounded-lg border border-border bg-surface-sunken p-3 text-xs font-mono text-foreground overflow-x-auto max-h-96">
                   {lastResponse}
                 </pre>
 

@@ -141,6 +141,17 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **Explainers:** RAR (RFC 9396), WebAuthn Level 3 (passkey autofill, hybrid, `getClientCapabilities()` read from your browser) and Shared Signals/CAEP. Neither RAR nor an SSF endpoint was advertised by the tested tenant, and the UI says so.
 - **Course "Modern auth" (`modern-auth`):** a mission (the two endpoints), the lab `fapi-payments` (get a copied Payments API client through a FAPI review without turning off sign-in) and a quiz.
 
+## MCP server for AI agents (Phase 6.2)
+
+`/mcp` and `/api/mcp` now follow MCP **2025-11-25** (also negotiates 2025-06-18 and 2025-03-26):
+- **Protocol:** version negotiation and the `MCP-Protocol-Version` header (unsupported → 400), one message per POST, notifications → 202, SSE GET → 405, `instructions` at initialize. Tools have `title`, `outputSchema`, `structuredContent` (plus the same JSON as text) and annotations (`readOnlyHint`, `destructiveHint: false`, `idempotentHint`, `openWorldHint: false`). Names follow the spec's tool-name guidance.
+- **Errors:** bad arguments are tool execution errors (`isError: true`) with a message the model can act on; an unknown tool is a JSON-RPC `-32602`. A tenant 403 names the entitlement the tool needs, quoted from IBM's API reference.
+- **Permissions (your decision: off until enabled):** live tenants are off for agents until enabled on the MCP page; tools that return personal data (events, token inspection) need a second switch per tenant; tools can be switched off for everyone. The practice tenant is always on. Stored in `.verify-workbench/mcp-policy.json` (0600). `PUT /api/mcp/policy` only accepts the browser page, so the token-holding bridge can't enable tenants for itself.
+- **Audit:** every `tools/call` (allowed, refused or failed) goes to `.verify-workbench/mcp-audit.jsonl` with tool, tenant, outcome, code and argument names, never values.
+- **Authorization:** still the local token (the spec makes OAuth optional, and stdio servers take credentials from the environment). OAuth with IBM Verify as the authorization server is carried forward.
+- **Bridge:** `scripts/verify-mcp-stdio.mjs` sends `Accept` and the negotiated `MCP-Protocol-Version`, and logs only to stderr.
+- **Course "Securing AI agents" (`ai-agents`):** a mission (where limits are really enforced), the lab `agent-api-client` (make a copilot's admin-copied API client read-only and pinned, without breaking it, and see a refusal in the audit) and a quiz.
+
 ## Testing
 
 ```bash

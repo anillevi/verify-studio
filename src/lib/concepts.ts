@@ -632,14 +632,36 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
   // --- LOCAL MCP SERVER ---
   mcp_readonly_boundary: {
     id: "mcp_readonly_boundary",
-    term: "Read-Only MCP Security Boundary",
+    term: "Where an AI agent's limits are enforced",
     category: "MCP",
     whatItIs:
-      "A server-enforced constraint where all registered Model Context Protocol tools are strictly read-only (readOnlyHint: true) and secrets never enter tool output.",
+      "MCP tools carry hints such as readOnlyHint, but the MCP spec says clients must treat them as untrusted. Real limits sit in the tenant's API client entitlements and in the MCP server's own checks.",
     whyItMatters:
-      "Lets AI coding assistants inspect live Verify apps, audit events, and posture findings safely without any risk of prompt-injected tenant deletions or secret leaks.",
+      "An agent acts on text it reads. If the only thing stopping a write is the agent's good behaviour, one injected instruction is enough.",
     inVerify:
-      "Enforced inside /api/mcp — OAuth2 client_credentials exchange stays inside the local Node.js server process.",
+      "Give the agent's API client read entitlements only. Verify Studio's MCP server exposes read-only tools, keeps live tenants off until enabled, and audits every call. The tenant secret never leaves the local server.",
+  },
+  mcp_prompt_injection: {
+    id: "mcp_prompt_injection",
+    term: "Prompt injection through tenant data",
+    category: "MCP",
+    whatItIs:
+      "Instructions hidden in data the agent reads, such as an app description, a user's display name or an event field, that the model may follow as if the user had typed them.",
+    whyItMatters:
+      "Anyone who can write a name or description in your tenant can try to steer an agent that reads it.",
+    inVerify:
+      "Assume it will happen: no write entitlements for agents, an IP allow list, and an audit you review. Verify Studio tells connected agents to treat tenant text as data.",
+  },
+  mcp_tenant_grant: {
+    id: "mcp_tenant_grant",
+    term: "MCP tenant permissions",
+    category: "MCP",
+    whatItIs:
+      "Verify Studio's per-tenant switch for AI agents, with a second switch for tools that return personal data (audit events with usernames, token claims).",
+    whyItMatters:
+      "An agent connected for one tenant shouldn't silently reach production. Off by default keeps the reach of each agent explicit.",
+    inVerify:
+      "Set on the MCP page. Stored in .verify-workbench/mcp-policy.json; only the page can change it, not an MCP client. The practice tenant is always allowed.",
   },
 };
 

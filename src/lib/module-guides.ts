@@ -386,18 +386,19 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
   "/mcp": {
     route: "/mcp",
     title: "Local MCP Server Guide",
-    subtitle: "Read-only Model Context Protocol (JSON-RPC 2.0) for AI agents",
+    subtitle: "Read-only MCP (2025-11-25) for AI agents, with permissions and an audit",
     purpose:
-      "Exposes Verify Studio's 7 read-only tenant intelligence tools over standard MCP Streamable HTTP (/api/mcp) and a zero-dependency stdio bridge so AI coding agents can troubleshoot Verify issues without ever seeing raw API secrets.",
+      "Exposes Verify Studio's 7 read-only tools over MCP Streamable HTTP (/api/mcp) and a stdio bridge. Live tenants are off for agents until you enable each one; tools that return personal data need a second switch; every call is audited.",
     howToSteps: [
-      "Confirm the top-right status badge shows MCP server online · 7 read-only tools.",
-      "Copy either the Streamable HTTP config (http://localhost:10100/api/mcp) or the Stdio bridge config (npm run mcp:stdio) into Antigravity, Cursor, Claude Desktop, or VS Code.",
-      "Use the Interactive MCP Tool Playground below to select any tool, customize JSON arguments, and execute a real JSON-RPC 2.0 tools/call request.",
-      "Expand View raw JSON-RPC request envelope to inspect the exact protocol framing sent over the wire.",
+      "Decide what agents may reach under 'What agents may reach'. The practice tenant is always on; live tenants are off by default.",
+      "Give the tenant's API client read entitlements only. Each tool lists what it needs, quoted from IBM's API reference.",
+      "Copy the Streamable HTTP or stdio bridge config into your AI client.",
+      "Try a tool in the playground and find the call in the MCP audit.",
     ],
     verifyApis: [
       "POST /api/mcp (JSON-RPC 2.0: initialize, tools/list, tools/call)",
-      "GET /api/mcp (health & tool manifest)",
+      "GET /api/mcp (health; SSE requests get 405)",
+      "GET/PUT /api/mcp/policy (permissions and audit; PUT from this page only)",
       "scripts/verify-mcp-stdio.mjs (stdio-to-HTTP bridge)",
     ],
     requiredEntitlements: [
@@ -436,7 +437,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
         {
           term: "initialize",
           badge: "JSON-RPC",
-          summary: "Handshake returning protocolVersion (2024-11-05), serverInfo, and read-only tools capability.",
+          summary: "Handshake: negotiates protocolVersion (2025-11-25, also 2025-06-18 and 2025-03-26), returns serverInfo, instructions and the tools capability.",
           code: `{"jsonrpc":"2.0","id":1,"method":"initialize"}`,
         },
         {
