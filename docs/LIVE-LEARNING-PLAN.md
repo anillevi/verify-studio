@@ -143,7 +143,7 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
 - **Unit:** every live seeder against the fake API, which already exposes the same REST shape. In CI, live mode runs against the sandbox *as if it were live*.
 - **Live suite:**
   - A `learning-live.spec.ts` per path: seed, apply the known fix through the Studio routes, check that it passes, tear down, and assert that no `vs-learn-` resources are left.
-  - Runs on anillevi-mcsp-rel-us02a.
+  - Runs on the live test tenant (`VS_LIVE_TENANT`).
 
 ## 4. Safety rules (non-negotiable)
 
