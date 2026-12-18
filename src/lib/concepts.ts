@@ -1,6 +1,7 @@
 import { POLICY_CONCEPTS } from "@/lib/concepts-policies";
 import { IDSOURCE_CONCEPTS } from "@/lib/concepts-idsources";
 import { LIFECYCLE_CONCEPTS } from "@/lib/concepts-lifecycle";
+import { PRIVACY_CONCEPTS } from "@/lib/concepts-privacy";
 export interface ConceptEntry {
   id: string;
   term: string;
@@ -669,6 +670,7 @@ export const CONCEPTS: Record<string, ConceptEntry> = {
   ...POLICY_CONCEPTS,
   ...IDSOURCE_CONCEPTS,
   ...LIFECYCLE_CONCEPTS,
+  ...PRIVACY_CONCEPTS,
 };
 
 export interface ClaimReferenceItem {
