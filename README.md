@@ -95,6 +95,8 @@ The wizard builds the `POST /v1.0/applications` body from IBM's documented schem
 - **History:** every scan is recorded (sandbox in memory; live tenants in `.verify-workbench/posture-history.jsonl`, mode 0600, last 50). The page shows the trend, the score change, and which findings were fixed.
 - **Course "NHI hygiene" (`nhi-hygiene`):** a lab to cut an over-privileged CI client down to its job (checked by re-running the real rules) and a 5-question quiz.
 
+**Identity & governance pillar.** The scan also reads identity sources, account lifecycle and data privacy (read-only) and scores what those modules' reviews find: readable identity-provider secrets, social sign-in that creates accounts for anyone, leavers who keep app accounts, campaigns that approve everything nobody reviewed, and privacy rules that are shadowed or ignore consent. Each finding links to the module that teaches the fix. If the API client can't read one of these areas, only those rules are skipped.
+
 ## Verify Sync (Phase 4.2)
 
 `/sync` promotes configuration from one environment to another:

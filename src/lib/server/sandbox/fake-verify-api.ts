@@ -215,7 +215,8 @@ export function handleSandboxRequest(
   const isWrite = method !== "GET" && method !== "HEAD";
   if (!isWrite) {
     s.reads.push({ at: new Date().toISOString(), method, path: rawPath, ...(rawQuery ? { query: rawQuery } : {}) });
-    if (s.reads.length > 200) s.reads.splice(0, s.reads.length - 200);
+    // Large enough that a posture scan (which reads every module) can't evict a learner's reads.
+    if (s.reads.length > 1000) s.reads.splice(0, s.reads.length - 1000);
   }
   const done = (r: SandboxResponse) => {
     if (isWrite && r.status < 400) recordWrite(s, method, rawPath);

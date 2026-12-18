@@ -32,6 +32,7 @@ export default defineConfig({
     { name: "learning-lifecycle", testMatch: /learning-lifecycle\.spec\.ts/, dependencies: ["learning-idsources"] },
     { name: "learning-privacy", testMatch: /learning-privacy\.spec\.ts/, dependencies: ["learning-lifecycle"] },
     { name: "learning-events", testMatch: /learning-events\.spec\.ts/, dependencies: ["learning-privacy"] },
+    { name: "posture-governance", testMatch: /posture-governance\.spec\.ts/, dependencies: ["learning-events"] },
     { name: "smoke", testMatch: /(smoke|a11y)\.spec\.ts/ },
   ],
   webServer: {

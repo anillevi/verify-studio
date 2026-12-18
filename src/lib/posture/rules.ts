@@ -17,6 +17,8 @@
  */
 import { profileEntitlements, TAKEOVER_ENTITLEMENTS } from "@/lib/posture/entitlement-risk";
 import type { PostureInput, RuleHit } from "@/lib/posture/types";
+import type { FeedId } from "@/lib/posture/feeds";
+import { GOVERNANCE_RULES } from "@/lib/posture/rules-governance";
 
 const REF = "https://docs.verify.ibm.com/verify/reference";
 const RFC9700 = "https://www.rfc-editor.org/rfc/rfc9700";
@@ -24,7 +26,7 @@ const IBM_API_CLIENTS = "https://www.ibm.com/docs/en/security-verify?topic=acces
 export const RULES_VERIFIED_AT = "2026-12-17";
 
 export type PostureSeverity = "critical" | "high" | "medium" | "low";
-export type PosturePillar = "nhi" | "apps" | "policies" | "telemetry";
+export type PosturePillar = "nhi" | "apps" | "policies" | "telemetry" | "governance";
 
 export interface PostureRule {
   id: string;
@@ -42,13 +44,17 @@ export interface PostureRule {
   sources: { label: string; url: string }[];
   /** What the rule could not check, when relevant. */
   limits?: string;
+  /** Governance rules: which Phase 7 feed they read (rules-governance.ts). */
+  feed?: FeedId;
+  /** Verify Studio page that explains and fixes it. */
+  studioHref?: string;
   evaluate: (input: PostureInput) => RuleHit[];
 }
 
 const enabledClients = (i: PostureInput) => i.apiClients.filter((c) => c.enabled);
 const oidcApps = (i: PostureInput) => i.apps.filter((a) => a.protocol === "oidc");
 
-export const POSTURE_RULES: PostureRule[] = [
+const CORE_RULES: PostureRule[] = [
   {
     id: "NHI-001",
     version: 2,
@@ -355,5 +361,7 @@ export const POSTURE_RULES: PostureRule[] = [
     },
   },
 ];
+
+export const POSTURE_RULES: PostureRule[] = [...CORE_RULES, ...GOVERNANCE_RULES];
 
 export const RULES_BY_ID = new Map(POSTURE_RULES.map((r) => [r.id, r]));

@@ -5,6 +5,10 @@
  */
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import type { PostureApiClient, PostureApp, PostureInput } from "@/lib/posture/types";
+import { toFeed, unreadableFeed, type FeedState, type PostureFeeds } from "@/lib/posture/feeds";
+import { collectIdentitySources } from "@/lib/server/idsources-collect";
+import { collectLifecycle } from "@/lib/server/lifecycle-collect";
+import { collectPrivacy } from "@/lib/server/privacy-collect";
 
 /** GET /v1.0/apiclients `pagination` (getapiclients): count, page, limit; max 1000; must be URL-encoded. */
 export const API_CLIENTS_ALL = "/v1.0/apiclients?pagination=" + encodeURIComponent("count=1000&page=1&limit=1000");
@@ -130,7 +134,9 @@ export async function collectPostureInput(tenantId: string): Promise<CollectedPo
     return { accessible: true, total: list.length, failures };
   })();
 
+  const feedsP = collectFeeds(tenantId);
   const [apps, clients, policies, events] = await Promise.allSettled([appsP, clientsP, policiesP, eventsP]);
+  const feeds = await feedsP;
   return {
     headers,
     input: {
@@ -141,6 +147,32 @@ export async function collectPostureInput(tenantId: string): Promise<CollectedPo
       apiClientsTotal: clientsTotal,
       policies: policies.status === "fulfilled" ? policies.value : { accessible: false, total: 0, custom: 0 },
       events: events.status === "fulfilled" ? events.value : { accessible: false, total: 0, failures: 0 },
+      feeds,
     },
   };
+}
+
+const why = (e: unknown, need: string) => {
+  const s = (e as { status?: number })?.status;
+  return `Couldn't be read${s ? ` (${s})` : ""}. Needs ${need}.`;
+};
+
+/** The Phase 7 module reviews, read-only. A feed that can't be read skips its rules. */
+async function collectFeeds(tenantId: string): Promise<PostureFeeds> {
+  const [ids, lc, pv] = await Promise.allSettled([collectIdentitySources(tenantId), collectLifecycle(tenantId), collectPrivacy(tenantId)]);
+  const idsources: FeedState =
+    ids.status === "fulfilled"
+      ? toFeed(ids.value.findings, (f) => f.sourceId, new Map(ids.value.sources.map((s) => [s.id, s.name])))
+      : unreadableFeed(why(ids.reason, "readIdentitySources"));
+  let lifecycle: FeedState;
+  if (lc.status === "fulfilled") {
+    const names = new Map<string, string>(lc.value.apps.map((a) => [a.appId, a.name]));
+    for (const c of lc.value.campaigns ?? []) names.set(c.id, c.name);
+    lifecycle = toFeed(lc.value.findings, (f) => f.appId ?? f.campaignId, names);
+  } else lifecycle = unreadableFeed(why(lc.reason, "manageAppAccessAdmin"));
+  const privacy: FeedState =
+    pv.status === "fulfilled"
+      ? toFeed(pv.value.findings, (f) => f.ruleId, new Map(pv.value.rules.map((r) => [r.id, r.name])))
+      : unreadableFeed(why(pv.reason, "readPrivacyPolicy"));
+  return { idsources, lifecycle, privacy };
 }

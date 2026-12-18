@@ -12,6 +12,7 @@ const PILLARS: { id: PosturePillar; label: string; hint: string }[] = [
   { id: "apps", label: "Applications", hint: "OIDC and SAML sign-in settings" },
   { id: "policies", label: "Access policies", hint: "When MFA is asked for" },
   { id: "telemetry", label: "Recent events", hint: "Failures in the last 24 hours" },
+  { id: "governance", label: "Identity & governance", hint: "Identity sources, account lifecycle and data privacy" },
 ];
 
 const gradeTone = (g: string) =>
@@ -57,7 +58,7 @@ export function PostureScorecard() {
       </Card>
       <Card>
         <CardContent className="pt-5 space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {PILLARS.map((p) => {
               const v = report.pillarScores[p.id];
               return (

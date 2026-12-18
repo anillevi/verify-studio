@@ -1,5 +1,6 @@
 /** Posture engine input/output types. */
 import type { PosturePillar, PostureSeverity } from "@/lib/posture/rules";
+import type { PostureFeeds } from "@/lib/posture/feeds";
 
 export type { PosturePillar, PostureSeverity };
 
@@ -43,9 +44,11 @@ export interface PostureInput {
   apiClientsTotal?: number;
   policies: { accessible: boolean; total: number; custom: number };
   events: { accessible: boolean; total: number; failures: number };
+  /** Phase 7 module reviews (identity sources, lifecycle, privacy). Missing = not collected. */
+  feeds?: PostureFeeds;
 }
 
-export type ResourceType = "API Client" | "OIDC App" | "SAML App" | "Access Policy" | "Tenant Telemetry";
+export type ResourceType = "API Client" | "OIDC App" | "SAML App" | "Access Policy" | "Tenant Telemetry" | "Identity Source" | "App Lifecycle" | "Certification Campaign" | "Privacy Policy";
 
 export interface RuleHit {
   resourceId: string;
@@ -69,6 +72,7 @@ export interface PostureFinding extends RuleHit {
   adminPath: string;
   sources: { label: string; url: string }[];
   limits?: string;
+  studioHref?: string;
 }
 
 export interface RuleStatus {
