@@ -31,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ProtocolCapabilitiesPayload } from "@/app/api/verify/protocol-lab/capabilities/route";
 import { cn } from "@/lib/utils";
+import { ProtocolReadiness } from "@/components/passkey/protocol-readiness";
 
 interface DpopResult {
   dpopProof: string;
@@ -373,68 +374,8 @@ export function ProtocolPasskeyLab() {
         </div>
       ) : null}
 
-      {/* Live Tenant Protocol Readiness Matrix */}
-      {caps ? (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">
-              Live Tenant Protocol Readiness — {caps.tenantLabel}
-            </CardTitle>
-            <CardDescription className="font-mono text-xs truncate">
-              Issuer: {caps.issuer}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            {[
-              {
-                name: "PKCE (S256)",
-                ready: caps.pkceMethods.includes("S256"),
-                detail: caps.pkceMethods.join(", "),
-              },
-              {
-                name: "PAR (RFC 9126)",
-                ready: caps.supportsPar,
-                detail: caps.supportsPar ? "Endpoint advertised" : "Not in discovery",
-              },
-              {
-                name: "DPoP (RFC 9449)",
-                ready: caps.supportsDpop,
-                detail: caps.supportsDpop ? caps.dpopAlgs.join(", ") : "Not advertised",
-              },
-              {
-                name: "Token Exchange",
-                ready: caps.supportsTokenExchange,
-                detail: caps.supportsTokenExchange ? "RFC 8693 enabled" : "Check app grants",
-              },
-              {
-                name: "FIDO2 / Passkeys",
-                ready: caps.fido2Accessible,
-                detail: caps.fido2Accessible
-                  ? `${caps.fido2RelyingParties.length} relying party(s)`
-                  : "Scope needed",
-              },
-            ].map((item) => (
-              <div
-                key={item.name}
-                className="rounded-lg border border-border bg-surface-sunken px-3 py-2.5 space-y-1"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-foreground">{item.name}</span>
-                  <span
-                    className={cn(
-                      "h-2 w-2 rounded-full shrink-0",
-                      item.ready ? "bg-emerald-500" : "bg-amber-500"
-                    )}
-                  />
-                </div>
-                <div className="text-[11px] font-mono text-muted-foreground truncate">
-                  {item.detail}
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ) : null}
+      {/* Readiness from both discovery documents, and a FAPI 2.0 checklist per app (Phase 6.1) */}
+      <ProtocolReadiness />
 
       {/* Protocol Labs */}
       <Tabs defaultValue="dpop" className="space-y-4">
@@ -475,12 +416,12 @@ export function ProtocolPasskeyLab() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-2 space-y-1.5">
-                  <Label>HTTP method (htm)</Label>
-                  <Input value={dpopHtm} onChange={(e) => setDpopHtm(e.target.value)} />
+                  <Label htmlFor="pl-field-1">HTTP method (htm)</Label>
+                  <Input id="pl-field-1" value={dpopHtm} onChange={(e) => setDpopHtm(e.target.value)} />
                 </div>
                 <div className="sm:col-span-7 space-y-1.5">
-                  <Label>Target URI (htu — query stripped per RFC 9449)</Label>
-                  <Input
+                  <Label htmlFor="pl-field-2">Target URI (htu — query stripped per RFC 9449)</Label>
+                  <Input id="pl-field-2"
                     value={dpopHtu}
                     onChange={(e) => setDpopHtu(e.target.value)}
                     className="font-mono text-xs"
@@ -510,8 +451,8 @@ export function ProtocolPasskeyLab() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Access token (optional — computes SHA-256 ath claim)</Label>
-                  <Input
+                  <Label htmlFor="pl-field-3">Access token (optional — computes SHA-256 ath claim)</Label>
+                  <Input id="pl-field-3"
                     value={dpopAccessToken}
                     onChange={(e) => setDpopAccessToken(e.target.value)}
                     placeholder="Paste access_token for resource-server DPoP calls..."
@@ -519,8 +460,8 @@ export function ProtocolPasskeyLab() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Server DPoP-Nonce (optional)</Label>
-                  <Input
+                  <Label htmlFor="pl-field-4">Server DPoP-Nonce (optional)</Label>
+                  <Input id="pl-field-4"
                     value={dpopNonce}
                     onChange={(e) => setDpopNonce(e.target.value)}
                     placeholder="Value from Verify DPoP-Nonce response header"
@@ -625,24 +566,24 @@ export function ProtocolPasskeyLab() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Client ID</Label>
-                  <Input
+                  <Label htmlFor="pl-field-5">Client ID</Label>
+                  <Input id="pl-field-5"
                     value={parClientId}
                     onChange={(e) => setParClientId(e.target.value)}
                     className="font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Redirect URI</Label>
-                  <Input
+                  <Label htmlFor="pl-field-6">Redirect URI</Label>
+                  <Input id="pl-field-6"
                     value={parRedirectUri}
                     onChange={(e) => setParRedirectUri(e.target.value)}
                     className="font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Scopes</Label>
-                  <Input
+                  <Label htmlFor="pl-field-7">Scopes</Label>
+                  <Input id="pl-field-7"
                     value={parScopes}
                     onChange={(e) => setParScopes(e.target.value)}
                     className="font-mono text-xs"
@@ -739,8 +680,8 @@ export function ProtocolPasskeyLab() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Subject token (original user token)</Label>
-                  <Input
+                  <Label htmlFor="pl-field-8">Subject token (original user token)</Label>
+                  <Input id="pl-field-8"
                     value={txSubjectToken}
                     onChange={(e) => setTxSubjectToken(e.target.value)}
                     className="font-mono text-xs"
@@ -748,8 +689,8 @@ export function ProtocolPasskeyLab() {
                 </div>
                 {txMode === "delegation" ? (
                   <div className="space-y-1.5">
-                    <Label>Actor token (calling microservice identity)</Label>
-                    <Input
+                    <Label htmlFor="pl-field-9">Actor token (calling microservice identity)</Label>
+                    <Input id="pl-field-9"
                       value={txActorToken}
                       onChange={(e) => setTxActorToken(e.target.value)}
                       className="font-mono text-xs"
@@ -757,16 +698,16 @@ export function ProtocolPasskeyLab() {
                   </div>
                 ) : null}
                 <div className="space-y-1.5">
-                  <Label>Target audience</Label>
-                  <Input
+                  <Label htmlFor="pl-field-10">Target audience</Label>
+                  <Input id="pl-field-10"
                     value={txAudience}
                     onChange={(e) => setTxAudience(e.target.value)}
                     className="font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Downscoped scopes</Label>
-                  <Input
+                  <Label htmlFor="pl-field-11">Downscoped scopes</Label>
+                  <Input id="pl-field-11"
                     value={txScope}
                     onChange={(e) => setTxScope(e.target.value)}
                     className="font-mono text-xs"
@@ -925,8 +866,8 @@ export function ProtocolPasskeyLab() {
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label>authenticatorData (base64url or hex)</Label>
-                  <Input
+                  <Label htmlFor="pl-field-12">authenticatorData (base64url or hex)</Label>
+                  <Input id="pl-field-12"
                     value={authDataInput}
                     onChange={(e) => setAuthDataInput(e.target.value)}
                     className="font-mono text-xs"

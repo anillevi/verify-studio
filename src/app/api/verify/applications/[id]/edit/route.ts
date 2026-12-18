@@ -20,7 +20,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     return NextResponse.json(safeModeBlockedPayload(), { status: 403, headers: { "x-verify-upstream": `${label} [BLOCKED: SAFE MODE]` } });
   }
   const edit = body.edit;
-  if (!edit || (edit.kind !== "redirectUris" && edit.kind !== "samlNameId")) {
+  if (!edit || !["redirectUris", "samlNameId", "hardening"].includes(edit.kind)) {
     return NextResponse.json({ messageId: "VS_INVALID_EDIT", messageDescription: "Unknown edit." }, { status: 400 });
   }
   try {

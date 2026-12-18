@@ -52,6 +52,7 @@ export function appToVerifyRecord(a: SandboxApp): Json {
         doNotGenerateClientSecret: flag(a.isPublicClient),
         generateRefreshToken: flag(grants.has("refresh_token")),
         accessTokenExpiry: a.accessTokenExpiry ?? 3600,
+        ...(a.additionalConfig ? { additionalConfig: a.additionalConfig } : {}),
         grantTypes: {
           authorizationCode: flag(grants.has("authorization_code")),
           clientCredentials: flag(grants.has("client_credentials")),
@@ -127,6 +128,11 @@ function applyBody(s: SandboxState, app: SandboxApp, payload: Json, isCreate: bo
     app.requirePkce = truthy(oidc?.requirePkceVerification);
     app.isPublicClient = truthy(props.doNotGenerateClientSecret);
     app.accessTokenExpiry = typeof props.accessTokenExpiry === "number" ? props.accessTokenExpiry : 7200;
+    // Documented additionalConfig fields are kept as sent (booleans and strings only).
+    if (props.additionalConfig && typeof props.additionalConfig === "object") {
+      const keep = Object.entries(props.additionalConfig as Json).filter(([, v]) => typeof v === "boolean" || typeof v === "string" || typeof v === "number");
+      app.additionalConfig = { ...(app.additionalConfig ?? {}), ...Object.fromEntries(keep) };
+    }
   } else {
     const saml = (providers.saml as Json | undefined) ?? {};
     const props = (saml.properties as Json | undefined) ?? {};
