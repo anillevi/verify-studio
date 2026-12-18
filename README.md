@@ -181,6 +181,7 @@ If a write test fails midway, its cleanup still runs. To check by hand, search t
 src/proxy.ts             Local API guard for /api/* (Next 16 "proxy", formerly middleware)
 src/app/                 Next.js pages and API routes (/api/verify/* talk to Verify)
 src/components/          UI, one folder per module
+src/hooks/               useResource (data loading per tenant/query) and afterCommit
 src/lib/<module>/        Pure logic per module (parsers, engines, rule catalogues), unit tested
 src/lib/server/          Server-only code: verify-client (the one path to Verify), safe-mode,
                          tenant-store, request-guard, call-log, collectors, audits
@@ -191,7 +192,7 @@ e2e/                     Playwright specs on the practice tenant; e2e/live/ for 
 scripts/                 MCP stdio bridge
 ```
 
-To add a module: a page under `src/app/<tool>/`, routes under `src/app/api/verify/<tool>/` that call `verifyApiRequest()`, `studioFetch()` on the client (Safe Mode and the activity log come for free), an entry in `src/lib/modules.ts`, a practice-tenant handler in `src/lib/server/sandbox/`, and a course in `src/lib/learning/`.
+To add a module: a page under `src/app/<tool>/`, routes under `src/app/api/verify/<tool>/` that call `verifyApiRequest()`, `studioFetch()` on the client (Safe Mode and the activity log come for free), `useResource()` to load data (it drops stale responses when the tenant changes), an entry in `src/lib/modules.ts`, a practice-tenant handler in `src/lib/server/sandbox/`, and a course in `src/lib/learning/`.
 
 ## Troubleshooting
 

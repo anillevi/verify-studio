@@ -5,7 +5,8 @@
  * usage approval simulator. Live tenants are read-only; consent records stay on the server and
  * only counts are shown.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { jsonOrThrow, useResource } from "@/hooks/use-resource";
 import { Loader2, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GuidedCallout } from "@/components/learning/concept-popover";
@@ -28,22 +29,12 @@ export function PrivacyConsole() {
   const { activeTenant, demoMode } = useStudio();
   const sandbox = demoMode || !activeTenant;
   const qs = sandbox ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant!.id)}`;
-  const [data, setData] = useState<PrivacyPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await studioFetch(`/api/verify/privacy?${qs}`);
-    const d = (await res.json().catch(() => ({}))) as PrivacyPayload & { messageDescription?: string };
-    setLoading(false);
-    if (!res.ok) return setError(d.messageDescription ?? "Couldn't read data privacy settings.");
-    setData(d);
-  }, [qs]);
-  useEffect(() => void load(), [load]);
+  const { data, error, loading, reload: load } = useResource(qs, (signal) =>
+    studioFetch(`/api/verify/privacy?${qs}`, { signal }).then((res) => jsonOrThrow<PrivacyPayload>(res, "Couldn't read data privacy settings."))
+  );
 
   const put = async (body: object, ok: string) => {
     setBusy(true);

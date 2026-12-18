@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { useResource } from "@/hooks/use-resource";
 import { useStudio } from "@/components/providers/studio-provider";
 import { studioFetch } from "@/lib/studio-fetch";
 import { lintTheme, type ThemeFinding, type ThemeReport } from "@/lib/themes/engine";
@@ -31,8 +32,6 @@ export function useThemeState() {
   const tenantBody = useMemo(() => (sandbox ? { demoMode: true } : { tenantId: activeTenant!.id }), [sandbox, activeTenant]);
   const tenantHost = sandbox ? null : activeTenant!.tenantUrl ?? null;
 
-  const [themes, setThemes] = useState<ThemeReg[]>([]);
-  const [themeId, setThemeId] = useState("default");
   const [path, setPath] = useState(STYLE_FILE);
   const [text, setText] = useState("");
   const [loaded, setLoaded] = useState("");
@@ -44,45 +43,39 @@ export function useThemeState() {
   const [pkg, setPkg] = useState<{ name: string; report: ThemeReport } | null>(null);
   const [pkgError, setPkgError] = useState<string | null>(null);
 
-  const loadThemes = useCallback(async () => {
-    setError(null);
-    const res = await studioFetch(`/api/verify/themes?${tenantQs}`);
+  const themesRes = useResource(tenantQs, async (signal) => {
+    const res = await studioFetch(`/api/verify/themes?${tenantQs}`, { signal });
     const data = (await res.json().catch(() => ({}))) as { themes?: ThemeReg[] } & Err;
-    if (!res.ok) setError([data.messageDescription, data.hint].filter(Boolean).join(" "));
-    const list = data.themes ?? [];
-    setThemes(list);
-    setThemeId((cur) => (list.some((t) => t.id === cur) ? cur : list[0]?.id ?? "default"));
-  }, [tenantQs]);
+    return { list: data.themes ?? [], error: res.ok ? null : [data.messageDescription, data.hint].filter(Boolean).join(" ") };
+  });
+  const themes = useMemo(() => themesRes.data?.list ?? [], [themesRes.data]);
+  const [pickedTheme, setThemeId] = useState("default");
+  const themeId = themes.some((x) => x.id === pickedTheme) ? pickedTheme : themes[0]?.id ?? "default";
 
-  useEffect(() => {
-    void loadThemes();
-  }, [loadThemes]);
-
-  const loadFile = useCallback(async () => {
-    setBusy("load");
+  const fileKey = themes.length ? `${tenantQs}&themeId=${encodeURIComponent(themeId)}&path=${encodeURIComponent(path)}` : null;
+  const fileRes = useResource(fileKey, async (signal) => {
+    const res = await studioFetch(`/api/verify/themes/file?${fileKey}`, { signal });
+    const data = (await res.json().catch(() => ({}))) as { text?: string } & Err;
+    return res.ok ? { text: data.text ?? "", error: null } : { text: "", error: data.messageDescription ?? "Couldn't read the file." };
+  });
+  const loadFile = fileRes.reload;
+  // Each fetched copy of the file (new file, or a reload) resets the editor and the
+  // file-specific results (adjust state during render).
+  const [shown, setShown] = useState<typeof fileRes.data>(undefined);
+  if (fileRes.data && shown !== fileRes.data) {
+    setShown(fileRes.data);
+    setText(fileRes.data.text);
+    setLoaded(fileRes.data.text);
+    setError(fileRes.data.error ?? themesRes.data?.error ?? null);
     setSaved(null);
     setBlocked([]);
     setMaster(null);
-    try {
-      const res = await studioFetch(`/api/verify/themes/file?${tenantQs}&themeId=${encodeURIComponent(themeId)}&path=${encodeURIComponent(path)}`);
-      const data = (await res.json().catch(() => ({}))) as { text?: string } & Err;
-      if (!res.ok) {
-        setError(data.messageDescription ?? "Couldn't read the file.");
-        setText("");
-        setLoaded("");
-        return;
-      }
-      setError(null);
-      setText(data.text ?? "");
-      setLoaded(data.text ?? "");
-    } finally {
-      setBusy(null);
-    }
-  }, [tenantQs, themeId, path]);
-
-  useEffect(() => {
-    if (themes.length) void loadFile();
-  }, [themes.length, loadFile]);
+  }
+  const [themesErr, setThemesErr] = useState<typeof themesRes.data>(undefined);
+  if (themesRes.data && themesErr !== themesRes.data) {
+    setThemesErr(themesRes.data);
+    if (themesRes.data.error) setError(themesRes.data.error);
+  }
 
   const compareMaster = useCallback(async () => {
     setBusy("master");
@@ -158,7 +151,7 @@ export function useThemeState() {
   return {
     sandbox, tenantLabel, tenantQs, tenantHost, safeMode,
     themes, themeId, setThemeId, path, setPath, text, setText, dirty, master, compareMaster, report,
-    error, blocked, saved, busy, save, reload: loadFile,
+    error, blocked, saved, busy: busy ?? (fileRes.loading && fileKey ? "load" : null), save, reload: loadFile,
     pkg, pkgError, lintZip, lintDownloaded,
   };
 }

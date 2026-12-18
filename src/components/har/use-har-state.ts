@@ -132,8 +132,11 @@ export function useHarState() {
     [activeTenant?.tenantUrl]
   );
 
-  useEffect(() => {
-    if (!report || tenantApps.length === 0) return;
+  // A new report (or app list) picks the matching tenant app to compare against
+  // (adjust state during render).
+  const [matchedFor, setMatchedFor] = useState<{ report: typeof report; apps: typeof tenantApps } | null>(null);
+  if (report && tenantApps.length > 0 && (matchedFor?.report !== report || matchedFor.apps !== tenantApps)) {
+    setMatchedFor({ report, apps: tenantApps });
     const matched = tenantApps.find(
       (a) =>
         (report.scenario.clientId && a.clientId === report.scenario.clientId) ||
@@ -144,8 +147,7 @@ export function useHarState() {
     } else if (compareAppId === "__none__" && tenantApps[0]) {
       setCompareAppId(tenantApps[0].id);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [report, tenantApps]);
+  }
 
   const handleFile = async (file: File) => {
     try {

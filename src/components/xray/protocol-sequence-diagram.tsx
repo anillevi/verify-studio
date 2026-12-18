@@ -45,18 +45,18 @@ export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagr
   }, []);
 
   // Sync default open/closed state when user switches between Standard and Guided mode
-  useEffect(() => {
+  const [modeSeen, setModeSeen] = useState(experienceMode);
+  if (modeSeen !== experienceMode) {
+    setModeSeen(experienceMode);
     setExpanded(experienceMode === "guided");
-  }, [experienceMode]);
+  }
 
   // Animate step-by-step whenever a new run arrives
   useEffect(() => {
     if (!isLiveData || !runKey) return;
-    setAnimatingIdx(0);
-    setSelectedStepId(activeSteps[0]?.id ?? null);
-
-    let current = 0;
-    const timer = setInterval(() => {
+    // Step 0 at once, then one step every 520 ms (setState in timers, not the effect body).
+    let current = -1;
+    const tick = () => {
       current += 1;
       if (current >= activeSteps.length) {
         clearInterval(timer);
@@ -65,9 +65,14 @@ export function ProtocolSequenceDiagram({ steps, runKey }: ProtocolSequenceDiagr
         setAnimatingIdx(current);
         setSelectedStepId(activeSteps[current].id);
       }
-    }, 520);
+    };
+    const first = setTimeout(tick, 0);
+    const timer = setInterval(tick, 520);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runKey]);
 

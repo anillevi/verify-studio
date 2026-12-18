@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { jsonOrThrow, useResource } from "@/hooks/use-resource";
 import { CheckCircle2, CircleSlash, ExternalLink, Loader2, ShieldAlert, Wrench, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConceptPopover } from "@/components/learning/concept-popover";
@@ -43,22 +44,11 @@ export function ProtocolReadiness() {
   const sandbox = demoMode || !activeTenant;
   const qs = sandbox ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant!.id)}`;
   const tenantBody = useMemo(() => (sandbox ? { demoMode: true } : { tenantId: activeTenant!.id }), [sandbox, activeTenant]);
-  const [data, setData] = useState<ReadinessPayload | null>(null);
-  const [appId, setAppId] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setError(null);
-    const res = await studioFetch(`/api/verify/protocol-lab/readiness?${qs}`);
-    const d = (await res.json().catch(() => ({}))) as ReadinessPayload & { messageDescription?: string };
-    if (!res.ok) return setError(d.messageDescription ?? "Couldn't read the tenant.");
-    setData(d);
-    setAppId((cur) => (d.apps.some((a) => a.id === cur) ? cur : d.apps[0]?.id ?? ""));
-  }, [qs]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { data, error, reload: load } = useResource(qs, (signal) =>
+    studioFetch(`/api/verify/protocol-lab/readiness?${qs}`, { signal }).then((res) => jsonOrThrow<ReadinessPayload>(res, "Couldn't read the tenant."))
+  );
+  const [picked, setPickedApp] = useState("");
+  const appId = data?.apps.some((a) => a.id === picked) ? picked : data?.apps[0]?.id ?? "";
 
   const app = data?.apps.find((a) => a.id === appId);
   return (
@@ -107,7 +97,7 @@ export function ProtocolReadiness() {
             </table>
           </div>
           <ModernAuthExplainers rar={data.features.find((f) => f.id === "rar")} />
-          <AppChecklist apps={data.apps} app={app} appId={appId} setAppId={setAppId} sandbox={sandbox} safeMode={safeMode} tenantBody={tenantBody} onSaved={load} onLocked={() => setSafeModeUnlockDialogOpen(true)} />
+          <AppChecklist key={appId} apps={data.apps} app={app} appId={appId} setAppId={setPickedApp} sandbox={sandbox} safeMode={safeMode} tenantBody={tenantBody} onSaved={load} onLocked={() => setSafeModeUnlockDialogOpen(true)} />
         </>
       )}
     </section>
@@ -129,10 +119,7 @@ function AppChecklist(props: {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => {
-    setPicked(new Set());
-    setMsg(null);
-  }, [props.appId]);
+  // State resets per app: the parent renders this with key={appId}.
   if (!apps.length) return <p className="text-sm text-muted-foreground">No OpenID Connect apps to check.</p>;
   const failing = app?.checklist.filter((c) => c.status === "fail" && FIXES[c.id]) ?? [];
   const toggle = (id: string) => setPicked((s) => {

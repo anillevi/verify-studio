@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { useStudio } from "@/components/providers/studio-provider";
 import {
@@ -32,14 +32,18 @@ export function SafeModeUnlockDialog() {
   const isProd = activeTenant?.environment === "Prod";
   const [confirmText, setConfirmText] = useState("");
 
-  useEffect(() => {
-    if (safeModeUnlockDialogOpen) {
+  // Each opening starts a fresh form (adjust state during render).
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  const openKey = safeModeUnlockDialogOpen ? `${activeTenant?.id ?? ""}:${isProd}` : null;
+  if (openedFor !== openKey) {
+    setOpenedFor(openKey);
+    if (openKey) {
       setReason("");
       setMinutes(isProd ? 5 : 15);
       setError(null);
       setConfirmText("");
     }
-  }, [safeModeUnlockDialogOpen, isProd]);
+  }
 
   const canSubmit =
     reason.trim().length >= 3 && (!isProd || confirmText.trim() === activeTenant?.label) && !busy;

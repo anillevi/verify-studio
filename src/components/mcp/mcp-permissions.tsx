@@ -6,7 +6,8 @@
  * off for everyone. Only this page can change the policy (PUT /api/mcp/policy refuses
  * MCP clients). The audit lists argument names, never values.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { jsonOrThrow, useResource } from "@/hooks/use-resource";
 import { ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConceptPopover } from "@/components/learning/concept-popover";
@@ -27,17 +28,12 @@ interface View {
 }
 
 export function McpPermissions({ refreshKey }: { refreshKey: number }) {
-  const [view, setView] = useState<View | null>(null);
+  const { data: view, setData } = useResource(`mcp-policy:${refreshKey}`, (signal) =>
+    studioFetch("/api/mcp/policy", { signal }).then((res) => jsonOrThrow<View>(res, "Couldn't read MCP permissions."))
+  );
+  const setView = (v: View) => setData(() => v);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  const load = useCallback(async () => {
-    const res = await studioFetch("/api/mcp/policy");
-    if (res.ok) setView((await res.json()) as View);
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
 
   const save = async (policy: View["policy"]) => {
     setSaving(true);

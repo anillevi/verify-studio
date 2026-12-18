@@ -5,6 +5,7 @@
  * composes the step components (step-*.tsx), which read state from
  * WizardContext.
  */
+import { afterCommit } from "@/hooks/use-resource";
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStudio } from "@/components/providers/studio-provider";
@@ -69,20 +70,22 @@ export function OnboardingWizard() {
   // Consume HAR-to-Wizard scenario clone handoff
   useEffect(() => {
     if (!handoff || handoff.kind !== "har-to-wizard") return;
-    const base = createInitialWizardState(handoff.protocol === "saml" ? "custom-saml" : "custom-oidc");
-    setConfig({
-      ...base,
-      protocol: handoff.protocol,
-      appName: handoff.appName,
-      redirectUris: handoff.redirectUris && handoff.redirectUris.length > 0 ? handoff.redirectUris : base.redirectUris,
-      scopes: handoff.scopes && handoff.scopes.length > 0 ? handoff.scopes : base.scopes,
-      requirePkce: handoff.requirePkce ?? base.requirePkce,
-      providerId: handoff.providerId ?? base.providerId,
-      acsUrl: handoff.acsUrl ?? base.acsUrl,
+    return afterCommit(() => {
+      const base = createInitialWizardState(handoff.protocol === "saml" ? "custom-saml" : "custom-oidc");
+      setConfig({
+        ...base,
+        protocol: handoff.protocol,
+        appName: handoff.appName,
+        redirectUris: handoff.redirectUris && handoff.redirectUris.length > 0 ? handoff.redirectUris : base.redirectUris,
+        scopes: handoff.scopes && handoff.scopes.length > 0 ? handoff.scopes : base.scopes,
+        requirePkce: handoff.requirePkce ?? base.requirePkce,
+        providerId: handoff.providerId ?? base.providerId,
+        acsUrl: handoff.acsUrl ?? base.acsUrl,
+      });
+      setProvisionedApp(null);
+      setStep(2);
+      clearHandoff();
     });
-    setProvisionedApp(null);
-    setStep(2);
-    clearHandoff();
   }, [handoff, clearHandoff]);
 
   const copyText = async (key: string, value: string) => {

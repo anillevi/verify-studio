@@ -5,7 +5,8 @@
  * (GET /v1.0/owner/applications/{id}/entitlements) and lets the admin add or
  * remove groups, or switch birthright access (POST, same path).
  */
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useResource } from "@/hooks/use-resource";
 import { Loader2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudio } from "@/components/providers/studio-provider";
@@ -26,47 +27,37 @@ export function AppAccessEditor({ app, locked, onSaved }: { app: VerifyApplicati
   const { activeTenant, demoMode, safeMode } = useStudio();
   const sandbox = demoMode || !activeTenant;
   const tenantQs = sandbox ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant!.id)}`;
-  const [birthright, setBirthright] = useState(false);
-  const [entitlements, setEntitlements] = useState<Entitlement[]>([]);
-  const [groups, setGroups] = useState<Group[]>([]);
   const [addGroup, setAddGroup] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [writeError, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [loaded, setLoaded] = useState(false);
 
   const fetchOpts = { cache: "no-store" as const, demoMode: sandbox, safeMode, tenantLabel: activeTenant?.label };
 
-  const load = useCallback(async () => {
-    setError(null);
+  type Access = { birthRightAccess?: boolean; entitlements?: Entitlement[] };
+  const access = useResource(`${app.id}?${tenantQs}`, async (signal) => {
     const res = await studioFetch(`/api/verify/applications/${encodeURIComponent(app.id)}/entitlements?${tenantQs}`, {
       ...fetchOpts,
+      signal,
       verifyLabel: `GET /v1.0/owner/applications/${app.id}/entitlements`,
     });
-    const data = (await res.json()) as { birthRightAccess?: boolean; entitlements?: Entitlement[]; messageDescription?: string };
-    if (!res.ok) {
-      setError(data.messageDescription ?? `Couldn't read entitlements (HTTP ${res.status}).`);
-      return;
-    }
-    setBirthright(Boolean(data.birthRightAccess));
-    setEntitlements(data.entitlements ?? []);
-    setLoaded(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [app.id, tenantQs]);
+    const data = (await res.json()) as Access & { messageDescription?: string };
+    if (!res.ok) throw new Error(data.messageDescription ?? `Couldn't read entitlements (HTTP ${res.status}).`);
+    return data;
+  });
+  const load = access.reload;
+  const loaded = access.data !== undefined;
+  const entitlements = access.data?.entitlements ?? [];
+  // Optimistic toggle: shown at once, put back if the save fails, dropped once the reload lands.
+  const [birthrightOverride, setBirthrightOverride] = useState<{ for: Access | undefined; value: boolean } | null>(null);
+  const birthright = birthrightOverride && birthrightOverride.for === access.data ? birthrightOverride.value : Boolean(access.data?.birthRightAccess);
+  const setBirthright = (value: boolean) => setBirthrightOverride({ for: access.data, value });
+  const error = writeError ?? access.error ?? null;
 
-  useEffect(() => {
-    void load();
-    void (async () => {
-      const res = await studioFetch(`/api/verify/directory/users?resource=groups&${tenantQs}`, {
-        ...fetchOpts,
-        verifyLabel: "GET /v2.0/Groups",
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { groups?: Group[] };
-        setGroups(data.groups ?? []);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, tenantQs]);
+  const groupsRes = useResource(tenantQs, async (signal) => {
+    const res = await studioFetch(`/api/verify/directory/users?resource=groups&${tenantQs}`, { ...fetchOpts, signal, verifyLabel: "GET /v2.0/Groups" });
+    return res.ok ? (((await res.json()) as { groups?: Group[] }).groups ?? []) : [];
+  });
+  const groups = groupsRes.data ?? [];
 
   const update = async (body: Record<string, unknown>): Promise<boolean> => {
     setBusy(true);

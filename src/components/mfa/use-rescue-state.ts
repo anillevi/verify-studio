@@ -1,6 +1,7 @@
 "use client";
 
 /** All state and handlers for MFA Rescue; panes read them through RescueContext. */
+import { afterCommit } from "@/hooks/use-resource";
 import { useCallback, useEffect, useState } from "react";
 import { useStudio } from "@/components/providers/studio-provider";
 import { studioFetch } from "@/lib/studio-fetch";
@@ -47,19 +48,20 @@ export function useRescueState() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (handoff?.kind === "user-to-mfa") {
+    if (handoff?.kind !== "user-to-mfa") return;
+    return afterCommit(() => {
       setQuery(handoff.userName);
       setSelectedUserId(handoff.userId);
       clearHandoff();
-    }
+    });
   }, [handoff, clearHandoff]);
 
+  const auditTenantId = isDemo ? null : activeTenant!.id;
   const loadAudit = useCallback(async () => {
-    const qs = new URLSearchParams(isDemo ? { demoMode: "true" } : { tenantId: activeTenant!.id });
+    const qs = new URLSearchParams(auditTenantId === null ? { demoMode: "true" } : { tenantId: auditTenantId });
     const res = await fetch(`/api/verify/mfa/audit?${qs.toString()}`);
     if (res.ok) setAudit(((await res.json()) as { entries: AuditEntry[] }).entries);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDemo, activeTenant?.id]);
+  }, [auditTenantId]);
 
   const searchCallers = useCallback(
     async (q: string) => {
@@ -100,8 +102,7 @@ export function useRescueState() {
 
   useEffect(() => {
     if (tenantsLoading) return;
-    void searchCallers(query);
-    void loadAudit();
+    return afterCommit(() => Promise.all([searchCallers(query), loadAudit()]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantsLoading, activeTenant?.id, demoMode]);
 
@@ -142,7 +143,7 @@ export function useRescueState() {
   );
 
   useEffect(() => {
-    if (selectedUserId) void loadCallerFactors(selectedUserId);
+    if (selectedUserId) return afterCommit(() => loadCallerFactors(selectedUserId));
   }, [selectedUserId, loadCallerFactors]);
 
   const post = async (payload: Record<string, unknown>, label: string, mutates: boolean) => {

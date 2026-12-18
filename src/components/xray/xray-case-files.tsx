@@ -4,6 +4,7 @@
  * Token X-Ray case files: a broken token from a real-looking support ticket.
  * Load it, read what X-Ray reports, then pick a diagnosis. Practice only.
  */
+import { afterCommit } from "@/hooks/use-resource";
 import React, { useEffect, useState } from "react";
 import { BookOpenCheck, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,7 @@ export function XRayCaseFiles({ initialCaseId }: { initialCaseId?: string | null
   };
 
   useEffect(() => {
-    if (initialCaseId && cases.some((c) => c.id === initialCaseId)) void open(initialCaseId);
+    if (initialCaseId && cases.some((c) => c.id === initialCaseId)) return afterCommit(() => open(initialCaseId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCaseId, cases.length]);
 

@@ -1,7 +1,7 @@
 "use client";
 
 /** The privacy policy (rules in check order) with practice-tenant reordering and rule edits. */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RuleView, RuleDecision } from "@/lib/privacy/model";
@@ -36,10 +36,15 @@ export function PolicyOrder({ rules, ruleList, editable, busy, onOrder, onRule }
   onRule: (ruleId: string, change: { decision?: RuleDecision; assentUIDefault?: boolean }) => void;
 }) {
   const [order, setOrder] = useState(ruleList);
-  useEffect(() => setOrder(ruleList), [ruleList]);
+  // A reload brings a new ruleList: start the draft again from it (adjust state during render).
+  const [base, setBase] = useState(ruleList);
+  if (base !== ruleList) {
+    setBase(ruleList);
+    setOrder(ruleList);
+  }
   const byId = new Map(rules.map((r) => [r.id, r]));
   const changed = order.join() !== ruleList.join();
-  const now = Math.floor(Date.now() / 1000);
+  const [now] = useState(() => Math.floor(Date.now() / 1000));
   const move = (i: number, d: -1 | 1) => setOrder((o) => { const n = [...o]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
   const outside = rules.filter((r) => !ruleList.includes(r.id));
 

@@ -1,6 +1,7 @@
 "use client";
 
 /** All Token X-Ray state and handlers (extracted from token-xray.tsx, unchanged). */
+import { afterCommit } from "@/hooks/use-resource";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useStudio } from "@/components/providers/studio-provider";
@@ -103,24 +104,26 @@ export function useXRayState() {
   // Consume typed Inter-Module Handoff Bus (from Wizard Step 4 or Workbench Apps table)
   useEffect(() => {
     if (!handoff) return;
-    if (handoff.kind === "app-to-xray") {
-      if (handoff.protocol === "oidc") {
-        setMode("live");
-        setSelectedAppId("__manual__");
-        setAppName(handoff.appName);
-        if (handoff.clientId) setClientId(handoff.clientId);
-        if (handoff.clientSecret) setClientSecret(handoff.clientSecret);
-        if (handoff.scopes?.length) setScopesInput(handoff.scopes.join(" "));
-      } else {
+    return afterCommit(() => {
+      if (handoff.kind === "app-to-xray") {
+        if (handoff.protocol === "oidc") {
+          setMode("live");
+          setSelectedAppId("__manual__");
+          setAppName(handoff.appName);
+          if (handoff.clientId) setClientId(handoff.clientId);
+          if (handoff.clientSecret) setClientSecret(handoff.clientSecret);
+          if (handoff.scopes?.length) setScopesInput(handoff.scopes.join(" "));
+        } else {
+          setMode("paste");
+        }
+        clearHandoff();
+      } else if (handoff.kind === "token-to-xray") {
         setMode("paste");
+        setPasteInput(handoff.rawToken);
+        void inspectValue(handoff.rawToken);
+        clearHandoff();
       }
-      clearHandoff();
-    } else if (handoff.kind === "token-to-xray") {
-      setMode("paste");
-      setPasteInput(handoff.rawToken);
-      void inspectValue(handoff.rawToken);
-      clearHandoff();
-    }
+    });
   }, [handoff, clearHandoff, inspectValue]);
 
   useXRayAppLoader({ activeTenant, demoMode, safeMode, setApps, setSelectedAppId, setAppName, setClientId, setClientSecret });

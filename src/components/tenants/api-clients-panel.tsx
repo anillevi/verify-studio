@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useResource } from "@/hooks/use-resource";
 import { AlertCircle, CheckCircle2, KeyRound, Loader2, RefreshCw, Save } from "lucide-react";
 import { useStudio } from "@/components/providers/studio-provider";
 import { Badge } from "@/components/ui/badge";
@@ -15,9 +16,7 @@ import type { ApiClientSummary } from "@/app/api/verify/apiclients/route";
 /** API clients on the active tenant: inventory, permission gaps, least-privilege builder. */
 export function ApiClientsPanel() {
   const { activeTenant, demoMode, safeMode } = useStudio();
-  const [clients, setClients] = useState<ApiClientSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [writeError, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ name: string; secret?: string } | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string; ips: string } | null>(null);
@@ -25,36 +24,34 @@ export function ApiClientsPanel() {
   const tenantQs = demoMode || !activeTenant ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant.id)}`;
   const tenantBody = demoMode || !activeTenant ? { demoMode: true } : { tenantId: activeTenant.id };
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const list = useResource(tenantQs, async (signal) => {
+    let res: Response;
     try {
-      const res = await studioFetch(`/api/verify/apiclients?${tenantQs}`, {
+      res = await studioFetch(`/api/verify/apiclients?${tenantQs}`, {
         cache: "no-store",
         verifyLabel: "GET /v1.0/apiclients",
         demoMode,
         safeMode,
         tenantLabel: activeTenant?.label,
+        signal,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setClients([]);
-        setError(
-          res.status === 403
-            ? "403: this tenant's API client can't list API clients. It needs readAPIClients (or manageAPIClients)."
-            : `${data.messageId ? `[${data.messageId}] ` : ""}${data.messageDescription ?? "Failed to load API clients"}`
-        );
-      } else setClients(data.apiClients ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to contact local proxy");
-    } finally {
-      setLoading(false);
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
+      throw new Error(e instanceof Error ? e.message : "Failed to contact local proxy");
     }
-  }, [tenantQs, demoMode, safeMode, activeTenant?.label]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+    const data = await res.json();
+    if (!res.ok)
+      throw new Error(
+        res.status === 403
+          ? "403: this tenant's API client can't list API clients. It needs readAPIClients (or manageAPIClients)."
+          : `${data.messageId ? `[${data.messageId}] ` : ""}${data.messageDescription ?? "Failed to load API clients"}`
+      );
+    return (data.apiClients ?? []) as ApiClientSummary[];
+  });
+  const clients = list.data ?? [];
+  const loading = list.loading;
+  const error = writeError ?? list.error ?? null;
+  const load = list.reload;
 
   const write = async (payload: Record<string, unknown>, label: string) => {
     const res = await studioFetch("/api/verify/apiclients", {

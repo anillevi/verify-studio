@@ -6,7 +6,8 @@
  * lets you change enabled and the show / JIT / linking flags. Secret values never reach the
  * browser: the API returns only whether each one is masked.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { jsonOrThrow, useResource } from "@/hooks/use-resource";
 import { DoorOpen, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GuidedCallout } from "@/components/learning/concept-popover";
@@ -28,22 +29,12 @@ export function IdentitySources() {
   const { activeTenant, demoMode } = useStudio();
   const sandbox = demoMode || !activeTenant;
   const qs = sandbox ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant!.id)}`;
-  const [data, setData] = useState<IdentitySourcesPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await studioFetch(`/api/verify/identity-sources?${qs}`);
-    const d = (await res.json().catch(() => ({}))) as IdentitySourcesPayload & { messageDescription?: string };
-    setLoading(false);
-    if (!res.ok) return setError(d.messageDescription ?? "Couldn't read identity sources.");
-    setData(d);
-  }, [qs]);
-  useEffect(() => void load(), [load]);
+  const { data, error, loading, reload: load } = useResource(qs, (signal) =>
+    studioFetch(`/api/verify/identity-sources?${qs}`, { signal }).then((res) => jsonOrThrow<IdentitySourcesPayload>(res, "Couldn't read identity sources."))
+  );
 
   const save = async (s: IdentitySourceView, change: { enabled?: boolean; flags?: Record<string, boolean> }) => {
     setBusy(true);

@@ -6,7 +6,8 @@
  * read-only; on the practice tenant you can change lifecycle settings, run account sync and
  * change a campaign's end action.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { jsonOrThrow, useResource } from "@/hooks/use-resource";
 import { Loader2, RefreshCw, UserMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GuidedCallout } from "@/components/learning/concept-popover";
@@ -24,23 +25,13 @@ export function LifecycleReviews() {
   const { activeTenant, demoMode } = useStudio();
   const sandbox = demoMode || !activeTenant;
   const qs = sandbox ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant!.id)}`;
-  const [data, setData] = useState<LifecyclePayload | null>(null);
   const [event, setEvent] = useState<LeaverEvent>("entitlement-removed");
-  const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await studioFetch(`/api/verify/lifecycle?${qs}`);
-    const d = (await res.json().catch(() => ({}))) as LifecyclePayload & { messageDescription?: string };
-    setLoading(false);
-    if (!res.ok) return setError(d.messageDescription ?? "Couldn't read applications.");
-    setData(d);
-  }, [qs]);
-  useEffect(() => void load(), [load]);
+  const { data, error, loading, reload: load } = useResource(qs, (signal) =>
+    studioFetch(`/api/verify/lifecycle?${qs}`, { signal }).then((res) => jsonOrThrow<LifecyclePayload>(res, "Couldn't read applications."))
+  );
 
   const post = async (body: object, ok: string) => {
     setBusy(true);
