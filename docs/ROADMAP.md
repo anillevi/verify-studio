@@ -379,7 +379,7 @@ Original plan:
 ### Phase 7 — New modules (after a docs check)
 - ✅ **Access Policy & Adaptive Access Simulator** (7.1): "what-if" evaluation of `/v5.0/policyvault/accesspolicy` rules (user, device, risk, network), with a teaching overlay.
 - **Lifecycle & Governance Explorer**: recertification campaigns, access requests, provisioning/reconciliation status.
-- **Identity Sources & Sign-in Options**: visualise federation/identity sources and the end-user login experience.
+- ✅ **Identity Sources & Sign-in Options** (7.2): visualise federation/identity sources and the end-user login experience.
 - **Consent & Data Privacy Lab**: purposes, policies and consent decisions.
 - **Events & Reports Explorer**: guided query builder over `/v1.0/events` with learning-oriented "what does this event mean?" labels.
 
@@ -401,6 +401,13 @@ Read-only probes on the live tenant, each API from IBM's reference:
 - **Verified:** semantics quoted from IBM's "Managing access policies through APIs" and "Managing policy rules". All 18 live policies parse and simulate (read-only); a single-policy GET has the same shape.
 - **Not verified / limits:** how `*_OVERRIDE` actions combine (IBM doesn't say; the simulator assumes the override replaces the result and says so); risk conditions (Trusteer, geoLocation, adaptive access) are "can't simulate"; IPv6; OIDC context attributes are evaluated as plain lists; the live `PUT` was never called.
 - **Carried forward:** show which apps use each policy (application `authPolicy.id`); simulate from a real event in the event log; a JSON condition editor; feed unreachable rules and missing catch-alls into the Posture Auditor; then 7.2–7.5 (identity sources and sign-in options first, since the live tenant answers).
+
+#### 7.2 status ✅ (branch `feat/phase7-identity-sources`)
+- **Done:** `src/lib/idsources/` (join sources with their types, IBM's `show_*` defaults, end-user and administrator sign-in previews, FIDO2/QR "on in any shown source", review rules `IDS-NONE`, `IDS-NO-ADMIN`, `IDS-SECRET-READABLE`, `IDS-SOCIAL-JIT`, `IDS-UNUSED`, `IDS-SOCIAL-HIDDEN`); `/identity-sources` page; `GET/PUT /api/verify/identity-sources` (PUT practice tenant only, `VS_IDSOURCES_LIVE_READ_ONLY` on live); practice sources and scenario `idp-public-signup`; course `identity-sources` (mission, lab SEC-2533 with 4 server checks that fail over-fixes, quiz); 5 concepts; module guide.
+- **Secrets:** property values never leave the server. The view keeps only whether a secret-like property is masked. On the live tenant, Facebook, Weibo and GitHub return `client_id` and `client_secret` in clear text and not marked `sensitive` (IBM's payload examples mark them `"sensitive": true`); IBMid is masked. Reported as `IDS-SECRET-READABLE`.
+- **Verified:** IBM's "Managing identity providers", "Adding a social identity provider", "Managing sign-in options", "Identity provider instance creation payloads" and the V2 GET/PUT reference (`getinstancesv2`, `updateidentitysourcev2`: manageIdentitySources, 204). Live tenant read-only: 5 sources, user page = Cloud Directory only, admin page = Cloud Directory and IBMid; `firstfactorpolicy` is an empty list; apps return `identitySources: []`.
+- **Not verified / limits:** what an app's `identitySources` list does when empty vs set (IBM's schema says only "a collection of application IdentitySources"); the first-factor policy's meaning beyond the list; the live PUT (never called); attribute mappings (empty on this tenant); SAML/OIDC Enterprise and LDAP sources (none on the tenant).
+- **Carried forward:** per-app sign-in options (application `identitySources`); federations (`/v1.0/saml/federations`); identity source test mode; secret findings into the Posture Auditor; then 7.3–7.5.
 
 ---
 
