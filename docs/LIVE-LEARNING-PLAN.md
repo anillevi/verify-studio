@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: investigation only. Nothing in this document is built yet.
+Status: plan agreed (decisions recorded in §6, 2026-12-18). Nothing is built yet.
 
 ## 1. How learning works today
 
@@ -55,20 +55,20 @@ The X-Ray and HAR cases stay synthetic. The case is a teaching artefact, and the
 |---|---|---|
 | m-first-oidc-app | An OIDC app | Find apps created since Start, by id diff or a `vs-learn-` prefix, then grade their grants, PKCE and redirects. |
 | m-least-privilege-client | API client "Reporting Reader" | Read the client back and grade its entitlements and IP filter. |
-| m-promote-first-app, lab-sync-ropc, lab-sync-hotfix | Promotion between two tenants | Needs **two** live tenants (source and target). Grade from the target and the sync audit. |
+| m-promote-first-app, lab-sync-ropc, lab-sync-hotfix | Promotion between two tenants | **Requires two saved live tenants** (decision 3): a source and a different target. Practice can't stand in for either side in live mode. Start seeds the source (and, for the hotfix lab, the target), and grading reads the target plus the sync audit. If fewer than two live tenants are saved, the items show "Needs a second live tenant". |
 
 Work needed:
 - Have Start take a snapshot of resource ids.
 - Have Check diff against that snapshot.
-- Offer cleanup at the end: delete what the learner created, with a confirmation step.
+- At Finish, **ask** what to clean up (decision 4). See §3.5.
 
 ### Group C: Planted problem, then the learner fixes it. 18 items, the real work.
 
-Start has to **create a broken resource on the live tenant**. Every one gets the `vs-learn-<item>-<ts>` prefix. Check grades the fix, and Finish or Abandon removes it.
+Start has to **create a broken resource on the live tenant**. Every one gets the `vs-learn-<item>-<ts>` prefix. Check grades the fix. At Finish or Abandon, the learner is asked whether to remove it (decision 4).
 
 | Item | Seed on live (the API involved) | Feasibility |
 |---|---|---|
-| lab-locked-out | A test user (`POST /v2.0/Users`, notify NONE) plus factors (`POST /v2.0/factors/totp`, `smsotp`, `emailotp`) | ⚠️ **Lock state can't be planted.** `pwdAccountLockedTime` is read-only in IBM's schema. It can only happen through real failed sign-ins. **Option:** use "disabled" (`active:false`) as the planted problem, rewrite the lab around it, and keep "locked" practice-only. |
+| lab-locked-out | A test user (`POST /v2.0/Users`, notify NONE) with TOTP, SMS and email factors, then disabled with `PATCH /v2.0/Users/{id}` `active:false` | ✅ **Live variant: disabled account** (decision 2). `pwdAccountLockedTime` is read-only, so the live lab plants a *disabled* user instead. The ticket is reworded ("Marcus can't sign in; his account shows disabled"), and the live checks are "re-enabled" and "factors kept". The practice version keeps the real lockout. |
 | lab-lost-device | A test user with TOTP, SMS and email OTP factors, one labelled "Lost iPhone" | ✅ Uses the documented create endpoints. Checks look for the user's factors by enrollment id. |
 | lab-passkey-stolen | A user with a passkey plus TOTP | ⚠️ A passkey can't be created by the API. It needs a real WebAuthn ceremony. **Option:** the learner registers a passkey for the test user once, or the lab uses a TOTP factor marked "stolen". |
 | lab-ropc-app | An app with the password grant | ✅ Uses `POST` applications. |
@@ -112,7 +112,7 @@ A new `src/lib/server/learning/session.ts` keeps one record per run, `{ itemId, 
 
 `src/lib/server/learning/live-seeds/<path>.ts` exports `{ seed(ctx), teardown(ctx), preflight(ctx) }` per item.
 
-- **preflight:** confirms the client holds the needed entitlements (via the existing entitlement map), the tenant is not marked **Production**, and writes are unlocked. It lists exactly what will be created before the learner agrees.
+- **preflight:** confirms the client holds the needed entitlements (via the existing entitlement map), writes are unlocked, and, if the tenant is tagged **Production**, that the learner has typed the confirmation (decision 1). It lists exactly what will be created before the learner agrees.
 - **seed:** creates resources named `vs-learn-<item>-<ts>`.
   - Users get `notifyType:"NONE"` and an `example.invalid` email domain, so no real mail is sent.
   - Every created id is stored in the session.
@@ -130,12 +130,13 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
   - The entitlements needed and whether each one is held or missing.
   - What will be created.
   - Cleanup promise.
-  - The tenant's environment badge, with Production blocked.
+  - The tenant's environment badge. **Production** tenants are allowed only after the learner types the tenant's name exactly (decision 1). The confirmation is stored in the session and asked again on every Start, never remembered.
 - **Live run:**
   - Start shows **Seeding…**.
   - Check makes real calls, and the call log shows them, which teaches the API too.
-  - **Finish & clean up**, or **Keep resources**.
-- **Path cards:** a "Live-ready" badge per item. Items that aren't possible live, such as account lock, show "Practice only: why".
+  - **Finish:** a cleanup dialog *every time* (decision 4) lists each `vs-learn-` resource with a checkbox, all ticked by default. The choices are **Delete selected** and **Keep all for now**. Anything kept appears under Leftovers. Abandoning a run (Restart, or switching items) opens the same dialog.
+- **Path cards:** a "Live-ready" badge per item. Items that can't run live (for example, flows when the flows API returns 403) show "Practice only: why".
+- **Progress (decision 5):** a live pass is recorded separately from a practice pass. `ItemProgress` gains `liveCompletedAt?: string` and `liveTenantLabel?: string` (a label only, no tenant id). Cards show a **Done on a real tenant** badge, and the learning hub counts "completed" and "done on a real tenant" as two separate totals. A practice pass is still what unlocks the item and course completion, so existing progress keeps its meaning.
 - A **Leftovers** view lists every `vs-learn-` resource on the tenant and offers one-click cleanup for abandoned sessions.
 
 ### 3.6 Tests
@@ -147,7 +148,7 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
 
 ## 4. Safety rules (non-negotiable)
 
-1. Live learning is opt-in per run, writes must be unlocked, and Production-tagged tenants are refused.
+1. Live learning is opt-in per run and writes must be unlocked. A Production-tagged tenant needs its name typed on every Start.
 2. Studio only writes to resources it created in the session. It never edits `default` themes, existing policies, real users or real identity sources.
 3. Every created resource gets a `vs-learn-` prefix and is recorded server-side, so cleanup can't be skipped by a client crash.
 4. Users are created with email notifications off and `example.invalid` addresses.
@@ -157,18 +158,24 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
 
 | Phase | Scope | Items made live | Size |
 |---|---|---|---|
-| L0 | Session store, async check engine, practice adapters, runner mode toggle and preflight. No behaviour change in practice mode. | 0 (foundation) | M |
+| L0 | Session store, async check engine, practice adapters, runner mode toggle, preflight with the Production typed confirmation, and the "done on a real tenant" progress field. No behaviour change in practice mode. | 0 (foundation) | M |
 | L1 | Group A: evidence-only items plus the 8 map missions | 20 | S |
-| L2 | Group B: create-and-grade, plus cleanup and the Leftovers view | 2, or 5 with two tenants for Sync | M |
+| L2 | Group B: create-and-grade, the cleanup dialog and the Leftovers view. Sync needs two live tenants. | 5 | M |
 | L3 | Group C apps, API clients and directory: ROPC, redirect, not-entitled, NameID, FAPI, missing entitlement, NHI CI, agent client, SCIM filters, lost device | 10 | L |
 | L4 | Group C attributes, themes and flows (flows gated on the probe) | 6 | M |
 | L5 | Group D, using the safe variants above | 5 | L |
-| L6 | Rework the labs that can't be planted (locked becomes disabled, passkey stolen) | 2 | S |
+| L6 | Rework the labs that can't be planted: lab-locked-out becomes a live "disabled account" variant; for lab-passkey-stolen, see open question 6 | 2 | S |
 
-## 6. Decisions needed from you
+## 6. Decisions (agreed 2026-12-18)
 
-1. **Production tenants:** should live learning refuse them outright, or allow them after a typed confirmation?
-2. **Account-lock lab:** rewrite it as "disabled account" on live, or keep it practice-only?
-3. **Sync labs:** require a second live tenant, or only allow practice as the source with live as the target?
-4. **Cleanup default:** auto-delete on Finish, or ask each time?
-5. **Progress:** should live completions count the same as practice, or earn a separate "done on a real tenant" mark?
+| # | Question | Decision | Where it lands |
+|---|---|---|---|
+| 1 | Production tenants | **Allowed after a typed confirmation**: the learner types the tenant's name, again on every Start | §3.3 preflight, §3.5 preflight panel, §4 rule 1 |
+| 2 | Account-lock lab on live | **Disabled-account variant** on live. The practice version keeps the lockout. | §2 Group C (lab-locked-out), L6 |
+| 3 | Sync labs | **Require two live tenants** (source and target) | §2 Group B, L2 |
+| 4 | Cleanup | **Ask each time**, with a per-resource checklist and Leftovers for anything kept | §3.5 live run, §2 Groups B and C |
+| 5 | Progress | **Separate "Done on a real tenant" mark** (`liveCompletedAt`) | §3.5 progress, L0 |
+
+### Still open
+
+6. **lab-passkey-stolen on live:** the learner registers a real passkey for the test user once (most realistic, needs a browser ceremony), or the lab uses a TOTP factor labelled "stolen" (fully automatic). Proposed default: the TOTP variant, unless you say otherwise. This can be decided when L6 starts.
