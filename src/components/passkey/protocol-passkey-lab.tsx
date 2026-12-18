@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/hooks/use-resource";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeftRight,
@@ -197,10 +198,7 @@ export function ProtocolPasskeyLab() {
     }
   }, [activeTenant, demoMode]);
 
-  useEffect(() => {
-    if (tenantsLoading) return;
-    void loadCapabilities();
-  }, [tenantsLoading, loadCapabilities]);
+  useEffect(() => (tenantsLoading ? undefined : afterCommit(loadCapabilities)), [tenantsLoading, loadCapabilities]);
 
   const regeneratePkce = useCallback(async () => {
     const v = randomBase64Url(32);
@@ -211,14 +209,11 @@ export function ProtocolPasskeyLab() {
     setParNonce(randomBase64Url(16));
   }, []);
 
-  useEffect(() => {
-    void regeneratePkce();
-  }, [regeneratePkce]);
+  useEffect(() => afterCommit(regeneratePkce), [regeneratePkce]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("PublicKeyCredential" in window)) {
-      setBrowserWebAuthn({ supported: false, platformAuth: false, conditionalUi: false });
-      return;
+      return afterCommit(() => setBrowserWebAuthn({ supported: false, platformAuth: false, conditionalUi: false }));
     }
     const pkc = window.PublicKeyCredential as unknown as {
       isUserVerifyingPlatformAuthenticatorAvailable?: () => Promise<boolean>;

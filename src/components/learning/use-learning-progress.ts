@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/hooks/use-resource";
 import { useCallback, useEffect, useState } from "react";
 import {
   emptyProgress,
@@ -13,14 +14,19 @@ export function useLearningProgress() {
   const [progress, setProgressState] = useState<LearningProgress>(emptyProgress);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    try {
-      setProgressState(parseProgress(localStorage.getItem(PROGRESS_STORAGE_KEY)));
-    } catch {
-      // storage unavailable: keep in-memory progress
-    }
-    setLoaded(true);
-  }, []);
+  // Read saved progress after the first render (the server render has no localStorage).
+  useEffect(
+    () =>
+      afterCommit(() => {
+        try {
+          setProgressState(parseProgress(localStorage.getItem(PROGRESS_STORAGE_KEY)));
+        } catch {
+          // storage unavailable: keep in-memory progress
+        }
+        setLoaded(true);
+      }),
+    []
+  );
 
   const update = useCallback((fn: (p: LearningProgress) => LearningProgress) => {
     setProgressState((prev) => {

@@ -106,10 +106,12 @@ export function McpServerConsole() {
     [tools, selectedToolName]
   );
 
-  useEffect(() => {
-    if (!selectedTool) return;
+  // A different tool (or tenant) fills in that tool's default arguments (adjust state during render).
+  const [argsFor, setArgsFor] = useState<{ tool: McpToolItem | null; build: typeof buildDefaultArgs } | null>(null);
+  if (selectedTool && (argsFor?.tool !== selectedTool || argsFor.build !== buildDefaultArgs)) {
+    setArgsFor({ tool: selectedTool, build: buildDefaultArgs });
     setArgsJson(JSON.stringify(buildDefaultArgs(selectedTool), null, 2));
-  }, [selectedTool, buildDefaultArgs]);
+  }
 
   const runTool = async () => {
     if (!selectedTool) return;

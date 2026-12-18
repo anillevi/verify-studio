@@ -1,6 +1,7 @@
 "use client";
 
 /** All Directory Console state and handlers (extracted from directory-console.tsx, unchanged). */
+import { afterCommit } from "@/hooks/use-resource";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStudio } from "@/components/providers/studio-provider";
@@ -68,10 +69,11 @@ export function useDirectoryState() {
 
   // Consume incoming user-to-directory handoff
   useEffect(() => {
-    if (handoff?.kind === "user-to-directory") {
+    if (handoff?.kind !== "user-to-directory") return;
+    return afterCommit(() => {
       setQuery(handoff.identifier);
       clearHandoff();
-    }
+    });
   }, [handoff, clearHandoff]);
 
   const fetchList = useCallback(
@@ -139,7 +141,7 @@ export function useDirectoryState() {
 
   useEffect(() => {
     if (tenantsLoading) return;
-    void fetchList(query, tab);
+    return afterCommit(() => fetchList(query, tab));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantsLoading, activeTenant?.id, demoMode, tab]);
 
@@ -194,9 +196,7 @@ export function useDirectoryState() {
   );
 
   useEffect(() => {
-    if (selectedUserId && tab === "users") {
-      void loadUserDetail(selectedUserId);
-    }
+    if (selectedUserId && tab === "users") return afterCommit(() => loadUserDetail(selectedUserId));
   }, [selectedUserId, tab, loadUserDetail]);
 
   // Register live Cmd+K provider for quick user jumps

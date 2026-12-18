@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
+import { useResource } from "@/hooks/use-resource";
 import { useStudio } from "@/components/providers/studio-provider";
 import { studioFetch } from "@/lib/studio-fetch";
 import { diffFlows, lintFlow, type FlowDiff, type FlowLintReport } from "@/lib/flows/engine";
@@ -24,8 +25,6 @@ export function useFlowState() {
   const tenantLabel = sandbox ? "Practice Tenant" : activeTenant!.label;
   const tenantQs = sandbox ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant!.id)}`;
 
-  const [list, setList] = useState<FlowSummary[]>([]);
-  const [listNote, setListNote] = useState<string | null>(null);
   const [flow, setFlow] = useState<ParsedFlow | null>(null);
   const [compare, setCompare] = useState<ParsedFlow | null>(null);
   const [selectedTask, setSelectedTask] = useState<string | null>(null);
@@ -44,26 +43,16 @@ export function useFlowState() {
     return data;
   };
 
-  const loadList = useCallback(async () => {
-    setBusy("list");
-    setListNote(null);
-    try {
-      const res = await studioFetch(`/api/verify/flows?${tenantQs}`, { verifyLabel: "GET /v1.0/config/models", demoMode: sandbox, tenantLabel });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setList([]);
-        setListNote(data.hint ?? data.messageDescription ?? "Could not list flows.");
-        return;
-      }
-      setList((data as { flows: FlowSummary[] }).flows);
-    } finally {
-      setBusy(null);
-    }
-  }, [tenantQs, sandbox, tenantLabel]);
-
-  useEffect(() => {
-    void loadList();
-  }, [loadList]);
+  // A tenant without Flow designer answers 403 with a hint; that's a note, not a failure.
+  const listRes = useResource(tenantQs, async (signal) => {
+    const res = await studioFetch(`/api/verify/flows?${tenantQs}`, { verifyLabel: "GET /v1.0/config/models", demoMode: sandbox, tenantLabel, signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { flows: [] as FlowSummary[], note: (data.hint ?? data.messageDescription ?? "Could not list flows.") as string };
+    return { flows: (data as { flows: FlowSummary[] }).flows, note: null };
+  });
+  const list = useMemo(() => listRes.data?.flows ?? [], [listRes.data]);
+  const listNote = listRes.data?.note ?? listRes.error ?? null;
+  const loadList = listRes.reload;
 
   const open = (f: ParsedFlow) => {
     setFlow(f);
@@ -182,7 +171,7 @@ export function useFlowState() {
     publish,
     publishResult,
     downloadDraft,
-    busy,
+    busy: busy ?? (listRes.loading ? "list" : null),
     error,
   };
 }

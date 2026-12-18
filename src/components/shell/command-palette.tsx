@@ -60,12 +60,19 @@ export function CommandPalette() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  // Each opening starts empty (adjust state during render); focus is a DOM effect.
+  const [wasOpen, setWasOpen] = useState(commandPaletteOpen);
+  if (wasOpen !== commandPaletteOpen) {
+    setWasOpen(commandPaletteOpen);
     if (commandPaletteOpen) {
       setQuery("");
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 20);
     }
+  }
+  useEffect(() => {
+    if (!commandPaletteOpen) return;
+    const t = setTimeout(() => inputRef.current?.focus(), 20);
+    return () => clearTimeout(t);
   }, [commandPaletteOpen]);
 
   const actions = useMemo<CommandPaletteAction[]>(() => {
@@ -232,9 +239,12 @@ export function CommandPalette() {
     );
   }, [actions, query]);
 
-  useEffect(() => {
+  // A new query selects the first result again.
+  const [indexFor, setIndexFor] = useState(query);
+  if (indexFor !== query) {
+    setIndexFor(query);
     setSelectedIndex(0);
-  }, [query]);
+  }
 
   const grouped = useMemo(() => {
     const order: CommandPaletteAction["group"][] = [

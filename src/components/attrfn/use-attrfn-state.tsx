@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
+import { useResource } from "@/hooks/use-resource";
 import { useStudio } from "@/components/providers/studio-provider";
 import { studioFetch } from "@/lib/studio-fetch";
 import { runAttributeFunction, type AttrDatatype, type RunResult } from "@/lib/attrfn/run";
@@ -37,31 +38,29 @@ export function useAttrFnState() {
   const [expression, setExpression] = useState(START);
   const [datatype, setDatatype] = useState<AttrDatatype>("string");
   const [currentValue, setCurrentValue] = useState("");
-  const [users, setUsers] = useState<TestUser[]>([]);
-  const [userId, setUserId] = useState<string>("");
-  const [attributes, setAttributes] = useState<AttrWithFn[]>([]);
   const [attrId, setAttrId] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
   const [tenantResult, setTenantResult] = useState<TenantResult | null>(null);
   const [tenantError, setTenantError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setWarnings([]);
-    const res = await studioFetch(`/api/verify/attribute-functions/context?${tenantQs}`);
-    const data = (await res.json().catch(() => ({}))) as { users?: TestUser[]; attributes?: AttrWithFn[]; warnings?: string[] };
-    setUsers(data.users ?? []);
-    setAttributes(data.attributes ?? []);
-    setWarnings(data.warnings ?? []);
-    setUserId((cur) => (data.users?.some((u) => u.id === cur) ? cur : data.users?.[0]?.id ?? ""));
-  }, [tenantQs]);
-
-  useEffect(() => {
-    void load();
+  type Context = { users?: TestUser[]; attributes?: AttrWithFn[]; warnings?: string[] };
+  const ctx = useResource(tenantQs, (signal) =>
+    studioFetch(`/api/verify/attribute-functions/context?${tenantQs}`, { signal }).then(async (res) => (await res.json().catch(() => ({}))) as Context)
+  );
+  const load = ctx.reload;
+  const users = useMemo(() => ctx.data?.users ?? [], [ctx.data]);
+  const attributes = useMemo(() => ctx.data?.attributes ?? [], [ctx.data]);
+  const warnings = ctx.data?.warnings ?? [];
+  const [pickedUser, setUserId] = useState("");
+  const userId = users.some((u) => u.id === pickedUser) ? pickedUser : users[0]?.id ?? "";
+  // A tenant switch clears the last tenant run (adjust state during render).
+  const [resultsFor, setResultsFor] = useState(tenantQs);
+  if (resultsFor !== tenantQs) {
+    setResultsFor(tenantQs);
     setTenantResult(null);
     setTenantError(null);
-  }, [load]);
+  }
 
   const user = users.find((u) => u.id === userId);
 

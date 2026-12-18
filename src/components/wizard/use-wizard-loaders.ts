@@ -5,6 +5,7 @@
  * (GET /v1.0/attributes, for claim mapping and NameID ids) and the existing
  * application list (GET /v1.0/applications, for the dry-run name check).
  */
+import { afterCommit } from "@/hooks/use-resource";
 import { useCallback, useEffect, useState } from "react";
 import { useStudio } from "@/components/providers/studio-provider";
 import { studioFetch } from "@/lib/studio-fetch";
@@ -18,6 +19,7 @@ export function useWizardLoaders(sandbox: boolean, safeMode: boolean) {
 
   const qs = sandbox || !activeTenant ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant.id)}`;
 
+  const tenantLabel = activeTenant?.label;
   const reloadApps = useCallback(async () => {
     try {
       const res = await studioFetch(`/api/verify/applications?${qs}`, {
@@ -25,7 +27,7 @@ export function useWizardLoaders(sandbox: boolean, safeMode: boolean) {
         verifyLabel: "GET /v1.0/applications",
         demoMode: sandbox,
         safeMode,
-        tenantLabel: activeTenant?.label,
+        tenantLabel,
       });
       if (!res.ok) return;
       const data = (await res.json()) as { applications?: VerifyApplicationSummary[] };
@@ -33,19 +35,21 @@ export function useWizardLoaders(sandbox: boolean, safeMode: boolean) {
     } catch {
       // The name check is advisory; keep the previous list.
     }
-  }, [qs, sandbox, safeMode, activeTenant?.label]);
+  }, [qs, sandbox, safeMode, tenantLabel]);
 
   useEffect(() => {
     let cancelled = false;
-    setAttributesLoading(true);
     void (async () => {
+      await null; // state changes after the effect, not inside it
+      if (cancelled) return;
+      setAttributesLoading(true);
       try {
         const res = await studioFetch(`/api/verify/attributes?${qs}`, {
           cache: "no-store",
           verifyLabel: "GET /v1.0/attributes",
           demoMode: sandbox,
           safeMode,
-          tenantLabel: activeTenant?.label,
+          tenantLabel,
         });
         const data = await res.json();
         if (!cancelled && res.ok) setDirectoryAttributes(data.attributes ?? []);
@@ -55,11 +59,12 @@ export function useWizardLoaders(sandbox: boolean, safeMode: boolean) {
         if (!cancelled) setAttributesLoading(false);
       }
     })();
-    void reloadApps();
+    const cancelApps = afterCommit(reloadApps);
     return () => {
       cancelled = true;
+      cancelApps();
     };
-  }, [qs, sandbox, safeMode, activeTenant?.label, reloadApps]);
+  }, [qs, sandbox, safeMode, tenantLabel, reloadApps]);
 
   return { directoryAttributes, attributesLoading, existingApps, reloadApps };
 }

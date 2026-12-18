@@ -1,5 +1,6 @@
 "use client";
 
+import { afterCommit } from "@/hooks/use-resource";
 import React, {
   createContext,
   useContext,
@@ -159,8 +160,8 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // Hydrate client preferences
-  useEffect(() => {
+  // Hydrate client preferences after the first render (no localStorage on the server).
+  useEffect(() => afterCommit(() => {
     try {
       const savedExp = localStorage.getItem(STORAGE_KEYS.experienceMode);
       if (savedExp === "guided" || savedExp === "standard") {
@@ -182,7 +183,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       // Ignore storage restrictions
     }
     void refreshTenants();
-  }, [applyTheme, refreshTenants]);
+  }), [applyTheme, refreshTenants]);
 
   // Cross-tab sync
   useEffect(() => {
@@ -288,9 +289,12 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
   // Sync with the server whenever the live tenant changes, and re-check periodically
   // so an expired unlock re-arms read-only in the UI.
   useEffect(() => {
-    void refreshSafeMode();
+    const cancel = afterCommit(refreshSafeMode);
     const timer = window.setInterval(() => void refreshSafeMode(), 30_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      cancel();
+      window.clearInterval(timer);
+    };
   }, [refreshSafeMode]);
 
   const postSafeMode = useCallback(

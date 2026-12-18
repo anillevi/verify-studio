@@ -24,11 +24,13 @@ export function DuaSimulator({ purposes, rules, ruleList }: { purposes: PurposeV
   const [country, setCountry] = useState("DE");
   const [consent, setConsent] = useState("none");
   const [oldVersion, setOld] = useState(false);
+  // Taken once when the simulator opens, so the result doesn't change between renders.
+  const [now] = useState(() => Math.floor(Date.now() / 1000));
   const result = useMemo(() => {
     const ordered = policyRules(ruleList, rules);
     const c = consent === "none" ? undefined : { state: Number(consent), purposeVersion: oldVersion && purpose?.activeVersion ? purpose.activeVersion - 1 : purpose?.activeVersion };
-    return simulateDua({ purposeId, attributeId: attributeId || purpose?.attributes[0]?.id, continentCode: continent, countryCode: country, consent: c }, ordered, purposes, Math.floor(Date.now() / 1000));
-  }, [purposeId, attributeId, continent, country, consent, oldVersion, purpose, purposes, rules, ruleList]);
+    return simulateDua({ purposeId, attributeId: attributeId || purpose?.attributes[0]?.id, continentCode: continent, countryCode: country, consent: c }, ordered, purposes, now);
+  }, [purposeId, attributeId, continent, country, consent, oldVersion, purpose, purposes, rules, ruleList, now]);
 
   return (
     <section aria-labelledby="priv-sim" className="space-y-3">

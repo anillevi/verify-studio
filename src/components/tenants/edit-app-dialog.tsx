@@ -29,8 +29,17 @@ const SUBJECT_SOURCES = [
 ];
 
 export function EditAppDialog({ app, onClose, onSaved }: Props) {
+  return (
+    <Dialog open={Boolean(app)} onOpenChange={(open) => (!open ? onClose() : undefined)}>
+      {/* key: each app gets fresh form state, filled from the app itself. */}
+      {app ? <EditAppBody key={app.id} app={app} onSaved={onSaved} /> : null}
+    </Dialog>
+  );
+}
+
+function EditAppBody({ app, onSaved }: { app: VerifyApplicationSummary; onSaved: () => void }) {
   const { activeTenant, demoMode, safeMode } = useStudio();
-  const [redirects, setRedirects] = useState("");
+  const [redirects, setRedirects] = useState(() => (app.redirectUris ?? []).join("\n"));
   const [nameIdFormat, setNameIdFormat] = useState<string>(NAME_ID_FORMAT_URN.email);
   const [subjectSource, setSubjectSource] = useState("attr-email");
   const [saving, setSaving] = useState<string | null>(null);
@@ -39,10 +48,8 @@ export function EditAppDialog({ app, onClose, onSaved }: Props) {
   const locked = !demoMode && safeMode;
   const tenantQs = sandbox ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant!.id)}`;
 
+  // SAML: read the current NameID settings once (setState only after the response).
   useEffect(() => {
-    setMessage(null);
-    if (!app) return;
-    setRedirects((app.redirectUris ?? []).join("\n"));
     if (app.protocol !== "saml") return;
     void (async () => {
       const res = await studioFetch(`/api/verify/applications/${encodeURIComponent(app.id)}?${tenantQs}`, {
@@ -61,7 +68,6 @@ export function EditAppDialog({ app, onClose, onSaved }: Props) {
   }, [app, tenantQs, sandbox, safeMode, activeTenant?.label]);
 
   const save = async (what: string, edit: Record<string, unknown>) => {
-    if (!app) return;
     setSaving(what);
     setMessage(null);
     try {
@@ -88,10 +94,9 @@ export function EditAppDialog({ app, onClose, onSaved }: Props) {
   };
 
   return (
-    <Dialog open={Boolean(app)} onOpenChange={(open) => (!open ? onClose() : undefined)}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="edit-app-dialog">
         <DialogHeader>
-          <DialogTitle>Edit {app?.name}</DialogTitle>
+          <DialogTitle>Edit {app.name}</DialogTitle>
           <DialogDescription>
             Each save reads the current application and sends it back with one change (
             <code className="font-mono">PUT /v1.0/applications/{"{id}"}</code> replaces the whole app).
@@ -99,7 +104,7 @@ export function EditAppDialog({ app, onClose, onSaved }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        {app?.protocol === "oidc" ? (
+        {app.protocol === "oidc" ? (
           <section className="space-y-2" aria-labelledby="edit-redirects">
             <h3 id="edit-redirects" className="text-sm font-semibold">Redirect URIs</h3>
             <p className="text-xs text-muted-foreground">
@@ -125,7 +130,7 @@ export function EditAppDialog({ app, onClose, onSaved }: Props) {
           </section>
         ) : null}
 
-        {app?.protocol === "saml" ? (
+        {app.protocol === "saml" ? (
           <section className="space-y-2" aria-labelledby="edit-nameid">
             <h3 id="edit-nameid" className="text-sm font-semibold">SAML subject NameID</h3>
             <p className="text-xs text-muted-foreground">
@@ -178,7 +183,7 @@ export function EditAppDialog({ app, onClose, onSaved }: Props) {
           </section>
         ) : null}
 
-        {app ? <AppAccessEditor app={app} locked={locked} onSaved={onSaved} /> : null}
+        <AppAccessEditor app={app} locked={locked} onSaved={onSaved} />
 
         {message ? (
           <p role="status" className={message.ok ? "text-xs text-emerald-600 dark:text-emerald-400" : "text-xs text-red-500"} data-testid="edit-app-message">
@@ -186,6 +191,5 @@ export function EditAppDialog({ app, onClose, onSaved }: Props) {
           </p>
         ) : null}
       </DialogContent>
-    </Dialog>
   );
 }

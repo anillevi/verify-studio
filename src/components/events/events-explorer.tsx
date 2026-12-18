@@ -5,7 +5,8 @@
  * API call, an overview by type, and each event explained in plain words. Read-only everywhere;
  * tokens, hashes and session ids are removed on the server.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { jsonOrThrow, useResource } from "@/hooks/use-resource";
 import { Activity, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GuidedCallout } from "@/components/learning/concept-popover";
@@ -26,40 +27,39 @@ export function EventsExplorer() {
   const [failuresOnly, setFailuresOnly] = useState(false);
   const [text, setText] = useState("");
   const [hours, setHours] = useState(24);
-  const [data, setData] = useState<EventsExplorerPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [labActive, setLabActive] = useState(false);
-
-  const load = useCallback(
-    async (after?: { time: string; id: string }) => {
-      setLoading(true);
-      setError(null);
-      const p = new URLSearchParams({ hours: String(hours), size: "200" });
-      if (sandbox) p.set("demoMode", "true");
-      else p.set("tenantId", activeTenant!.id);
-      if (types.length) p.set("types", types.join(","));
-      if (resource) p.set("resources", resource);
-      if (after) {
-        p.set("afterTime", after.time);
-        p.set("afterId", after.id);
-      }
-      const res = await studioFetch(`/api/verify/events/explore?${p}`);
-      const d = (await res.json().catch(() => ({}))) as EventsExplorerPayload & { messageDescription?: string };
-      setLoading(false);
-      if (!res.ok) return setError(d.messageDescription ?? "Couldn't read events.");
-      setData((prev) => (after && prev ? { ...d, events: [...prev.events, ...d.events] } : d));
-    },
-    [hours, types, resource, sandbox, activeTenant]
+  const p = new URLSearchParams({ hours: String(hours), size: "200" });
+  if (sandbox) p.set("demoMode", "true");
+  else p.set("tenantId", activeTenant!.id);
+  if (types.length) p.set("types", types.join(","));
+  if (resource) p.set("resources", resource);
+  const qs = p.toString();
+  const fetchPage = async (query: string, signal?: AbortSignal) =>
+    jsonOrThrow<EventsExplorerPayload>(await studioFetch(`/api/verify/events/explore?${query}`, { signal }), "Couldn't read events.");
+  const first = useResource(qs, (signal) => fetchPage(qs, signal));
+  // "Load more" pages, kept for the query they belong to (a new query starts again).
+  const [more, setMore] = useState<{ qs: string; pages: EventsExplorerPayload[]; busy: boolean; error?: string }>({ qs: "", pages: [], busy: false });
+  const extra = more.qs === qs ? more : { qs, pages: [], busy: false, error: undefined };
+  const last = extra.pages.at(-1) ?? first.data;
+  const data: EventsExplorerPayload | undefined = first.data && last && { ...last, events: [first.data, ...extra.pages].flatMap((x) => x.events) };
+  const loading = first.loading || extra.busy;
+  const error = first.error ?? extra.error;
+  const load = async (after?: { time: string; id: string }) => {
+    if (!after) return first.reload().then(() => setMore({ qs, pages: [], busy: false }));
+    setMore({ ...extra, busy: true, error: undefined });
+    const next = new URLSearchParams(qs);
+    next.set("afterTime", after.time);
+    next.set("afterId", after.id);
+    try {
+      const page = await fetchPage(next.toString());
+      setMore((m) => (m.qs === qs ? { ...m, pages: [...m.pages, page], busy: false } : m));
+    } catch (err) {
+      setMore((m) => (m.qs === qs ? { ...m, busy: false, error: err instanceof Error ? err.message : String(err) } : m));
+    }
+  };
+  const lab = useResource(sandbox ? "lab" : null, (signal) =>
+    studioFetch("/api/sandbox", { signal }).then(async (r) => ((await r.json().catch(() => ({}))) as { current?: { scenarioId?: string } }).current?.scenarioId)
   );
-  useEffect(() => void load(), [load]);
-  useEffect(() => {
-    if (!sandbox) return setLabActive(false);
-    void studioFetch("/api/sandbox").then(async (r) => {
-      const d = (await r.json().catch(() => ({}))) as { current?: { scenarioId?: string } };
-      setLabActive(d.current?.scenarioId === "who-removed-access");
-    });
-  }, [sandbox]);
+  const labActive = sandbox && lab.data === "who-removed-access";
 
   const toggle = (t: string) => setTypes((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
   const needle = text.trim().toLowerCase();

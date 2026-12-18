@@ -5,7 +5,8 @@
  * Evaluation runs in the browser (src/lib/policy/eval.ts) on the policy as read from the
  * tenant. Live tenants are read-only; the practice tenant also lets you save a draft.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { jsonOrThrow, useResource } from "@/hooks/use-resource";
 import { Loader2, RefreshCw, Route } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GuidedCallout } from "@/components/learning/concept-popover";
@@ -25,32 +26,29 @@ export function PolicySimulator() {
   const { activeTenant, demoMode } = useStudio();
   const sandbox = demoMode || !activeTenant;
   const qs = sandbox ? "demoMode=true" : `tenantId=${encodeURIComponent(activeTenant!.id)}`;
-  const [policies, setPolicies] = useState<Policy[]>([]);
-  const [policyId, setPolicyId] = useState("");
+  const { data, error, loading, reload: load } = useResource(qs, (signal) =>
+    studioFetch(`/api/verify/access-policies?${qs}`, { signal }).then((res) => jsonOrThrow<PoliciesPayload>(res, "Couldn't read access policies."))
+  );
+  const policies: Policy[] = useMemo(() => data?.policies ?? [], [data]);
+  const [picked, setPicked] = useState("");
+  // The picked policy if it still exists after a reload, else the first custom one.
+  const policyId = policies.some((p) => p.id === picked) ? picked : (policies.find((p) => !p.predefined) ?? policies[0])?.id ?? "";
+  const setPolicyId = (id: string) => {
+    setPicked(id);
+    setMsg(null);
+  };
   const [draft, setDraft] = useState<PolicyRule[]>([]);
   const [form, setForm] = useState<SimForm>(EMPTY_FORM);
-  const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await studioFetch(`/api/verify/access-policies?${qs}`);
-    const d = (await res.json().catch(() => ({}))) as PoliciesPayload & { messageDescription?: string };
-    setLoading(false);
-    if (!res.ok) return setError(d.messageDescription ?? "Couldn't read access policies.");
-    setPolicies(d.policies);
-    setPolicyId((cur) => (d.policies.some((p) => p.id === cur) ? cur : (d.policies.find((p) => !p.predefined) ?? d.policies[0])?.id ?? ""));
-  }, [qs]);
-  useEffect(() => void load(), [load]);
-
   const policy = policies.find((p) => p.id === policyId);
-  useEffect(() => {
+  // A different policy, or a reload of this one, starts the draft again (adjust state during render).
+  const [draftOf, setDraftOf] = useState<Policy | undefined>(undefined);
+  if (draftOf !== policy) {
+    setDraftOf(policy);
     setDraft(policy ? structuredClone(policy.rules) : []);
-  }, [policy]);
-  useEffect(() => setMsg(null), [policyId]);
+  }
 
   const dirty = !!policy && JSON.stringify(draft) !== JSON.stringify(policy.rules);
   const result = useMemo(() => (policy ? simulatePolicy({ ...policy, rules: draft }, toContext(form)) : null), [policy, draft, form]);

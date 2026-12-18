@@ -37,13 +37,14 @@ Status as of **2026-12-18**: all planned phases are done. Pull requests are on `
 | — | **Demo fallbacks onto the practice tenant**; FIDO2 relying-party path fixed (`/config/v2.0/...`) | #20 | 2026-12-18 |
 | — | **Standing write unlock** ("until I lock it again"), persisted per tenant | #21 | 2026-12-18 |
 | — | **Housekeeping**: README rewrite, this file, live-tenant test suite with HTML call report, API client create fix, entitlement name fixes | #22 | 2026-12-18 |
-| — | **Dependency upgrades** to clear `npm audit` (0 vulnerabilities): Next 16 (middleware → `src/proxy.ts`, ESLint CLI with flat config), zod 4, vitest 5 | this PR | — |
+| — | **Dependency upgrades** to clear `npm audit` (0 vulnerabilities): Next 16 (middleware → `src/proxy.ts`, ESLint CLI with flat config), zod 4, vitest 5 | #23 | 2026-12-18 |
+| — | **React Compiler rules clean**: shared `useResource` loader (no state set inside effects, stale responses dropped on tenant switch), "adjust state during render" for resets, `key` remounts for per-item forms; rules back to errors | this PR | — |
 
 Each phase was built on its own branch and checked against IBM's API reference before merging. Unverified facts are marked as such in the manifest (`src/lib/verify-api/manifest.ts`) and listed below.
 
 ## Quality gates (current)
 
-- `npm run typecheck`: clean; `npm run lint`: 0 errors (48 React Compiler warnings, below); `npm audit`: 0 vulnerabilities
+- `npm run typecheck`, `npm run lint` (including the React Compiler rules at their defaults): clean; `npm audit`: 0 vulnerabilities
 - `npm test`: 353 unit tests
 - `npm run test:e2e`: 101 Playwright tests on the practice tenant, with axe accessibility checks
 - `npm run test:live`: 20 API-level tests on a real tenant (read, plus create/edit/delete and edit-and-restore when unlocked) with an HTML call report
@@ -54,4 +55,3 @@ Each phase was built on its own branch and checked against IBM's API reference b
 - **Simulate-only on live tenants by design:** access policies, identity sources, lifecycle and privacy edits. Flow saves and attribute-function saves are practice-tenant only.
 - **Token X-Ray** still creates its demo tokens in `/api/xray/start` rather than on the practice tenant.
 - **Not started:** an AI tutor (Phase 1C), a shared team-hosted mode (would need real user authentication), OAuth for the MCP endpoint with Verify as the authorization server.
-- **Lint warnings to work off:** Next 16 brings eslint-plugin-react-hooks 7, whose React Compiler rules flag 48 places (mostly `setState` inside `useEffect` for loading data, plus 2 `Date.now()` in render and 3 skipped memoizations). They are warnings for now; rework module by module.
