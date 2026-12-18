@@ -18,6 +18,7 @@ import { handlePolicies } from "@/lib/server/sandbox/policy-api";
 import { handleIdentitySources } from "@/lib/server/sandbox/idsource-api";
 import { handleLifecycle } from "@/lib/server/sandbox/lifecycle-api";
 import { handlePrivacy } from "@/lib/server/sandbox/privacy-api";
+import { parseQuotedList } from "@/lib/events/catalog";
 import { matchesScimFilter, normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
 export { appToVerifyRecord } from "@/lib/server/sandbox/applications";
 import type { DirectoryUserSummary, MfaFactorRecord } from "@/lib/server/verify-scim";
@@ -259,11 +260,31 @@ export function handleSandboxRequest(
   if (path === "/v1.0/events" && method === "GET") {
     const to = Number(q.get("to") ?? Date.now());
     const from = Number(q.get("from") ?? to - 86_400_000);
-    const types = (q.get("event_type") ?? "").split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
-    let list = rawEvents(s, from, to);
-    if (types.length) list = list.filter((e) => types.includes(String(e.type).toLowerCase()));
-    list.sort((a, b) => (b.time as number) - (a.time as number));
-    return ok(s, { response: { events: { events: list, search_after: { total_events: list.length } } } });
+    // IBM: values are a quoted, comma-separated list; the default is management, sso and authentication.
+    const types = parseQuotedList(q.get("event_type"));
+    const resources = parseQuotedList(q.get("resource"));
+    s.eventsLab.queries.push({ types, resources });
+    if (s.eventsLab.queries.length > 50) s.eventsLab.queries.shift();
+    const now = Date.now();
+    const typeOf = (e: Json) => String(e.event_type ?? e.type).toLowerCase();
+    const lab = s.eventsLab.extra.map(({ offsetMs, ...e }): Json => ({ ...e, time: now + offsetMs })).filter((e) => (e.time as number) >= from && (e.time as number) <= to);
+    const all = q.get("all_events") === "yes";
+    // Lab events follow IBM's default set; the older narrative events (HAR correlation) are always
+    // returned when no type is asked for, as before.
+    const DEFAULT_TYPES = ["management", "sso", "authentication"];
+    let list: Json[] = types.length
+      ? [...rawEvents(s, from, to), ...lab].filter((e) => all || types.includes(typeOf(e)))
+      : [...rawEvents(s, from, to), ...lab.filter((e) => all || DEFAULT_TYPES.includes(typeOf(e)))];
+    if (resources.length) list = list.filter((e) => typeOf(e) !== "management" || resources.includes(String((e.data as Json)?.resource ?? "").toLowerCase()));
+    const fk = q.get("filter_key");
+    const fv = parseQuotedList(q.get("filter_value"));
+    if (fk?.startsWith("data.") && fv.length && !fv.includes("*")) list = list.filter((e) => fv.includes(String((e.data as Json)?.[fk.slice(5)] ?? "").toLowerCase()));
+    const asc = q.get("sort_order") === "asc";
+    list.sort((a, b) => (asc ? 1 : -1) * ((a.time as number) - (b.time as number)));
+    const size = Math.min(10000, Math.max(1, Number(q.get("size") ?? 50) || 50));
+    const page = list.slice(0, size);
+    const last = page[page.length - 1];
+    return ok(s, { response: { events: { events: page, search_after: { total_events: list.length, max_size_limit: "false", time: last ? String(last.time) : undefined, id: last?.id } } } });
   }
 
   if (path === "/v1.0/attributes" && method === "GET") {

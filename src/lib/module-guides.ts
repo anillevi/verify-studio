@@ -3,6 +3,7 @@ import { POLICIES_GUIDE } from "@/lib/module-guide-policies";
 import { IDSOURCES_GUIDE } from "@/lib/module-guide-idsources";
 import { LIFECYCLE_GUIDE } from "@/lib/module-guide-lifecycle";
 import { PRIVACY_GUIDE } from "@/lib/module-guide-privacy";
+import { EVENTS_GUIDE } from "@/lib/module-guide-events";
 import { FLOW_RULES } from "@/lib/flows/rules";
 import { FUNCTIONS } from "@/lib/attrfn/catalog";
 export interface EducationalLink {
@@ -55,6 +56,7 @@ export const MODULE_GUIDES: Record<string, ModuleGuideEntry> = {
   "/identity-sources": IDSOURCES_GUIDE,
   "/lifecycle": LIFECYCLE_GUIDE,
   "/privacy": PRIVACY_GUIDE,
+  "/events": EVENTS_GUIDE,
   "/": {
     route: "/",
     title: "Workbench Hub Guide",

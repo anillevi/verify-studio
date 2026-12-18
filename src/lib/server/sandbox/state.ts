@@ -4,6 +4,7 @@
  * reproducible state (fixed seed) so lessons and labs behave the same way
  * every time.
  */
+import { defaultEventsLab, lostAccessEvents, type SandboxEventsLab } from "@/lib/server/sandbox/events-lab";
 import { bypassPrivacy, defaultPrivacy, type SandboxPrivacy } from "@/lib/server/sandbox/privacy";
 import { LEAVER_USER_ID, SALESFORCE_APP, defaultLifecycle, leaverLifecycle, provisioningFor, type SandboxLifecycle, type SandboxProvisioning } from "@/lib/server/sandbox/lifecycle";
 import { CLOUD_DIRECTORY_ID, defaultSources, githubSource, type SandboxIdentitySource } from "@/lib/server/sandbox/idsources";
@@ -119,6 +120,8 @@ export interface SandboxState {
   lifecycle: SandboxLifecycle;
   /** Data privacy: purposes, rules, policy, consents (sandbox/privacy.ts). */
   privacy: SandboxPrivacy;
+  /** Events & Reports lab: extra events, the queries run and the learner's answer (sandbox/events-lab.ts). */
+  eventsLab: SandboxEventsLab;
   /** Identity sources (sandbox/idsources.ts). */
   identitySources: SandboxIdentitySource[];
   /** Custom attributes with functions (attribute-function labs). */
@@ -156,7 +159,8 @@ export type SandboxScenarioId =
   | "policy-rule-order"
   | "idp-public-signup"
   | "leaver-keeps-access"
-  | "marketing-consent-bypass";
+  | "marketing-consent-bypass"
+  | "who-removed-access";
 
 export interface SandboxScenarioInfo {
   id: SandboxScenarioId;
@@ -341,6 +345,12 @@ export const SANDBOX_SCENARIOS: SandboxScenarioInfo[] = [
     summary: "A complaint says the shop emailed an EU customer who never ticked the marketing box. The privacy policy approved it.",
     injectedProblem: "The catch-all rule sits first in the privacy policy, and the EU marketing rule's decision is Allow with the opt-in pre-ticked.",
   },
+  {
+    id: "who-removed-access",
+    title: "Who took away Marcus's CRM access?",
+    summary: "Marcus could open Salesforce CRM yesterday; today it says he isn't entitled. Nobody on the team admits to changing anything.",
+    injectedProblem: "An API client revoked his entitlement 18 hours ago, hidden among hundreds of token events.",
+  },
 ];
 
 export const DEFAULT_SCENARIO: SandboxScenarioId = "demo-classic";
@@ -474,6 +484,7 @@ function baseState(scenarioId: SandboxScenarioId, seed: number): SandboxState {
     identitySources: defaultSources(),
     lifecycle: defaultLifecycle(),
     privacy: defaultPrivacy(),
+    eventsLab: defaultEventsLab(),
     directory: createInitialDemoDir(),
     actions: [],
     reads: [],
@@ -593,6 +604,9 @@ export function buildScenario(id: SandboxScenarioId, seed = DEFAULT_SEED): Sandb
     case "leaver-keeps-access":
       s.apps.push({ ...SALESFORCE_APP, entitledGroupIds: ["grp-sales", "grp-admins"], entitledUserIds: [LEAVER_USER_ID], provisioning: provisioningFor(false) });
       s.lifecycle = leaverLifecycle();
+      break;
+    case "who-removed-access":
+      s.eventsLab = { ...defaultEventsLab(), extra: lostAccessEvents() };
       break;
     case "marketing-consent-bypass":
       s.privacy = bypassPrivacy();
