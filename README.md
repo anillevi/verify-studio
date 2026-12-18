@@ -191,6 +191,12 @@ Live tenants are read-only, and campaigns show as "not available" when the tenan
 
 Live tenants are read-only. On the practice tenant you can reorder the policy and change a rule's decision and opt-in default. Course **Privacy** (`/learn?path=privacy`) has the lab "Marketing emails to EU users who never opted in".
 
+## Events & Reports (Phase 7.5)
+
+`/events` is a guided query builder over `GET /v1.0/events` (readReports). Pick event types (none means IBM's default: management, sso and authentication), a management resource and a time range, and the page shows the exact API call. Each event is explained in plain words, e.g. "An API client (hr-sync-job) revoked entitlement …", with what its fields mean and which console report it feeds. Page through results with `search_after`.
+
+Read-only everywhere. Live token and SSO events contain the issued `id_token`; Verify Studio removes it, token hashes, session ids and SAML assertions on the server. Course **Events** (`/learn?path=events`) has the lab "Who took away Marcus's CRM access?".
+
 ## Testing
 
 ```bash

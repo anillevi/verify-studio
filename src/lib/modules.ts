@@ -29,7 +29,8 @@ export interface StudioModuleDefinition {
     | "Route"
     | "DoorOpen"
     | "UserMinus"
-    | "FileLock";
+    | "FileLock"
+    | "Activity";
   tagline: string;
   complementValue: string;
   verifyApis: string[];
@@ -392,6 +393,22 @@ export const STUDIO_MODULES: StudioModuleDefinition[] = [
     requiredPermissions: ["readPurpose", "readPrivacyPolicy", "readPrivacyConsent (for consent counts)"],
     mutatesTenant: false,
     keywords: ["privacy", "consent", "gdpr", "purpose", "data purpose", "privacy rule", "privacy policy", "opt in", "opt out", "transparency", "data usage approval", "dua", "eula", "dpcm"],
+  },
+  {
+    id: "events",
+    name: "Events & Reports",
+    shortName: "Events",
+    href: "/events",
+    category: "config-governance",
+    status: "active",
+    iconName: "Activity",
+    tagline: "A guided query builder over the Events API, with every event explained: who did what, and what it means.",
+    complementValue:
+      "Console reports show one view each. Query any event type, see the exact GET /v1.0/events call, and read management, authentication, SSO and token events in plain words, with tokens and session ids removed.",
+    verifyApis: ["GET /v1.0/events"],
+    requiredPermissions: ["readReports"],
+    mutatesTenant: false,
+    keywords: ["events", "audit", "audit trail", "reports", "admin activity", "who changed", "management event", "performedby", "sign-in log", "search_after", "siem"],
   },
 ];
 
