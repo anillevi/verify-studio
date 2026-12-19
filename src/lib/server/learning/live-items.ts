@@ -17,6 +17,7 @@ import { L3_DIRECTORY_ITEMS } from "@/lib/server/learning/live-items-l3-director
 import { L4_LIVE_ITEMS } from "@/lib/server/learning/live-items-l4";
 import { L5_POLICY_ITEMS } from "@/lib/server/learning/live-items-l5-policy";
 import { L5_EVENTS_ITEMS } from "@/lib/server/learning/live-items-l5-events";
+import { L6_LIVE_ITEMS } from "@/lib/server/learning/live-items-l6";
 
 registerLiveItems({
   "m-explore-directory": {
@@ -42,3 +43,4 @@ registerLiveItems(L3_DIRECTORY_ITEMS);
 registerLiveItems(L4_LIVE_ITEMS);
 registerLiveItems(L5_POLICY_ITEMS);
 registerLiveItems(L5_EVENTS_ITEMS);
+registerLiveItems(L6_LIVE_ITEMS);

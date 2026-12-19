@@ -94,9 +94,9 @@ describe("live runs", () => {
   });
 
   it("marks items without a live version as practice-only", async () => {
-    const p = await livePreflight(item("lab-locked-out"), "dev");
+    const p = await livePreflight(item("lab-marketing-consent"), "dev");
     expect(p.liveReady).toBe(false);
-    await expect(liveStart(item("lab-locked-out"), "dev")).rejects.toMatchObject({ messageId: "VS_LEARN_NOT_LIVE_READY" });
+    await expect(liveStart(item("lab-marketing-consent"), "dev")).rejects.toMatchObject({ messageId: "VS_LEARN_NOT_LIVE_READY" });
   });
 
   it("needs the tenant name typed on a Prod tenant, every start", async () => {

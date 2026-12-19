@@ -49,9 +49,9 @@ describe("live item registry", () => {
       "lab-ropc-app", "lab-redirect-mismatch", "lab-wrong-nameid", "lab-fapi-payments",
       "lab-missing-entitlement", "lab-nhi-ci-client", "lab-agent-client", "lab-scim-filters", "lab-lost-device",
       "lab-attrfn-claim", "lab-attrfn-missing", "lab-theme-contrast", "lab-theme-login",
-      "lab-policy-order", "lab-who-removed-access", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
+      "lab-policy-order", "lab-who-removed-access", "lab-locked-out", "lab-passkey-stolen", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
     ]) expect(ids.has(id), id).toBe(true);
-    expect(ids.size).toBe(37);
+    expect(ids.size).toBe(39);
   });
 
   it("only labs seed, and every seeded kind has a documented teardown", () => {
