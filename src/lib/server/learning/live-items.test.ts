@@ -44,12 +44,12 @@ describe("live item registry", () => {
       "lab-xray-nonce-replay", "lab-xray-unknown-kid", "lab-xray-clock-skew", "lab-xray-missing-scope",
       "lab-har-redirect", "lab-har-entitled", "lab-har-push", "lab-har-script",
       "lab-vishing-drills", "m-read-a-flow", "m-first-expression", "m-event-types", "m-mcp-boundary",
-      "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
+      "m-first-oidc-app", "m-least-privilege-client", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
     ]) expect(ids.has(id), id).toBe(true);
-    expect(ids.size).toBe(20);
+    expect(ids.size).toBe(22);
   });
 
-  it("no L1 item writes to the tenant", () => {
+  it("no L1/L2 item seeds the tenant at Start", () => {
     for (const id of liveReadyItemIds()) expect(getLiveItem(id)!.seed, id).toBeUndefined();
   });
 });

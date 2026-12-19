@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: plan agreed (decisions in §6, 2026-12-18). **L0 and L1 built**: 20 of 48 missions and labs run live. See §7.
+Status: plan agreed (decisions in §6, 2026-12-18). **L0, L1 and L2 (part) built**: 22 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9). See §7.
 
 ## 1. How learning works today
 
@@ -213,3 +213,16 @@ Practice mode is unchanged: no `mode` in the request means the practice tenant, 
 When a run starts, the panel points Studio at that tenant, so the module steps count. If the learner switches away, the panel offers **Use <tenant>**.
 
 The live suite runs Explore the Directory and all six tour missions on the test tenant.
+
+## 9. What L2 shipped
+
+| Item | Live behaviour |
+|---|---|
+| m-first-oidc-app | Start records the ids of the apps already on the tenant. Checks grade only OIDC apps created after that (Authorization Code, PKCE, exact https/localhost redirect URIs, no ROPC or implicit), using the documented `GET /v1.0/applications/{applicationId}` (`manageAppAccessAdmin`, added to the manifest as `applicationGet`). |
+| m-least-privilege-client | Start records the existing API client ids. Checks grade a new client named "Reporting Reader" (read entitlements only, IP allow-list). |
+
+The engine gained two read-only hooks: `baseline` (runs at Start, stored on `session.baseline`) and `adopt` (runs after each check). Whatever the learner created is added to the session marked `learnerCreated`, and the cleanup dialog lists it ("you created this during the mission"). Cleanup still asks every time. A learner-created resource may be deleted without the `vs-learn-` prefix, because only Finish or Leftovers can delete it and both need the learner to tick it.
+
+The live write suite runs both missions end to end on the test tenant and deletes what it created.
+
+**Not yet live: the 3 Sync labs.** Decision 3 needs two live tenants, and both sides take writes (the source is seeded, and the target receives the promotion). Only one saved tenant is unlocked for writes. These labs ship once a second tenant is unlocked and can be used for testing.

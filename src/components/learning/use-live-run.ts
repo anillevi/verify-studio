@@ -8,6 +8,7 @@ export interface SeededResource {
   id: string;
   name: string;
   role?: string;
+  learnerCreated?: boolean;
 }
 
 export interface LivePreflight {
@@ -33,6 +34,7 @@ export interface LiveCheckRun {
   scenarioMatches: boolean;
   results: { id: string; label: string; passed: boolean; detail?: string }[];
   tenantLabel?: string;
+  seeded?: SeededResource[];
 }
 
 export interface FinishResult {
@@ -77,7 +79,12 @@ export function useLiveRun(itemId: string, tenantId: string | null) {
     [itemId, tenantId]
   );
 
-  const check = useCallback(() => postLive<LiveCheckRun>({ action: "check", itemId, tenantId }), [itemId, tenantId]);
+  const check = useCallback(async () => {
+    const r = await postLive<LiveCheckRun>({ action: "check", itemId, tenantId });
+    // Checks can adopt what the learner created, so Finish offers to delete it.
+    if (r.seeded) setSeeded(r.seeded);
+    return r;
+  }, [itemId, tenantId]);
 
   const finish = useCallback(
     async (remove: string[]) => {

@@ -122,3 +122,49 @@ test.describe("Existing configuration: edit and restore", () => {
     expect(lc.json.messageId).toBe("VS_LIFECYCLE_LIVE_READ_ONLY");
   });
 });
+
+test.describe("Live learning: create-and-grade missions (L2)", () => {
+  const L = (live: { api: (m: string, p: string, b?: unknown) => Promise<{ status: number; json: Record<string, unknown> }>; tenant: { id: string } }, itemId: string, body: Record<string, unknown>) =>
+    live.api("POST", "/api/learning", { mode: "live", itemId, tenantId: live.tenant.id, ...body });
+  const seededIds = async (live: Parameters<typeof L>[0], itemId: string) =>
+    (((await L(live, itemId, { action: "preflight" })).json.openSession as { seeded: { id: string }[] } | undefined)?.seeded ?? []).map((r) => r.id);
+
+  test("first OIDC app: grades only the app created after Start, Finish deletes it", async ({ live }) => {
+    const item = "m-first-oidc-app";
+    expect((await L(live, item, { action: "start" })).status).toBe(200);
+    try {
+      expect((await L(live, item, { action: "check" })).json.passed).toBe(false);
+      const created = await live.api("POST", "/api/verify/applications", { tenantId: live.tenant.id, payload: { ...appFixture, name: `${RUN_ID}-learn-app` } });
+      expect(created.status, JSON.stringify(created.json).slice(0, 300)).toBeLessThan(300);
+      const check = await L(live, item, { action: "check" });
+      expect(check.json.passed, JSON.stringify(check.json.results).slice(0, 600)).toBe(true);
+    } finally {
+      const fin = await L(live, item, { action: "finish", remove: await seededIds(live, item) });
+      expect(fin.json.ok, JSON.stringify(fin.json).slice(0, 300)).toBe(true);
+    }
+    const apps = await live.api("GET", live.q("/api/verify/applications"));
+    expect((apps.json.applications as { name?: string }[]).some((a) => a.name === `${RUN_ID}-learn-app`)).toBe(false);
+  });
+
+  test("least-privilege client: read-only and IP-pinned 'Reporting Reader', Finish deletes it", async ({ live }) => {
+    const item = "m-least-privilege-client";
+    expect((await L(live, item, { action: "start" })).status).toBe(200);
+    try {
+      const created = await live.api("POST", "/api/verify/apiclients", {
+        tenantId: live.tenant.id,
+        clientName: "Reporting Reader",
+        enabled: false,
+        entitlements: ["readUsers"],
+        ipFilterOp: "allow",
+        ipFilters: ["203.0.113.0/24"],
+        description: `${RUN_ID} live learning test; deleted at the end of the run.`,
+      });
+      expect(created.status, JSON.stringify(created.json).slice(0, 300)).toBe(201);
+      const check = await L(live, item, { action: "check" });
+      expect(check.json.passed, JSON.stringify(check.json.results).slice(0, 600)).toBe(true);
+    } finally {
+      const fin = await L(live, item, { action: "finish", remove: await seededIds(live, item) });
+      expect(fin.json.ok, JSON.stringify(fin.json).slice(0, 300)).toBe(true);
+    }
+  });
+});

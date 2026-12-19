@@ -17,6 +17,8 @@ export interface SeededResource {
   name: string;
   /** Role inside the lab, for example "marcus" or "broken-app". */
   role?: string;
+  /** Created by the learner during the run (not by Start). Cleanup may delete it without the vs-learn- prefix. */
+  learnerCreated?: boolean;
 }
 
 export interface LearningSession {

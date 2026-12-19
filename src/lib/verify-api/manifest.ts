@@ -91,6 +91,17 @@ export const VERIFY_API = {
     status: "verified",
     verifiedAt: "2026-05-21",
   },
+  applicationGet: {
+    id: "applicationGet",
+    method: "GET",
+    path: "/v1.0/applications/{applicationId}",
+    summary: "Get one application with its provider (OIDC/SAML) settings.",
+    entitlementsVerified: true,
+    entitlements: ["manageAppAccessAdmin"],
+    docUrl: `${DOCS}/getapplication`,
+    status: "verified",
+    verifiedAt: "2026-12-18",
+  },
   applicationDelete: {
     id: "applicationDelete",
     method: "DELETE",

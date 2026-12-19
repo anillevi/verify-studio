@@ -5,9 +5,11 @@
  *
  * L0: the directory mission (grades a real profile view).
  * L1: items graded on what the learner does in Studio (live-items-l1.ts).
+ * L2: the learner creates something; graded against a baseline (live-items-l2.ts).
  */
 import { registerLiveItems } from "@/lib/server/learning/live-engine";
 import { L1_LIVE_ITEMS } from "@/lib/server/learning/live-items-l1";
+import { L2_LIVE_ITEMS } from "@/lib/server/learning/live-items-l2";
 
 registerLiveItems({
   "m-explore-directory": {
@@ -26,3 +28,4 @@ registerLiveItems({
 });
 
 registerLiveItems(L1_LIVE_ITEMS);
+registerLiveItems(L2_LIVE_ITEMS);

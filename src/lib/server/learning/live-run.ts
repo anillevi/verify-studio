@@ -155,6 +155,16 @@ export async function liveStart(item: MissionOrLab, tenantId: string, typedConfi
     );
   }
   const session = startSession({ itemId: item.id, tenantId, tenantLabel: t.label });
+  if (live.baseline) {
+    try {
+      const baseline = await live.baseline(checkContext(tenantId, session));
+      updateSession(session.id, (s) => void (s.baseline = baseline));
+    } catch (e) {
+      const err = e as { status?: number; messageId?: string; messageDescription?: string };
+      endSession(session.id, []);
+      throw new LiveLearningError(err.status ?? 502, err.messageId ?? "VS_LEARN_BASELINE_FAILED", `Couldn't read the tenant to start: ${err.messageDescription ?? (e as Error).message}`);
+    }
+  }
   if (live.seed) {
     try {
       await live.seed(seedContext(tenantId, session));
@@ -185,9 +195,21 @@ export async function liveCheck(item: MissionOrLab, tenantId: string) {
     };
   }
   const results = await runLiveChecks(item, checkContext(tenantId, session));
+  const live = getLiveItem(item.id);
+  if (live?.adopt) {
+    try {
+      const found = await live.adopt(checkContext(tenantId, session));
+      updateSession(session.id, (s) => {
+        for (const r of found) if (!s.seeded.some((x) => x.kind === r.kind && x.id === r.id)) s.seeded.push({ ...r, learnerCreated: true });
+      });
+    } catch {
+      // Adopting is best effort; the learner can still delete in the Admin Console.
+    }
+  }
   const passed = results.length > 0 && results.every((r) => r.passed);
   if (passed && !session.passedAt) updateSession(session.id, (s) => void (s.passedAt = new Date().toISOString()));
-  return { itemId: item.id, scenarioId: "live", scenarioMatches: true, passed, results, tenantLabel: session.tenantLabel };
+  const seeded = getSession(session.id)?.seeded ?? session.seeded;
+  return { itemId: item.id, scenarioId: "live", scenarioMatches: true, passed, results, tenantLabel: session.tenantLabel, seeded };
 }
 
 /**

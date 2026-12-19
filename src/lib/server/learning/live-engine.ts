@@ -45,6 +45,17 @@ export interface LiveItem {
   /** Live steps, when the practice ones name practice-tenant data. */
   steps?: LearningStep[];
   seed?: (ctx: LiveSeedContext) => Promise<void>;
+  /**
+   * Runs at Start (read-only): records which resources already exist, so checks
+   * can grade what the learner creates. Stored on session.baseline.
+   */
+  baseline?: (ctx: LiveCheckContext) => Promise<Record<string, string[]>>;
+  /**
+   * Runs after each check (read-only): resources the learner created during the
+   * run that Finish should offer to delete. Returned resources are added to
+   * session.seeded (once each).
+   */
+  adopt?: (ctx: LiveCheckContext) => Promise<SeededResource[]>;
   liveChecks: Record<string, LiveCheckFn>;
 }
 

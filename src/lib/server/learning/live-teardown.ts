@@ -19,7 +19,7 @@ export function teardownKinds(): string[] {
 export async function teardownResource(tenantId: string, r: SeededResource): Promise<void> {
   const path = DELETE_PATHS[r.kind];
   if (!path) throw new Error(`No cleanup for resource kind '${r.kind}'.`);
-  if (!r.name.startsWith("vs-learn-")) throw new Error(`Refusing to delete '${r.name}': not created by a lab.`);
+  if (!r.name.startsWith("vs-learn-") && !r.learnerCreated) throw new Error(`Refusing to delete '${r.name}': not created by a lab.`);
   try {
     await verifyApiRequest(tenantId, path(r.id), { method: "DELETE" });
   } catch (e) {
