@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   CheckCircle2,
   Circle,
   ExternalLink,
   FlaskConical,
+  Globe,
   Lightbulb,
   Loader2,
   Play,
@@ -16,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useStudio } from "@/components/providers/studio-provider";
+import { LiveItemPanel } from "@/components/learning/live-item-panel";
 import type { MissionOrLab } from "@/lib/learning/content";
 import { markCompleted, markStarted, recordHint, type ItemProgress, type LearningProgress } from "@/lib/learning/progress";
 
@@ -54,7 +56,15 @@ export function PracticeItemRunner({
   itemProgress?: ItemProgress;
   update: (fn: (p: LearningProgress) => LearningProgress) => void;
 }) {
-  const { demoMode, setDemoMode } = useStudio();
+  const { demoMode, setDemoMode, tenants, activeTenantId } = useStudio();
+  const liveTenants = tenants.filter((t) => !t.isDemo);
+  const [mode, setMode] = useState<"practice" | "live">("practice");
+  const [liveTenantId, setLiveTenantId] = useState<string | null>(null);
+  const [liveTicket, setLiveTicket] = useState<string | undefined>(undefined);
+  const onTicket = useCallback((t: string | undefined) => setLiveTicket(t), []);
+  const chosenLive =
+    liveTenants.find((t) => t.id === liveTenantId) ?? liveTenants.find((t) => t.id === activeTenantId) ?? liveTenants[0] ?? null;
+  const ticket = mode === "live" ? (liveTicket ?? item.ticket) : item.ticket;
   const [busy, setBusy] = useState<"start" | "check" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<CheckRun | null>(null);
@@ -104,6 +114,11 @@ export function PracticeItemRunner({
           </Badge>
           <span className="text-muted-foreground">~{item.minutes} min</span>
           {completed ? <Badge variant="success">Completed</Badge> : null}
+          {itemProgress?.liveCompletedAt ? (
+            <Badge variant="info" data-testid="live-done-badge" title={`Passed on ${itemProgress.liveTenantLabel ?? "a live tenant"}`}>
+              <Globe className="h-3 w-3" aria-hidden /> Done on a real tenant
+            </Badge>
+          ) : null}
         </div>
         <h2 id={`title-${item.id}`} className="text-xl font-semibold tracking-tight">
           {item.title}
@@ -111,12 +126,51 @@ export function PracticeItemRunner({
         <p className="text-[14px] text-muted-foreground">{item.why}</p>
       </header>
 
-      {item.ticket ? (
+      {ticket ? (
         <blockquote className="rounded-md border-l-4 border-amber-500 bg-amber-500/10 px-4 py-3 text-[14px]">
-          {item.ticket}
+          {ticket}
         </blockquote>
       ) : null}
 
+      <fieldset className="flex flex-wrap items-center gap-3 text-[14px]" data-testid="learning-mode">
+        <legend className="sr-only">Where to run</legend>
+        <label className="flex items-center gap-1.5">
+          <input type="radio" name={`mode-${item.id}`} checked={mode === "practice"} onChange={() => setMode("practice")} data-testid="mode-practice" />
+          Practice tenant (safe, instant)
+        </label>
+        <label className={`flex items-center gap-1.5 ${liveTenants.length ? "" : "opacity-60"}`}>
+          <input
+            type="radio"
+            name={`mode-${item.id}`}
+            checked={mode === "live"}
+            onChange={() => setMode("live")}
+            disabled={liveTenants.length === 0}
+            data-testid="mode-live"
+          />
+          My tenant
+        </label>
+        {mode === "live" && liveTenants.length > 1 ? (
+          <select
+            className="rounded border border-border bg-background px-2 py-1 text-[14px]"
+            value={chosenLive?.id ?? ""}
+            onChange={(e) => setLiveTenantId(e.target.value)}
+            aria-label="Live tenant"
+            data-testid="live-tenant-select"
+          >
+            {liveTenants.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label} ({t.environment})
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {liveTenants.length === 0 ? <span className="text-xs text-muted-foreground">Add a tenant on the Tenants page to run labs on it.</span> : null}
+      </fieldset>
+
+      {mode === "live" && chosenLive ? (
+        <LiveItemPanel key={`${item.id}:${chosenLive.id}`} item={item} tenantId={chosenLive.id} update={update} onTicket={onTicket} />
+      ) : (
+      <>
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={start} disabled={busy !== null} data-testid="learning-start">
           {busy === "start" ? <Loader2 className="animate-spin" /> : started ? <RefreshCw /> : <Play />}
@@ -184,6 +238,8 @@ export function PracticeItemRunner({
           </div>
         ) : null}
       </section>
+      </>
+      )}
 
       <section aria-label="Hints">
         <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5">

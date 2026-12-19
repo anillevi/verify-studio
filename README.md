@@ -107,6 +107,7 @@ The app starts in **demo mode** on the practice tenant. Switch with the flask bu
 - **Unlocking:** click **Read-only** in the top bar, give a reason and pick a duration: 5–60 minutes (held in memory; a restart re-locks), or **Until I lock it again** (stored in `.verify-workbench/safe-mode.json`; survives restarts). Prod tenants also need their name typed. Click **Write OK** to lock again.
 - **Module gates stay on when unlocked.** Access policies, identity sources, lifecycle and privacy are simulate-only on live tenants; flows and attribute saves are practice-only; theme saves refuse files with critical findings and back up the old file; Sync needs the target's name typed; MFA resets need recorded caller verification.
 - **Local API guard:** only loopback `Host`s, same-origin browser calls, JSON bodies and (for non-browser callers) the local API token.
+- **Live learning runs:** a mission or lab run on **My tenant** shows a preflight first (the permissions it needs and what it creates). Labs that create resources need writes unlocked, name everything `vs-learn-…`, and ask what to delete when you finish. Anything kept is listed under **Leftovers** on the Learn page. On a Prod-tagged tenant, you type the tenant name on every Start.
 - **Secrets stay on the server:** client secrets, identity-source properties, consent records and tokens inside events are never sent to the browser.
 
 ## Tests
@@ -156,7 +157,7 @@ The suite starts its **own** Verify Studio on port **10101** with the call log o
 
 | Spec | Covers |
 |---|---|
-| `e2e/live/read.spec.ts` | Token and discovery; applications, API clients, attributes; users, groups, one user and their factors, helpdesk audit; posture scan; access policies; identity sources (checks no secret value leaves the server); lifecycle, privacy, events; themes, flows, attribute-function context and a pure preview; protocol capabilities and FAPI readiness; Sync snapshot |
+| `e2e/live/read.spec.ts` | A live learning run of Explore the Directory (preflight, start, grade from a real profile view, finish); token and discovery; applications, API clients, attributes; users, groups, one user and their factors, helpdesk audit; posture scan; access policies; identity sources (checks no secret value leaves the server); lifecycle, privacy, events; themes, flows, attribute-function context and a pure preview; protocol capabilities and FAPI readiness; Sync snapshot |
 | `e2e/live/write.spec.ts` | **Creates, changes and deletes its own resources**, named `vs-e2e-<timestamp>`: an OIDC app (create, read, edit redirect URIs, delete) and a disabled API client (create, change entitlements, delete). **Edits existing configuration and restores it**: appends a comment to the default theme's footer template, reads it back, and writes the original back in a `finally` block, then checks it matches. Also checks that the simulate-only modules still refuse live edits when the tenant is unlocked. |
 
 If a write test fails midway, its cleanup still runs. To check by hand, search the tenant for `vs-e2e-`. Theme files changed by the suite are also backed up in `.verify-workbench/theme-backups/`.

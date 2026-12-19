@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import {
   buildVerifyProxyResponseHeaders,
   verifyApiRequest,
@@ -84,6 +85,7 @@ export async function GET(
     );
     primaryHeaders = res.headers;
     userDetail = normalizeScimUser(res.data);
+    if (!isDemo) recordLiveEvidence(tenantId, "user-viewed", id);
   } catch (err) {
     const apiErr = err as VerifyApiErrorPayload;
     return NextResponse.json(
