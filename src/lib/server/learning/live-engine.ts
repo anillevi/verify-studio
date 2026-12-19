@@ -18,7 +18,7 @@ import type { VerifyApiId } from "@/lib/verify-api/manifest";
 export interface LiveCheckContext {
   tenantId: string;
   session: LearningSession;
-  /** GET a Verify API path on the live tenant. Throws a VerifyApiErrorPayload on failure. */
+  /** GET a Verify API path on the live tenant (SCIM paths get SCIM headers). Throws a VerifyApiErrorPayload on failure. */
   get: <T = unknown>(apiPath: string) => Promise<T>;
 }
 

@@ -25,7 +25,7 @@ import {
   type LearningSession,
   type SeededResource,
 } from "@/lib/server/learning/session";
-import { teardownResource } from "@/lib/server/learning/live-teardown";
+import { SCIM_HEADERS, isScimPath, teardownResource } from "@/lib/server/learning/live-teardown";
 import "@/lib/server/learning/live-items";
 
 export interface LivePreflight {
@@ -112,7 +112,8 @@ function checkContext(tenantId: string, session: LearningSession): LiveCheckCont
   return {
     tenantId,
     session,
-    get: async <T,>(apiPath: string) => (await verifyApiRequest<T>(tenantId, apiPath)).data,
+    get: async <T,>(apiPath: string) =>
+      (await verifyApiRequest<T>(tenantId, apiPath, isScimPath(apiPath) ? { headers: { Accept: SCIM_HEADERS.Accept } } : undefined)).data,
   };
 }
 
@@ -123,6 +124,7 @@ function seedContext(tenantId: string, session: LearningSession): LiveSeedContex
     send: async <T,>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown) => {
       const res = await verifyApiRequest<T>(tenantId, apiPath, {
         method,
+        ...(isScimPath(apiPath) ? { headers: SCIM_HEADERS } : {}),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { data: res.data, location: res.headers.get("location") ?? undefined };

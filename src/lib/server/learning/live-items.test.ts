@@ -15,6 +15,7 @@ import {
   startSession,
 } from "@/lib/server/learning/session";
 import { VERIFY_API } from "@/lib/verify-api/manifest";
+import { teardownKinds } from "@/lib/server/learning/live-teardown";
 
 const items = LEARNING_PATHS.flatMap((p) => p.items).filter(isPracticeItem);
 const byId = (id: string) => items.find((i) => i.id === id)!;
@@ -44,13 +45,25 @@ describe("live item registry", () => {
       "lab-xray-nonce-replay", "lab-xray-unknown-kid", "lab-xray-clock-skew", "lab-xray-missing-scope",
       "lab-har-redirect", "lab-har-entitled", "lab-har-push", "lab-har-script",
       "lab-vishing-drills", "m-read-a-flow", "m-first-expression", "m-event-types", "m-mcp-boundary",
-      "m-first-oidc-app", "m-least-privilege-client", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
+      "m-first-oidc-app", "m-least-privilege-client",
+      "lab-ropc-app", "lab-redirect-mismatch", "lab-wrong-nameid", "lab-fapi-payments",
+      "lab-missing-entitlement", "lab-nhi-ci-client", "lab-agent-client", "lab-scim-filters", "lab-lost-device", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
     ]) expect(ids.has(id), id).toBe(true);
-    expect(ids.size).toBe(22);
+    expect(ids.size).toBe(31);
   });
 
-  it("no L1/L2 item seeds the tenant at Start", () => {
-    for (const id of liveReadyItemIds()) expect(getLiveItem(id)!.seed, id).toBeUndefined();
+  it("only L3 labs seed, and every seeded kind has a documented teardown", () => {
+    const kinds = new Set(teardownKinds());
+    for (const id of liveReadyItemIds()) {
+      const live = getLiveItem(id)!;
+      if (live.seed) expect(id.startsWith("lab-"), id).toBe(true);
+      expect(Boolean(live.seed), `${id}: seeding items must list what they create`).toBe(live.creates.length > 0);
+    }
+    for (const k of ["application", "apiClient", "user", "group"]) expect(kinds.has(k), k).toBe(true);
+  });
+
+  it("lab-not-entitled stays practice-only (the documented entitlement update returns 405 live)", () => {
+    expect(getLiveItem("lab-not-entitled")).toBeUndefined();
   });
 });
 

@@ -10,6 +10,7 @@ import {
 } from "@/lib/server/verify-scim";
 import type { VerifyApiErrorPayload } from "@/lib/types";
 import { normalizeScimPage, parseScimFilter } from "@/lib/directory/scim-filter";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 
 export const dynamic = "force-dynamic";
@@ -155,6 +156,7 @@ export async function GET(req: Request) {
       ? (data.Resources as Record<string, unknown>[])
       : [];
     const users = list.map((u, i) => normalizeScimUser(u, i));
+    if (!isDemo && rawFilter) recordLiveEvidence(tenantId, "scim-filters", rawFilter);
     return NextResponse.json(
       {
         users,

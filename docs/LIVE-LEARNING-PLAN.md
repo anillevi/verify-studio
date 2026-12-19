@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: plan agreed (decisions in §6, 2026-12-18). **L0, L1 and L2 (part) built**: 22 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9). See §7.
+Status: plan agreed (decisions in §6, 2026-12-18). **L0–L3 built**: 31 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9), and lab-not-entitled waits on IBM's entitlement API (§10). See §7.
 
 ## 1. How learning works today
 
@@ -226,3 +226,28 @@ The engine gained two read-only hooks: `baseline` (runs at Start, stored on `ses
 The live write suite runs both missions end to end on the test tenant and deletes what it created.
 
 **Not yet live: the 3 Sync labs.** Decision 3 needs two live tenants, and both sides take writes (the source is seeded, and the target receives the promotion). Only one saved tenant is unlocked for writes. These labs ship once a second tenant is unlocked and can be used for testing.
+
+## 10. What L3 shipped
+
+Start plants a broken `vs-learn-` resource using documented calls, checks grade only that resource, and Finish asks before deleting it. Each lab was run end to end on the test tenant: plant, fail, fix through Studio's own routes, pass, delete.
+
+| Lab | Planted (documented calls) | Graded with |
+|---|---|---|
+| lab-ropc-app | OIDC app with the password grant (`POST /v1.0/applications`, built with the App Wizard's request builder) | Password grant off, or the app deleted |
+| lab-redirect-mismatch | OIDC app registered with the old domain's callback | The practice rules (exact URI; no stale, wildcard or http URIs) |
+| lab-wrong-nameid | SAML app sending a persistent NameID from `uid` | emailAddress format from the tenant's `email` attribute id; response still signed |
+| lab-fapi-payments | OIDC app copied from a legacy portal (implicit + ROPC, no PKCE, legacy `additionalConfig`) | The FAPI 2.0 checklist (`fapiChecklist`), the same one the readiness view uses |
+| lab-missing-entitlement, lab-nhi-ci-client, lab-agent-client | API clients (`POST /v1.0/apiclients`), **always created disabled** (secret discarded) | Practice rules; the NHI lab runs the real Posture Auditor rules on the one client |
+| lab-scim-filters | 5 users (`POST /v2.0/Users`, `notifyType: NONE`, reserved example domains) and 2 groups (`POST /v2.0/Groups`) | The learner's filters, recorded by the Directory route, re-run locally against **only the seeded users** |
+| lab-lost-device | 1 user with unvalidated TOTP ("Lost iPhone 15 Pro"), SMS and email OTP enrollments (`POST /v2.0/factors/*` with `userId`) | The user's factors (`GET /v2.0/factors?search=userId="…"`); the fix goes through MFA Rescue's audited, confirmed delete |
+
+**Verified live along the way:**
+- `/v2.0/Users` and `/v2.0/Groups` writes return **406 `CSIAI0211E`** without SCIM media types. `send`, `get` and teardown now set them for SCIM paths.
+- A SCIM filter needs `active eq "true"`. Studio's tutor already explains this.
+- TOTP enrollments return `attributes.accountName`. MFA Rescue now shows it as the label ("Lost iPhone 15 Pro (TOTP)"), on practice and live alike.
+- Teardown gained `user` and `group` (manifest `scimUserDelete`, `scimGroupDelete`). Enrollments go with their user.
+- Manifest additions, each with the entitlements quoted from IBM's reference: `scimUserCreate`, `scimUserDelete`, `scimGroupCreate`, `scimGroupPatch`, `scimGroupDelete`, `totpEnrollAnyUser`, `smsOtpEnrollAnyUser`, `emailOtpEnrollAnyUser`.
+
+**Practice and live differ in one way:** planted API clients stay disabled on live. "Still works" checks grade the entitlements the job needs, not `enabled`, because turning a planted over-privileged client on would only create a usable credential that nobody owns.
+
+**Not live: lab-not-entitled.** IBM documents `POST /v1.0/owner/applications/{applicationId}/entitlements` (updateentitlements, `manageAppAccessAdmin`). On the test tenant it returned **HTTP 405** for a fresh custom app, so the lab can't be graded through a fix the learner makes in Studio. It stays practice-only until this is understood.
