@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: plan agreed (decisions recorded in §6, 2026-12-18). Nothing is built yet.
+Status: plan agreed (decisions in §6, 2026-12-18). **L0 built**: the foundation plus one live item (`m-explore-directory`). See §7.
 
 ## 1. How learning works today
 
@@ -179,3 +179,20 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
 ### Still open
 
 6. **lab-passkey-stolen on live:** the learner registers a real passkey for the test user once (most realistic, needs a browser ceremony), or the lab uses a TOTP factor labelled "stolen" (fully automatic). Proposed default: the TOTP variant, unless you say otherwise. This can be decided when L6 starts.
+
+## 7. What L0 shipped
+
+| Piece | File |
+|---|---|
+| Session store: one record per live run, with seeded ids, baseline and evidence (`.verify-workbench/learning-sessions.json`, 0600, no secrets) | `src/lib/server/learning/session.ts` |
+| Live check engine: `registerLiveItems`, async checks with `ctx.get`, seeding with `ctx.send`/`track`/`name` | `src/lib/server/learning/live-engine.ts` |
+| Preflight, start (Prod typed confirm on every Start, Safe Mode for seeding), check, finish/cleanup | `src/lib/server/learning/live-run.ts` |
+| Teardown, limited to `vs-learn-` names and kinds with a documented delete: application, API client | `src/lib/server/learning/live-teardown.ts` |
+| Live items registry (L0: `m-explore-directory`, graded from a real profile view) | `src/lib/server/learning/live-items.ts` |
+| `POST /api/learning` with `mode:"live"` (preflight, start, check, finish); `GET/POST /api/learning/leftovers` | `src/app/api/learning/` |
+| Runner toggle (Practice or My tenant), live panel, cleanup dialog (asked every time), Leftovers panel, "Done on a real tenant" badge and count | `src/components/learning/` |
+| Progress: `liveCompletedAt` and `liveTenantLabel`, separate from the practice pass | `src/lib/learning/progress.ts` |
+
+Practice mode is unchanged: no `mode` in the request means the practice tenant, as before.
+
+**Adding a live item** (L1 and later): add an entry to `live-items.ts` with its `endpoints` (for the preflight entitlement check), what it `creates`, an optional `seed` that calls `track()` for each created resource *before* doing anything else that can fail, and a `liveChecks` function for each check id. Add a teardown kind to `live-teardown.ts` for any new resource type, using a manifest path.

@@ -11,6 +11,10 @@ export interface ItemProgress {
   /** Highest hint tier revealed: 0 none, 1 nudge, 2 pointer, 3 solution. */
   hintsUsed: number;
   quizScore?: number;
+  /** Passed on a real tenant (separate from the practice pass). */
+  liveCompletedAt?: string;
+  /** Label of the tenant it was passed on (display only, never an id). */
+  liveTenantLabel?: string;
 }
 
 export interface ReviewCard {
@@ -52,7 +56,15 @@ export function markStarted(p: LearningProgress, itemId: string, now = new Date(
   if (prev?.status === "completed") return p;
   return {
     ...p,
-    items: { ...p.items, [itemId]: { status: "started", startedAt: prev?.startedAt ?? now.toISOString(), hintsUsed: prev?.hintsUsed ?? 0 } },
+    items: {
+      ...p.items,
+      [itemId]: {
+        status: "started",
+        startedAt: prev?.startedAt ?? now.toISOString(),
+        hintsUsed: prev?.hintsUsed ?? 0,
+        ...(prev?.liveCompletedAt ? { liveCompletedAt: prev.liveCompletedAt, liveTenantLabel: prev.liveTenantLabel } : {}),
+      },
+    },
   };
 }
 
@@ -72,7 +84,31 @@ export function markCompleted(
         startedAt: prev?.startedAt ?? now.toISOString(),
         completedAt: now.toISOString(),
         hintsUsed: prev?.hintsUsed ?? 0,
+        ...(prev?.liveCompletedAt ? { liveCompletedAt: prev.liveCompletedAt, liveTenantLabel: prev.liveTenantLabel } : {}),
         ...extra,
+      },
+    },
+  };
+}
+
+/**
+ * Records a pass on a real tenant. It doesn't complete the item: a practice
+ * pass is what counts toward course completion, so the two stay separate.
+ */
+export function markLiveCompleted(p: LearningProgress, itemId: string, tenantLabel: string, now = new Date()): LearningProgress {
+  const prev = p.items[itemId];
+  return {
+    ...p,
+    items: {
+      ...p.items,
+      [itemId]: {
+        status: prev?.status ?? "started",
+        startedAt: prev?.startedAt ?? now.toISOString(),
+        hintsUsed: prev?.hintsUsed ?? 0,
+        ...(prev?.completedAt ? { completedAt: prev.completedAt } : {}),
+        ...(prev?.quizScore !== undefined ? { quizScore: prev.quizScore } : {}),
+        liveCompletedAt: now.toISOString(),
+        liveTenantLabel: tenantLabel,
       },
     },
   };

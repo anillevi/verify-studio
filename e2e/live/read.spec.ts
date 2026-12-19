@@ -115,3 +115,27 @@ test.describe("Modern auth & sync", () => {
   });
   test("sync snapshot (read-only capture)", async ({ live }) => okOrExplained(await live.api("GET", live.q("/api/verify/sync/snapshot"))));
 });
+
+test.describe("Learning on a live tenant", () => {
+  test("read-only mission: preflight, start, grade from a real profile view, finish", async ({ live }) => {
+    const L = (body: Record<string, unknown>) =>
+      live.api("POST", "/api/learning", { mode: "live", itemId: "m-explore-directory", tenantId: live.tenant.id, ...body });
+    const pre = await L({ action: "preflight" });
+    expect(pre.status).toBe(200);
+    expect(pre.json).toMatchObject({ liveReady: true, writes: false, creates: [] });
+    const confirm = live.tenant.environment === "Prod" ? live.tenant.label : undefined;
+    expect((await L({ action: "start", confirm })).status).toBe(200);
+    expect((await L({ action: "check" })).json.passed).toBe(false);
+    const users = await live.api("GET", live.q("/api/verify/directory/users?count=1"));
+    const first = (users.json.users as { id?: string }[] | undefined)?.[0];
+    test.skip(!first?.id, "The tenant has no users to open.");
+    expect((await live.api("GET", live.q(`/api/verify/directory/users/${encodeURIComponent(first!.id!)}`))).status).toBe(200);
+    expect((await L({ action: "check" })).json.passed).toBe(true);
+    expect((await L({ action: "finish", remove: [] })).json).toMatchObject({ ok: true, removed: [] });
+  });
+
+  test("items without a live version say so", async ({ live }) => {
+    const r = await live.api("POST", "/api/learning", { mode: "live", action: "preflight", itemId: "lab-locked-out", tenantId: live.tenant.id });
+    expect(r.json.liveReady).toBe(false);
+  });
+});

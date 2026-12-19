@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpenCheck, CheckCircle2, Circle, Download, GraduationCap, RotateCcw } from "lucide-react";
+import { BookOpenCheck, CheckCircle2, Circle, Download, Globe, GraduationCap, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { LiveLeftovers } from "@/components/learning/live-leftovers";
 import { PracticeItemRunner } from "@/components/learning/practice-item-runner";
 import { QuizRunner } from "@/components/learning/quiz-runner";
 import { useLearningProgress } from "@/components/learning/use-learning-progress";
@@ -32,6 +33,7 @@ export function LearningHub({ initialPathId }: { initialPathId?: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = path.items.find((i) => i.id === (selectedId ?? firstOpen.id)) ?? path.items[0];
   const completed = path.items.filter((i) => progress.items[i.id]?.status === "completed").length;
+  const liveDone = path.items.filter((i) => progress.items[i.id]?.liveCompletedAt).length;
   const due = useMemo(() => dueReviews(progress), [progress]);
 
   const download = () => {
@@ -103,6 +105,11 @@ export function LearningHub({ initialPathId }: { initialPathId?: string }) {
         <div className="flex justify-between text-xs text-muted-foreground">
           <span data-testid="learning-progress-label">
             {loaded ? `${completed} of ${path.items.length} complete` : "Loading progress…"}
+            {loaded && liveDone ? (
+              <span className="ml-2" data-testid="learning-live-count">
+                · {liveDone} done on a real tenant
+              </span>
+            ) : null}
           </span>
           <span>{path.audience}</span>
         </div>
@@ -117,6 +124,8 @@ export function LearningHub({ initialPathId }: { initialPathId?: string }) {
           <div className="h-full bg-primary transition-[width]" style={{ width: `${(completed / path.items.length) * 100}%` }} />
         </div>
       </div>
+
+      <LiveLeftovers />
 
       <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
         <nav aria-label="Path items" className="space-y-1">
@@ -146,6 +155,11 @@ export function LearningHub({ initialPathId }: { initialPathId?: string }) {
                   <span className="text-xs text-muted-foreground capitalize">
                     {item.kind} · {item.minutes} min
                   </span>
+                  {progress.items[item.id]?.liveCompletedAt ? (
+                    <span className="flex items-center gap-1 text-xs text-blue-700 dark:text-blue-300">
+                      <Globe className="h-3 w-3" aria-hidden /> Done on a real tenant
+                    </span>
+                  ) : null}
                 </span>
               </button>
             );
