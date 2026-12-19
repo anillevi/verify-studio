@@ -38,12 +38,12 @@
 | `/v1.0/applications`, `/v1.0/attributes`, `/v1.0/events`, `/v2.0/factors`, `/v2.0/Users`, `/v2.0/Groups`, `/v1.0/apiclients` | ✅ Area confirmed | Paging uses `pagination=` (HTML-encoded, max 1000); verify the code honours it. |
 | `/v5.0/policy/auth`, `/v2.0/policy/access`, `/v1.0/policy/access` (3 different paths!) | ❌ Wrong / inconsistent | Access policies: **`/v5.0/policyvault/accesspolicy`** (docs: *createaccesspolicy*) |
 | `/v1.0/functions` | ❌ Wrong | Attribute functions: **`/v1.0/attributefunctions`** (docs: *attributes* reference) |
-| `/v1.0/flows` vs `/v1.0/workflows` | ⚠️ Inconsistent | Confirm the Flow Designer / workflow API path and export format; pick one. |
-| `/v1.0/branding/themes/...` | ⚠️ Partially confirmed | The branding API exists (`/v1.0/branding/...`, *customization-themes*); confirm the theme CRUD + template paths. |
-| `/v1.0/endpoint/default/grants` | ⚠️ Unverified | Confirm the grants/token management API (the changelog mentions token categories: API client, application, identity source). |
+| `/v1.0/flows` vs `/v1.0/workflows` | ✅ Resolved (4.1) | Neither: Flow Designer models are **`/v1.0/config/models`** (`readFlows` / `manageFlows`). A tenant without the feature answers 403 `CSIBZ0098E`. The export format is still unconfirmed, because the test tenant has no Flow Designer. |
+| `/v1.0/branding/themes/...` | ✅ Verified (5.2, L4) | Register a theme (multipart; the id is returned only in `Location`), read a file at `/v1.0/branding/themes/{themeId}/{templatePath}`, and deregister it. All checked on the live test tenant. |
+| `/v1.0/endpoint/default/grants` | ⚠️ Unverified | Replaced by **`/v1.0/appgrants`** (doc slug `readgrants`), which hasn't been confirmed against IBM's docs or a tenant yet. |
 | `/oidc/endpoint/default/*` vs `/v1.0/endpoint/default/*` | ⚠️ Both used | Both exist historically; standardise on discovery-document URLs rather than hard-coding. |
 | "CELx" expression language | ✅ Verified (5.1) | It's CEL with IBM's extensions. The home-grown evaluator was replaced by an engine that matches 201/203 recorded live-tenant preview results. |
-| Permission names (e.g. "Read access policies", "Manage authenticators") | ⚠️ Unverified | Must be matched to the exact Admin Console API-access permission labels. |
+| Permission names (e.g. "Read access policies", "Manage authenticators") | ◑ Half verified | The API **ids** come from IBM's `createapiclient` table (151 ids), and the tenant rejects unknown ones with `CSIAB3718E`. The matching **labels** in the Admin Console are still unverified. |
 
 **Verify capabilities with no coverage today** (from the API index and changelog): Lifecycle & governance (recertification campaigns, access requests, provisioning/reconciliation), Data privacy & consent, Identity sources & sign-in options, Developer portal, Adaptive access / risk, device policy conditions, OIDC CORS domain management, MFA activity reports.
 
@@ -481,10 +481,26 @@ Read-only probes on the live tenant, each API from IBM's reference:
 ---
 
 ## 7. Open questions / to verify next
-- Exact Flow Designer API and export format; theme template paths; grants API.
-- Real attribute-function expression syntax (is it CEL-based?).
-- Exact API-access permission labels in the current Admin Console.
-- Whether a shared, team-hosted mode is wanted (that would change the auth model from "localhost + token" to full user auth).
+Last reviewed 2026-12-19. Answered questions are listed in the verification table in §2.
+
+**Needs IBM's docs or a tenant that has the feature**
+- **Flow Designer export format:** the path is known (`/v1.0/config/models`). The test tenant returns 403 `CSIBZ0098E`, so the export format and the two flow labs can't be checked live yet.
+- **Grants API:** `/v1.0/appgrants` (`readgrants`) is unconfirmed.
+- **Admin Console labels:** the exact API-access permission labels shown in the console, and the deep-link paths. `/ui/admin` links open the console home for now.
+- **Entitlement update:** `POST /v1.0/owner/applications/{id}/entitlements` returned 405, so lab-not-entitled stays practice-only.
+- **Provisioning on custom apps:** adding a provisioning policy with `PUT /v1.0/applications/{id}` returned 405. It probably needs a connector-backed app (lab-leaver-keeps-access).
+
+**Needs a second unlocked tenant**
+- The 4 Sync labs (`docs/LIVE-LEARNING-PLAN.md` §9).
+
+**Design decisions (yours)**
+- A real-passkey variant of lab-passkey-stolen, which needs a WebAuthn ceremony once in the browser.
+- Whether a shared, team-hosted mode is wanted. That would change the auth model from "localhost + token" to full user auth.
+- Whether the tenant-wide labs (lab-marketing-consent, lab-idp-public-signup) should ever run live, for example on a dedicated scratch tenant.
+
+**Answered since the first draft**
+- Attribute-function syntax: Google CEL with IBM extensions. The tenant rejects non-CEL calls such as `.replace` with `CSIBE2753E` (§5.1, plan §11).
+- Theme template paths: verified live (table above).
 
 ## 8. Sources
 - IBM Verify API documentation index: https://docs.verify.ibm.com/verify/page/api-documentation
