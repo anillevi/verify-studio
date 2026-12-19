@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { recordLiveEvidence } from "@/lib/server/learning/session";
+import { isLabOwnedResource, recordLiveEvidence } from "@/lib/server/learning/session";
+import { isTenantWritable, safeModeBlockedPayload } from "@/lib/server/safe-mode";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { normalizePolicy } from "@/lib/policy/normalize";
@@ -45,27 +46,38 @@ interface PutBody {
 }
 
 /**
- * PUT /api/verify/access-policies — practice tenant only. Live tenants are simulate-only:
- * IBM's updateaccesspolicy may create a new revision and changes sign-in for every app
- * that uses the policy, so Verify Studio leaves live edits to the admin console.
+ * PUT /api/verify/access-policies — saves a policy's rules.
+ * Practice tenant: any custom policy. Live tenants: only a `vs-learn-` policy an open
+ * live lab created (assigned to no application), with writes unlocked. Every other live
+ * policy is simulate-only: IBM's updateaccesspolicy may create a new revision and changes
+ * sign-in for every app that uses the policy, so those edits stay in the admin console.
  */
 export async function PUT(req: Request) {
   const body = (await req.json().catch(() => ({}))) as PutBody;
   const tenantId = resolveTenantId(body);
-  if (!isSandboxTenantId(tenantId)) {
-    return NextResponse.json(
-      { messageId: "VS_POLICIES_LIVE_READ_ONLY", messageDescription: "Live access policies are simulate-only here. Make the change in Security → Access policies → Edit draft, then publish." },
-      { status: 403 },
-    );
-  }
   if (!body.policyId || !Array.isArray(body.rules) || body.rules.length > 50) {
     return NextResponse.json({ messageId: "VS_POLICIES_BAD_REQUEST", messageDescription: "Send policyId and up to 50 rules." }, { status: 400 });
   }
+  const live = !isSandboxTenantId(tenantId);
+  if (live && !isLabOwnedResource(tenantId, "accessPolicy", body.policyId)) {
+    return NextResponse.json(
+      { messageId: "VS_POLICIES_LIVE_READ_ONLY", messageDescription: "Live access policies are simulate-only here, except the one a live lab created. Make the change in Security → Access policies → Edit draft, then publish." },
+      { status: 403 },
+    );
+  }
+  if (live && !isTenantWritable(tenantId)) {
+    const p = safeModeBlockedPayload();
+    return NextResponse.json({ messageId: p.messageId, messageDescription: p.messageDescription }, { status: p.status });
+  }
+  const path = `/v5.0/policyvault/accesspolicy/${encodeURIComponent(body.policyId)}`;
   try {
-    const r = await verifyApiRequest<unknown>(tenantId, `/v5.0/policyvault/accesspolicy/${encodeURIComponent(body.policyId)}`, {
+    // Verified live: a PUT with only rules is refused (CSIBI0061E, name required); send the policy back whole.
+    const cur = live ? ((await verifyApiRequest<Record<string, unknown>>(tenantId, path)).data ?? {}) : {};
+    const r = await verifyApiRequest<unknown>(tenantId, path, {
       method: "PUT",
-      body: JSON.stringify({ rules: body.rules }),
+      body: JSON.stringify(live ? { name: cur.name, description: cur.description, meta: cur.meta, rules: body.rules } : { rules: body.rules }),
     });
+    if (live) recordLiveEvidence(tenantId, "policy-saved", body.policyId);
     return NextResponse.json({ policy: normalizePolicy(r.data) });
   } catch (e) {
     const err = e as Err;

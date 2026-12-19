@@ -144,3 +144,69 @@ test.describe("Live learning: attribute and theme labs (L4)", () => {
     }
   });
 });
+
+test.describe("Live learning: tenant-wide safe variants (L5)", () => {
+  type Live = Parameters<Parameters<typeof test>[2]>[0]["live"];
+  const L = (live: Live, itemId: string, body: Record<string, unknown>) =>
+    live.api("POST", "/api/learning", { mode: "live", itemId, tenantId: live.tenant.id, ...body });
+  const seeded = async (live: Live, itemId: string) =>
+    (((await L(live, itemId, { action: "preflight" })).json.openSession as { seeded: { id: string; kind: string }[] } | undefined)?.seeded ?? []);
+  const finish = async (live: Live, itemId: string) =>
+    expect((await L(live, itemId, { action: "finish", remove: (await seeded(live, itemId)).map((r) => r.id) })).json.ok).toBe(true);
+
+  test("policy lab: a vs-learn policy no app uses; other live policies stay read-only", async ({ live }) => {
+    test.setTimeout(120_000);
+    const I = "lab-policy-order";
+    expect((await L(live, I, { action: "start" })).status).toBe(200);
+    try {
+      expect((await L(live, I, { action: "check" })).json.passed).toBe(false);
+      const pid = (await seeded(live, I)).find((r) => r.kind === "accessPolicy")!.id;
+      type Rule = { id: string; name: string; alwaysRun: boolean; firstFactor: boolean; action: string; authnMethods: string[]; conditions: { type: string; attributes: unknown[]; opCode?: string; values?: string[] }[] };
+      const policies = (await live.api("GET", live.q("/api/verify/access-policies"))).json.policies as { id: string; name: string; rules: Rule[] }[];
+      const other = policies.find((p) => !p.name.startsWith("vs-learn-"))!;
+      expect((await live.api("PUT", "/api/verify/access-policies", { tenantId: live.tenant.id, policyId: other.id, rules: [] })).status).toBe(403);
+      const by = Object.fromEntries(policies.find((p) => p.id === pid)!.rules.map((r) => [r.name, r]));
+      const rules = ["mfa_admins", "block_contractors_offsite", "allow_employees", "mfa_otherwise"].map((n) => {
+        const r = by[n];
+        return {
+          id: r.id, name: r.name, description: "", alwaysRun: r.alwaysRun, firstFactor: r.firstFactor,
+          conditions: r.conditions.map((c) => ({ type: c.type, ...(c.attributes.length ? { attributes: c.attributes } : {}), ...(c.opCode ? { opCode: c.type === "ipAddress" ? "NOMATCH" : c.opCode } : {}), ...(c.values ? { values: c.values } : {}) })),
+          result: { action: r.action, serverSideActions: [], authnMethods: r.authnMethods },
+        };
+      });
+      const put = await live.api("PUT", "/api/verify/access-policies", { tenantId: live.tenant.id, policyId: pid, rules });
+      expect(put.status).toBe(200);
+      const order = ((put.json.policy as { rules: { name: string }[] }).rules ?? []).map((r) => r.name);
+      expect(order, "saved order").toEqual(["mfa_admins", "block_contractors_offsite", "allow_employees", "mfa_otherwise"]);
+      // Verified live: right after a PUT the policy read can still return the previous revision for a few seconds.
+      let c = await L(live, I, { action: "check" });
+      for (let i = 0; i < 6 && !c.json.passed; i++) {
+        await new Promise((r) => setTimeout(r, 5_000));
+        c = await L(live, I, { action: "check" });
+      }
+      expect(c.json.passed, JSON.stringify(c.json.results).slice(0, 600)).toBe(true);
+    } finally {
+      await finish(live, I);
+    }
+  });
+
+  test("events lab: Start makes a real change; the learner finds and names it", async ({ live }) => {
+    test.setTimeout(180_000);
+    const I = "lab-who-removed-access";
+    expect((await L(live, I, { action: "start" })).status).toBe(200);
+    try {
+      const answer = () => live.api("POST", "/api/verify/events/explore", { tenantId: live.tenant.id, actor: "api-hr-sync", change: "group-removed" });
+      expect((await live.api("GET", live.q(`/api/verify/events/explore?types=${encodeURIComponent('"management"')}&hours=1`))).status).toBe(200);
+      expect((await answer()).status).toBe(200);
+      let passed = false;
+      for (let i = 0; i < 10 && !passed; i++) {
+        passed = (await L(live, I, { action: "check" })).json.passed === true;
+        if (!passed) await new Promise((r) => setTimeout(r, 10_000));
+      }
+      expect(passed, "the group-modified event arrived and the answer is graded").toBe(true);
+    } finally {
+      await finish(live, I);
+    }
+    expect((await live.api("POST", "/api/verify/events/explore", { tenantId: live.tenant.id, actor: "api-hr-sync", change: "group-removed" })).status, "no answers after the run").toBe(403);
+  });
+});

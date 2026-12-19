@@ -52,7 +52,9 @@ export function PolicySimulator() {
 
   const dirty = !!policy && JSON.stringify(draft) !== JSON.stringify(policy.rules);
   const result = useMemo(() => (policy ? simulatePolicy({ ...policy, rules: draft }, toContext(form)) : null), [policy, draft, form]);
-  const editable = sandbox && !!policy && !policy.predefined;
+  // Live: only the policy a live lab created (vs-learn-…, assigned to no app) can be saved from here.
+  const labPolicy = !sandbox && !!policy?.name.startsWith("vs-learn-");
+  const editable = (sandbox || labPolicy) && !!policy && !policy.predefined;
 
   const save = async () => {
     if (!policy) return;
@@ -60,11 +62,11 @@ export function PolicySimulator() {
     const res = await studioFetch("/api/verify/access-policies", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ demoMode: true, policyId: policy.id, rules: toApiRules(draft) }),
+      body: JSON.stringify({ ...(sandbox ? { demoMode: true } : { tenantId: activeTenant!.id }), policyId: policy.id, rules: toApiRules(draft) }),
     });
     const d = (await res.json().catch(() => ({}))) as { messageDescription?: string };
     setBusy(false);
-    setMsg(res.ok ? { ok: true, text: "Saved to the practice tenant." } : { ok: false, text: d.messageDescription ?? "Couldn't save." });
+    setMsg(res.ok ? { ok: true, text: sandbox ? "Saved to the practice tenant." : `Saved ${policy.name} on ${activeTenant!.label}.` } : { ok: false, text: d.messageDescription ?? "Couldn't save." });
     if (res.ok) await load();
   };
 
@@ -112,7 +114,8 @@ export function PolicySimulator() {
             <p className="text-xs text-muted-foreground">
               {policy.enforcementType ?? "unknown type"} · {policy.rules.length} rules
               {policy.subscriptionsNeeded.length ? ` · needs ${policy.subscriptionsNeeded.join(", ")}` : ""}
-              {!sandbox && " · live tenant: simulate only. Edit in Security → Access policies → Edit draft."}
+              {!sandbox && !labPolicy && " · live tenant: simulate only. Edit in Security → Access policies → Edit draft."}
+              {labPolicy && " · created by a live lab and assigned to no app: you can save it from here."}
             </p>
           )}
         </div>
@@ -127,6 +130,7 @@ export function PolicySimulator() {
               rules={draft}
               setRules={setDraft}
               editable={editable}
+              saveLabel={labPolicy ? "Save to the lab policy" : undefined}
               dirty={dirty}
               busy={busy}
               onSave={() => void save()}

@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: plan agreed (decisions in §6, 2026-12-18). **L0–L4 built**: 35 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9), lab-not-entitled waits on IBM's entitlement API (§10), and the two flow labs wait on Flow Designer access (§11). See §7.
+Status: plan agreed (decisions in §6, 2026-12-18). **L0–L5 built**: 37 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9), lab-not-entitled waits on IBM's entitlement API (§10), the two flow labs wait on Flow Designer access (§11), and three tenant-wide labs stay practice-only (§12). See §7.
 
 ## 1. How learning works today
 
@@ -273,3 +273,25 @@ Start plants a broken `vs-learn-` resource using documented calls, checks grade 
 - Theme registration returns 201 with the new id only in `Location`.
 
 **Not live yet: lab-flow-publish and lab-flow-redirect.** The Flow Designer API returns 403 `CSIBZ0098E` on the test tenant, so the plant, fix and publish steps can't be verified there. They stay practice-only until a tenant with Flow Designer is available.
+
+## 12. What L5 shipped (Group D)
+
+| Lab | Live variant | Graded with |
+|---|---|---|
+| lab-policy-order | Start creates a **new** policy `vs-learn-…` (`POST /v5.0/policyvault/accesspolicy`, `manageAccessPolicies`) **assigned to no application**. It holds the practice lab's buggy rules, pointing at three empty `vs-learn-` groups that Start also creates. | The practice checks, on the policy read back, with the planted group ids mapped back to the practice personas. Also checks that it was saved. |
+| lab-who-removed-access | Start makes a real change: it creates a `vs-learn-` user and a group containing it, then removes the user from the group with Studio's API client. | That the tenant has logged the group's `modified` management event, that the learner filtered to Management, and the learner's answer: an API client, removed from a group |
+
+**Safety**
+- On live, the simulator's **Save** works only for a policy that an open live lab created (`isLabOwnedResource`), and only when writes are unlocked. Every other live policy is still simulate-only (`VS_POLICIES_LIVE_READ_ONLY`, covered by a live test).
+- Teardown gained `accessPolicy` (`DELETE /v5.0/policyvault/accesspolicy/{policyId}`, 204).
+- The Events lab answer is recorded on live only while a live run of the lab is open. After Finish it is refused again (covered by a live test).
+
+**Verified live**
+- A PUT with only `rules` is refused with **`CSIBI0061E`** (the policy name must be 1–256 characters). So the live save sends the policy's name, description and meta back together with the new rules.
+- For a few seconds after a PUT, a GET can still return the previous revision. The check then says "wait a few seconds and check again".
+- The group `modified` event (`performedby_type` "api") reached `/v1.0/events` about 17 s after the change.
+
+**Still practice-only**
+- **lab-marketing-consent:** the privacy policy is one tenant-wide rule list (`/config/v1.0/privacy/policies/default`). Inserting a lab rule into it would change data-usage decisions for every app, even if the rule is placed last. This stays practice-only until IBM offers a scoped policy.
+- **lab-leaver-keeps-access:** provisioning policies need a connector-backed app. A PUT that adds provisioning to a custom app returned **405** on the test tenant, so the fix can't be graded live.
+- **lab-idp-public-signup:** turning on a social identity provider needs real OAuth credentials, and identity sources decide who can sign in at all. It stays practice-only, as the plan proposed.

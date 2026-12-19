@@ -48,9 +48,10 @@ describe("live item registry", () => {
       "m-first-oidc-app", "m-least-privilege-client",
       "lab-ropc-app", "lab-redirect-mismatch", "lab-wrong-nameid", "lab-fapi-payments",
       "lab-missing-entitlement", "lab-nhi-ci-client", "lab-agent-client", "lab-scim-filters", "lab-lost-device",
-      "lab-attrfn-claim", "lab-attrfn-missing", "lab-theme-contrast", "lab-theme-login", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
+      "lab-attrfn-claim", "lab-attrfn-missing", "lab-theme-contrast", "lab-theme-login",
+      "lab-policy-order", "lab-who-removed-access", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
     ]) expect(ids.has(id), id).toBe(true);
-    expect(ids.size).toBe(35);
+    expect(ids.size).toBe(37);
   });
 
   it("only labs seed, and every seeded kind has a documented teardown", () => {
@@ -60,7 +61,11 @@ describe("live item registry", () => {
       if (live.seed) expect(id.startsWith("lab-"), id).toBe(true);
       expect(Boolean(live.seed), `${id}: seeding items must list what they create`).toBe(live.creates.length > 0);
     }
-    for (const k of ["application", "apiClient", "user", "group", "attribute", "theme"]) expect(kinds.has(k), k).toBe(true);
+    for (const k of ["application", "apiClient", "user", "group", "attribute", "theme", "accessPolicy"]) expect(kinds.has(k), k).toBe(true);
+  });
+
+  it("Group D labs that would change tenant-wide behaviour stay practice-only", () => {
+    for (const id of ["lab-marketing-consent", "lab-leaver-keeps-access", "lab-idp-public-signup"]) expect(getLiveItem(id), id).toBeUndefined();
   });
 
   it("lab-not-entitled stays practice-only (the documented entitlement update returns 405 live)", () => {

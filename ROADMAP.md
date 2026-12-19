@@ -43,21 +43,22 @@ Status as of **2026-12-18**: all planned phases are done. Pull requests are on `
 | — | **Live learning L1**: 19 more items live, graded on what the learner does (X-Ray, HAR, drills, flows, attribute preview, events, MCP, six tour missions) | #27 | — |
 | — | **Live learning L2**: first OIDC app and least-privilege client, graded against a Start baseline, with learner-created resources offered for cleanup | #28 | — |
 | — | **Live learning L3**: 9 planted-problem labs (apps, disabled API clients, SCIM users/groups/factors), fixed through Studio's own routes | #29 | — |
-| — | **Live learning L4**: attribute-function and theme labs on planted `vs-learn-` attributes and unassigned themes; the playground saves only lab attributes on live | this PR | — |
+| — | **Live learning L4**: attribute-function and theme labs on planted `vs-learn-` attributes and unassigned themes; the playground saves only lab attributes on live | #30 | — |
+| — | **Live learning L5**: policy lab on an unassigned `vs-learn-` policy; events lab on a real change Start makes | this PR | — |
 
 Each phase was built on its own branch and checked against IBM's API reference before merging. Unverified facts are marked as such in the manifest (`src/lib/verify-api/manifest.ts`) and listed below.
 
 ## Quality gates (current)
 
 - `npm run typecheck`, `npm run lint` (including the React Compiler rules at their defaults): clean; `npm audit`: 0 vulnerabilities
-- `npm test`: 379 unit tests
+- `npm test`: 382 unit tests
 - `npm run test:e2e`: 104 Playwright tests on the practice tenant (live learning UI with mocked tenant calls), with axe accessibility checks
-- `npm run test:live`: 30 API-level tests on a real tenant (read, plus create/edit/delete and edit-and-restore when unlocked) with an HTML call report
+- `npm run test:live`: 32 API-level tests on a real tenant (read, plus create/edit/delete and edit-and-restore when unlocked) with an HTML call report
 
 ## Known limits and open items
 
 - **Not verified in IBM's docs:** the OAuth grants API (`/v1.0/appgrants`), a Safe-Mode-style unlock API on the tenant side, and `/ui/admin` deep links. These are marked unverified in the manifest.
 - **Simulate-only on live tenants by design:** access policies, identity sources, lifecycle and privacy edits. Flow saves and attribute-function saves are practice-tenant only.
 - **Token X-Ray** still creates its demo tokens in `/api/xray/start` rather than on the practice tenant.
-- **Live learning** (`docs/LIVE-LEARNING-PLAN.md`): L0–L4 are done: 35 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant, lab-not-entitled waits on IBM's entitlement API, and the flow labs wait on Flow Designer access. L5–L6 add the rest.
+- **Live learning** (`docs/LIVE-LEARNING-PLAN.md`): L0–L5 are done: 37 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant, lab-not-entitled waits on IBM's entitlement API, the flow labs wait on Flow Designer access, and three tenant-wide labs stay practice-only. L6 reworks the last two.
 - **Not started:** an AI tutor (Phase 1C), a shared team-hosted mode (would need real user authentication), OAuth for the MCP endpoint with Verify as the authorization server.

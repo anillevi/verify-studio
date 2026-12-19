@@ -13,6 +13,7 @@ const DELETE_PATHS: Record<string, (id: string) => string> = {
   user: (id) => VERIFY_API.scimUserDelete.path.replace("{id}", encodeURIComponent(id)),
   group: (id) => VERIFY_API.scimGroupDelete.path.replace("{id}", encodeURIComponent(id)),
   attribute: (id) => VERIFY_API.attributeDelete.path.replace("{attrId}", encodeURIComponent(id)),
+  accessPolicy: (id) => VERIFY_API.accessPolicyDelete.path.replace("{policyId}", encodeURIComponent(id)),
   theme: (id) => VERIFY_API.themeDelete.path.replace("{themeId}", encodeURIComponent(id)),
 };
 

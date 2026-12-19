@@ -59,7 +59,13 @@ export function EventsExplorer() {
   const lab = useResource(sandbox ? "lab" : null, (signal) =>
     studioFetch("/api/sandbox", { signal }).then(async (r) => ((await r.json().catch(() => ({}))) as { current?: { scenarioId?: string } }).current?.scenarioId)
   );
-  const labActive = sandbox && lab.data === "who-removed-access";
+  // Live: show the answer panel while a live run of the lab is open on this tenant.
+  const liveLab = useResource(sandbox ? null : `live-lab:${activeTenant?.id}`, (signal) =>
+    studioFetch(`/api/learning/live-open?tenantId=${encodeURIComponent(activeTenant!.id)}`, { signal }).then(
+      async (r) => (((await r.json().catch(() => ({}))) as { itemIds?: string[] }).itemIds ?? []).includes("lab-who-removed-access")
+    )
+  );
+  const labActive = sandbox ? lab.data === "who-removed-access" : liveLab.data === true;
 
   const toggle = (t: string) => setTypes((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
   const needle = text.trim().toLowerCase();
@@ -121,7 +127,7 @@ export function EventsExplorer() {
       </section>
 
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-      {labActive && <LabAnswer />}
+      {labActive && <LabAnswer tenantId={sandbox ? undefined : activeTenant?.id} />}
 
       {data && (
         <>

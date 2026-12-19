@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { recordLiveEvidence } from "@/lib/server/learning/session";
+import { getOpenSession, recordLiveAnswer, recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { EVENT_TYPES, parseQuotedList } from "@/lib/events/catalog";
@@ -81,16 +81,27 @@ export async function GET(req: Request) {
   }
 }
 
-/** POST /api/verify/events/explore { actor, change }: record the lab answer (practice tenant only). */
+/**
+ * POST /api/verify/events/explore { actor, change }: record the lab answer. Practice tenant:
+ * on the practice state. Live tenant: only while a live "who-removed-access" run is open,
+ * as evidence on that session.
+ */
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as Json | null;
   if (!body) return NextResponse.json({ messageId: "VS_EVENTS_BAD_REQUEST", messageDescription: "Send a JSON body." }, { status: 400 });
-  if (!isSandboxTenantId(resolveTenantId(body))) {
-    return NextResponse.json({ messageId: "VS_EVENTS_PRACTICE_ONLY", messageDescription: "Lab answers are recorded on the practice tenant only." }, { status: 403 });
+  const tenantId = resolveTenantId(body);
+  const live = !isSandboxTenantId(tenantId);
+  if (live && !getOpenSession("lab-who-removed-access", tenantId)) {
+    return NextResponse.json({ messageId: "VS_EVENTS_PRACTICE_ONLY", messageDescription: "Lab answers are recorded on the practice tenant, or during a live run of the lab." }, { status: 403 });
   }
   const okActor = ACTOR_OPTIONS.some((o) => o.id === body.actor);
   const okChange = CHANGE_OPTIONS.some((o) => o.id === body.change);
   if (!okActor || !okChange) return NextResponse.json({ messageId: "VS_EVENTS_BAD_REQUEST", messageDescription: "Pick who made the change and what changed." }, { status: 400 });
+  if (live) {
+    recordLiveAnswer(tenantId, "events-lab", "actor", String(body.actor));
+    recordLiveAnswer(tenantId, "events-lab", "change", String(body.change));
+    return NextResponse.json({ ok: true });
+  }
   getSandboxState().eventsLab.answers = { actor: String(body.actor), change: String(body.change) };
   return NextResponse.json({ ok: true });
 }

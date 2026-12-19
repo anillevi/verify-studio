@@ -18,6 +18,8 @@ export function DraftEditor(props: {
   rules: PolicyRule[];
   setRules: (r: PolicyRule[]) => void;
   editable: boolean;
+  /** Button text; defaults to the practice wording. */
+  saveLabel?: string;
   dirty: boolean;
   busy: boolean;
   onSave: () => void;
@@ -111,7 +113,7 @@ export function DraftEditor(props: {
       {editable ? (
         <div className="flex gap-2">
           <Button size="sm" onClick={props.onSave} disabled={!props.dirty || props.busy} data-testid="ps-save">
-            Save draft to the practice tenant
+            {props.saveLabel ?? "Save draft to the practice tenant"}
           </Button>
           <Button size="sm" variant="outline" onClick={props.onReset} disabled={!props.dirty || props.busy}>
             Discard changes
