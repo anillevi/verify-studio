@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveAnswerAnyTenant } from "@/lib/server/learning/session";
 import { VISHING_DRILLS, gradeDrill, publicDrill } from "@/lib/server/vishing-drills";
 import { getSandboxState } from "@/lib/server/sandbox/state";
 
@@ -15,5 +16,6 @@ export async function POST(req: Request) {
   const graded = body.id && body.decision ? gradeDrill(body.id, body.decision) : null;
   if (!graded) return NextResponse.json({ messageId: "VS_DRILL_UNKNOWN", messageDescription: "Unknown drill." }, { status: 400 });
   getSandboxState().helpdesk.drills[body.id!] = body.decision!;
+  recordLiveAnswerAnyTenant("drills", body.id!, body.decision!);
   return NextResponse.json(graded);
 }

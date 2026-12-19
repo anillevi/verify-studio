@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { EVENT_TYPES, parseQuotedList } from "@/lib/events/catalog";
@@ -57,6 +58,7 @@ export async function GET(req: Request) {
     const raw = (Array.isArray(container.events) ? container.events : []) as Json[];
     const sa = (container.search_after ?? {}) as Json;
     const events = raw.map((e, i) => explainEvent(e, i));
+    if (!isSandboxTenantId(tenantId)) recordLiveEvidence(tenantId, "events-types", types.length ? [...types].sort().join(",") : "default");
     const body: EventsExplorerPayload = {
       sandbox: isSandboxTenantId(tenantId),
       call: describeCall(qs),

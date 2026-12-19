@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidenceAnyTenant } from "@/lib/server/learning/session";
 import { inspectTokenOrSaml } from "@/lib/server/xray-inspector";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
 import { DEMO_TENANT_URL } from "@/lib/server/demo-crypto";
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
     if (caseCtx && isXRayCaseId(body.caseId)) {
       const seen = getSandboxState().xray.inspected;
       if (!seen.includes(body.caseId)) seen.push(body.caseId);
+      recordLiveEvidenceAnyTenant("xray-inspected", body.caseId);
     }
 
     return NextResponse.json({ inspection: result });

@@ -24,6 +24,7 @@ export interface LivePreflight {
   entitlementsUnknown?: string;
   checks: { id: string; label: string }[];
   ticket?: string;
+  steps: { text: string; href?: string }[];
   openSession?: { id: string; startedAt: string; seeded: SeededResource[] };
 }
 

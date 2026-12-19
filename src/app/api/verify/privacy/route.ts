@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { RULE_DECISIONS } from "@/lib/privacy/model";
@@ -15,7 +16,9 @@ export type { PrivacyPayload } from "@/lib/server/privacy-collect";
 export async function GET(req: Request) {
   const tenantId = resolveTenantIdFromSearch(new URL(req.url).searchParams);
   try {
-    return NextResponse.json(await collectPrivacy(tenantId));
+    const payload = await collectPrivacy(tenantId);
+    if (!isSandboxTenantId(tenantId)) recordLiveEvidence(tenantId, "viewed", "privacy");
+    return NextResponse.json(payload);
   } catch (e) {
     const err = e as Err;
     return NextResponse.json({ messageId: err.messageId ?? "VS_PRIVACY_ERROR", messageDescription: err.messageDescription ?? "Couldn't read data privacy settings." }, { status: err.status ?? 502 });

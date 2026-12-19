@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyAttributePreview } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantId } from "@/lib/server/sandbox/tenant";
 import { auditPreview, gateLivePreview, previewBody, recentPreviewAudit } from "@/lib/server/attrfn-preview";
@@ -51,7 +52,10 @@ export async function POST(req: Request) {
   const input = previewBody({ ...body, expression, uid: body.uid });
   try {
     const res = await verifyAttributePreview<Record<string, unknown>>(tenantId, input);
-    if (live) auditPreview({ tenantId, allowed: true, expressionLength: expression.length, calls });
+    if (live) {
+      auditPreview({ tenantId, allowed: true, expressionLength: expression.length, calls });
+      recordLiveEvidence(tenantId, "attrfn-previewed", String(Date.now()));
+    }
     return NextResponse.json({ result: res.data, endpoint: "POST /v1.0/attributequery/preview" });
   } catch (e) {
     const err = e as { status?: number; messageId?: string; messageDescription?: string };

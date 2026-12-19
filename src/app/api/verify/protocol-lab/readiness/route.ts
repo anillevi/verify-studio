@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { fetchBothDiscoveryDocs, verifyApiRequest } from "@/lib/server/verify-client";
 import { getTenantWithSecret } from "@/lib/server/tenant-store";
 import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
@@ -62,5 +63,6 @@ export async function GET(req: Request) {
   }
   apps.sort((a, b) => a.score.passed / (a.score.total || 1) - b.score.passed / (b.score.total || 1));
   const payload: ReadinessPayload = { sandbox, endpoints, features, apps, warnings };
+  if (!sandbox) recordLiveEvidence(tenantId, "viewed", "protocol-readiness");
   return NextResponse.json(payload);
 }

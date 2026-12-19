@@ -119,8 +119,20 @@ export function updateSession(id: string, fn: (s: LearningSession) => void): Lea
 
 /** Adds a value to a list of evidence on every open session of this tenant. */
 export function recordLiveEvidence(tenantId: string, area: string, value: string) {
+  addEvidence(listOpenSessions(tenantId), area, value);
+}
+
+/**
+ * Evidence that isn't tied to a tenant (built-in case files and drills): added to
+ * every open live session whose item grades this area.
+ */
+export function recordLiveEvidenceAnyTenant(area: string, value: string) {
+  addEvidence(listOpenSessions(), area, value);
+}
+
+function addEvidence(open: LearningSession[], area: string, value: string) {
   let changed = false;
-  for (const s of listOpenSessions(tenantId)) {
+  for (const s of open) {
     const list = Array.isArray(s.evidence[area]) ? (s.evidence[area] as string[]) : [];
     if (!list.includes(value)) {
       s.evidence[area] = [...list, value];
@@ -130,14 +142,33 @@ export function recordLiveEvidence(tenantId: string, area: string, value: string
   if (changed) save();
 }
 
+/** Records an answer (key → value) on every open session, any tenant (case files, drills). */
+export function recordLiveAnswerAnyTenant(area: string, key: string, value: string) {
+  recordAnswer(listOpenSessions(), area, key, value);
+}
+
 /** Records an answer (key → value) on every open session of this tenant. */
 export function recordLiveAnswer(tenantId: string, area: string, key: string, value: string) {
-  const open = listOpenSessions(tenantId);
+  recordAnswer(listOpenSessions(tenantId), area, key, value);
+}
+
+function recordAnswer(open: LearningSession[], area: string, key: string, value: string) {
   for (const s of open) {
     const map = s.evidence[area] && !Array.isArray(s.evidence[area]) ? (s.evidence[area] as Record<string, string>) : {};
     s.evidence[area] = { ...map, [key]: value };
   }
   if (open.length) save();
+}
+
+/** Evidence list for an area (empty when none). */
+export function evidenceList(s: LearningSession, area: string): string[] {
+  return Array.isArray(s.evidence[area]) ? (s.evidence[area] as string[]) : [];
+}
+
+/** Evidence answers for an area (empty when none). */
+export function evidenceAnswers(s: LearningSession, area: string): Record<string, string> {
+  const v = s.evidence[area];
+  return v && !Array.isArray(v) ? (v as Record<string, string>) : {};
 }
 
 /** Ends a session. `kept` lists the seeded resources the learner chose to keep. */

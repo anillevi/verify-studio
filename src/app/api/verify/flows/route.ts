@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { getSandboxState } from "@/lib/server/sandbox/state";
@@ -27,6 +28,8 @@ export async function GET(req: Request) {
     if (isSandboxTenantId(tenantId)) {
       const s = getSandboxState();
       if (!s.flowLint.linted.includes(flow.reference)) s.flowLint.linted.push(flow.reference);
+    } else {
+      recordLiveEvidence(tenantId, "flow-linted", flow.reference);
     }
     return NextResponse.json({ flow, call: `GET ${path}` });
   } catch (e) {

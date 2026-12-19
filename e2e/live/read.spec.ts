@@ -134,6 +134,26 @@ test.describe("Learning on a live tenant", () => {
     expect((await L({ action: "finish", remove: [] })).json).toMatchObject({ ok: true, removed: [] });
   });
 
+  test("tour missions pass after loading each module from the tenant", async ({ live }) => {
+    const tours: [string, string][] = [
+      ["m-policy-simulator", "/api/verify/access-policies"],
+      ["m-theme-anatomy", "/api/verify/themes"],
+      ["m-two-endpoints", "/api/verify/protocol-lab/readiness"],
+      ["m-signin-map", "/api/verify/identity-sources"],
+      ["m-leaver-map", "/api/verify/lifecycle"],
+      ["m-dua-trace", "/api/verify/privacy"],
+    ];
+    const confirm = live.tenant.environment === "Prod" ? live.tenant.label : undefined;
+    for (const [itemId, route] of tours) {
+      const L = (body: Record<string, unknown>) => live.api("POST", "/api/learning", { mode: "live", itemId, tenantId: live.tenant.id, ...body });
+      expect((await L({ action: "start", confirm })).status, itemId).toBe(200);
+      const read = await live.api("GET", live.q(route));
+      test.skip(read.status >= 300, `${route} returned ${read.status} on this tenant.`);
+      expect((await L({ action: "check" })).json.passed, itemId).toBe(true);
+      expect((await L({ action: "finish", remove: [] })).json.ok).toBe(true);
+    }
+  });
+
   test("items without a live version say so", async ({ live }) => {
     const r = await live.api("POST", "/api/learning", { mode: "live", action: "preflight", itemId: "lab-locked-out", tenantId: live.tenant.id });
     expect(r.json.liveReady).toBe(false);

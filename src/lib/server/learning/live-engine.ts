@@ -10,7 +10,7 @@
  * Items opt into live mode by having a `LIVE_ITEMS` entry. Items without one
  * report `liveReady: false` and stay practice-only.
  */
-import type { MissionOrLab, CheckDefinition } from "@/lib/learning/content-types";
+import type { MissionOrLab, CheckDefinition, LearningStep } from "@/lib/learning/content-types";
 import type { LearningSession, SeededResource } from "@/lib/server/learning/session";
 import type { CheckResult } from "@/lib/server/learning/checks";
 import type { VerifyApiId } from "@/lib/verify-api/manifest";
@@ -42,6 +42,8 @@ export interface LiveItem {
   checks?: CheckDefinition[];
   /** Live ticket text, when it differs. */
   ticket?: string;
+  /** Live steps, when the practice ones name practice-tenant data. */
+  steps?: LearningStep[];
   seed?: (ctx: LiveSeedContext) => Promise<void>;
   liveChecks: Record<string, LiveCheckFn>;
 }

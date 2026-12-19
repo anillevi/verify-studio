@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: plan agreed (decisions in §6, 2026-12-18). **L0 built**: the foundation plus one live item (`m-explore-directory`). See §7.
+Status: plan agreed (decisions in §6, 2026-12-18). **L0 and L1 built**: 20 of 48 missions and labs run live. See §7.
 
 ## 1. How learning works today
 
@@ -196,3 +196,20 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
 Practice mode is unchanged: no `mode` in the request means the practice tenant, as before.
 
 **Adding a live item** (L1 and later): add an entry to `live-items.ts` with its `endpoints` (for the preflight entitlement check), what it `creates`, an optional `seed` that calls `track()` for each created resource *before* doing anything else that can fail, and a `liveChecks` function for each check id. Add a teardown kind to `live-teardown.ts` for any new resource type, using a manifest path.
+
+## 8. What L1 shipped
+
+20 items are live, and none of them writes to the tenant (`src/lib/server/learning/live-items-l1.ts`):
+
+| Items | Graded from |
+|---|---|
+| 4 Token X-Ray labs, 4 HAR labs, vishing drills | The same built-in case files and answers as practice. Evidence is recorded on every open live session (`recordLiveEvidenceAnyTenant`, `recordLiveAnswerAnyTenant`) by `/api/xray/inspect`, `/api/xray/cases`, `/api/har/cases` and `/api/mfa/drills`. |
+| m-read-a-flow | Two different flows opened from the tenant (`/api/verify/flows`). Live steps don't name the practice flows. |
+| m-first-expression | A successful pure preview against a real user (`/api/verify/attribute-functions/preview`). |
+| m-event-types | An events load with no type selected, then one with Token (`/api/verify/events/explore`). |
+| m-mcp-boundary | An MCP tool call for this tenant after the run started, ok or refused (MCP audit). |
+| 6 tour missions (themes, protocol readiness, policies, sign-in map, lifecycle, privacy) | The module was loaded from this tenant (`viewed` evidence in each GET route). |
+
+When a run starts, the panel points Studio at that tenant, so the module steps count. If the learner switches away, the panel offers **Use <tenant>**.
+
+The live suite runs Explore the Directory and all six tour missions on the test tenant.

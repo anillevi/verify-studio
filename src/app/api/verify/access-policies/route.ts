@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { normalizePolicy } from "@/lib/policy/normalize";
@@ -23,6 +24,7 @@ export async function GET(req: Request) {
   try {
     const r = await verifyApiRequest<{ policies?: unknown[] }>(tenantId, "/v5.0/policyvault/accesspolicy");
     const policies = (r.data.policies ?? []).map(normalizePolicy).map((p) => ({ ...p, unreachable: unreachableRules(p) }));
+    if (!isSandboxTenantId(tenantId)) recordLiveEvidence(tenantId, "viewed", "policies");
     return NextResponse.json({ sandbox: isSandboxTenantId(tenantId), policies } satisfies PoliciesPayload);
   } catch (e) {
     const err = e as Err;

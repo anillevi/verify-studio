@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { recordToRequest } from "@/lib/server/app-edit";
@@ -15,7 +16,9 @@ export type { AccountRow, LifecyclePayload } from "@/lib/server/lifecycle-collec
 export async function GET(req: Request) {
   const tenantId = resolveTenantIdFromSearch(new URL(req.url).searchParams);
   try {
-    return NextResponse.json(await collectLifecycle(tenantId));
+    const payload = await collectLifecycle(tenantId);
+    if (!isSandboxTenantId(tenantId)) recordLiveEvidence(tenantId, "viewed", "lifecycle");
+    return NextResponse.json(payload);
   } catch (e) {
     const err = e as Err;
     return NextResponse.json({ messageId: err.messageId ?? "VS_LIFECYCLE_ERROR", messageDescription: err.messageDescription ?? "Couldn't read applications." }, { status: err.status ?? 502 });

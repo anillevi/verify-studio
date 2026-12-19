@@ -46,6 +46,7 @@ export interface LivePreflight {
   entitlementsUnknown?: string;
   checks: { id: string; label: string }[];
   ticket?: string;
+  steps: { text: string; href?: string }[];
   openSession?: { id: string; startedAt: string; seeded: SeededResource[] };
 }
 
@@ -87,6 +88,7 @@ export async function livePreflight(item: MissionOrLab, tenantId: string): Promi
     entitlements: [],
     checks: liveCheckDefinitions(item),
     ticket: live?.ticket ?? item.ticket,
+    steps: live?.steps ?? item.steps,
     openSession: open ? { id: open.id, startedAt: open.startedAt, seeded: open.seeded } : undefined,
   };
   if (!live) return { ...base, reason: "This item doesn't have a live version yet. It runs on the practice tenant." };

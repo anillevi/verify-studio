@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveAnswerAnyTenant, recordLiveEvidenceAnyTenant } from "@/lib/server/learning/session";
 import { HAR_CASES, gradeHarCase, publicHarCase } from "@/lib/server/har-cases";
 import { getSandboxState } from "@/lib/server/sandbox/state";
 
@@ -17,6 +18,7 @@ export async function GET(req: Request) {
     }
     const s = getSandboxState();
     if (!s.har.opened.includes(opened)) s.har.opened.push(opened);
+    recordLiveEvidenceAnyTenant("har-opened", opened);
     return NextResponse.json({ ok: true });
   }
   return NextResponse.json({ cases: HAR_CASES.map(publicHarCase) });
@@ -27,5 +29,6 @@ export async function POST(req: Request) {
   const graded = body.id && body.answer ? gradeHarCase(body.id, body.answer) : null;
   if (!graded) return NextResponse.json({ messageId: "VS_HAR_CASE_UNKNOWN", messageDescription: "Unknown case." }, { status: 400 });
   getSandboxState().har.diagnoses[body.id!] = body.answer!;
+  recordLiveAnswerAnyTenant("har-diagnoses", body.id!, body.answer!);
   return NextResponse.json(graded);
 }

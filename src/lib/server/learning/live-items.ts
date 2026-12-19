@@ -3,10 +3,11 @@
  * runnable on a real tenant (docs/LIVE-LEARNING-PLAN.md). Items not listed
  * here stay practice-only.
  *
- * L0 ships the directory mission as the first live item: it creates nothing
- * and grades the learner opening a real user profile in Studio.
+ * L0: the directory mission (grades a real profile view).
+ * L1: items graded on what the learner does in Studio (live-items-l1.ts).
  */
 import { registerLiveItems } from "@/lib/server/learning/live-engine";
+import { L1_LIVE_ITEMS } from "@/lib/server/learning/live-items-l1";
 
 registerLiveItems({
   "m-explore-directory": {
@@ -23,3 +24,5 @@ registerLiveItems({
     },
   },
 });
+
+registerLiveItems(L1_LIVE_ITEMS);

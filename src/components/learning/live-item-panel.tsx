@@ -26,9 +26,10 @@ export function LiveItemPanel({
   item: MissionOrLab;
   tenantId: string;
   update: (fn: (p: LearningProgress) => LearningProgress) => void;
-  onTicket: (ticket: string | undefined) => void;
+  onTicket: (live: { ticket?: string; steps?: { text: string; href?: string }[] }) => void;
 }) {
-  const { safeMode, setSafeMode } = useStudio();
+  const { safeMode, setSafeMode, demoMode, setDemoMode, activeTenantId, setActiveTenantId } = useStudio();
+  const studioOnTenant = !demoMode && activeTenantId === tenantId;
   const live = useLiveRun(item.id, tenantId);
   const { preflight, loadPreflight } = live;
   const [busy, setBusy] = useState<"preflight" | "start" | "check" | null>("preflight");
@@ -45,7 +46,7 @@ export function LiveItemPanel({
         setBusy("preflight");
         setError(null);
         loadPreflight()
-          .then((p) => onTicket(p?.ticket))
+          .then((p) => onTicket({ ticket: p?.ticket, steps: p?.steps }))
           .catch((e: Error) => setError(e.message))
           .finally(() => setBusy(null));
       }),
@@ -60,6 +61,9 @@ export function LiveItemPanel({
     try {
       await live.start(confirm || undefined);
       setConfirm("");
+      // The steps use Studio's modules, which talk to the active tenant: point them at this one.
+      if (demoMode) setDemoMode(false);
+      if (activeTenantId !== tenantId) setActiveTenantId(tenantId);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -196,6 +200,22 @@ export function LiveItemPanel({
         </Button>
         {live.running ? <Badge variant="info">Run in progress</Badge> : null}
       </div>
+
+      {live.running && !studioOnTenant ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-amber-800 dark:text-amber-300" data-testid="live-switch-tenant">
+          <AlertTriangle className="h-4 w-4" aria-hidden /> Studio is pointed at another tenant, so your steps won&apos;t count toward this run.
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setDemoMode(false);
+              setActiveTenantId(tenantId);
+            }}
+          >
+            Use {preflight.tenantLabel}
+          </Button>
+        </p>
+      ) : null}
 
       {error ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveAnswerAnyTenant } from "@/lib/server/learning/session";
 import { XRAY_CASES, buildXRayCaseToken, isXRayCaseId } from "@/lib/server/xray-cases";
 import { getSandboxState } from "@/lib/server/sandbox/state";
 
@@ -34,5 +35,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ messageId: "INVALID_ANSWER", messageDescription: "Pick one of the options." }, { status: 400 });
   }
   getSandboxState().xray.diagnoses[c.id] = body.answer!;
+  recordLiveAnswerAnyTenant("xray-diagnoses", c.id, body.answer!);
   return NextResponse.json({ correct: body.answer === c.correct, explanation: c.explanation });
 }
