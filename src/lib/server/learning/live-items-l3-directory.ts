@@ -25,7 +25,7 @@ const IBM_USER = "urn:ietf:params:scim:schemas:extension:ibm:2.0:User";
 const NOTIFY = "urn:ietf:params:scim:schemas:extension:ibm:2.0:Notification";
 const ENTERPRISE = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User";
 
-interface SeedUser {
+export interface SeedUser {
   role: string;
   given: string;
   family: string;
@@ -36,7 +36,7 @@ interface SeedUser {
 }
 
 /** Creates a user with email notifications off; tracks it at once. */
-async function plantUser(ctx: LiveSeedContext, u: SeedUser): Promise<string> {
+export async function plantUser(ctx: LiveSeedContext, u: SeedUser): Promise<string> {
   const userName = ctx.name(u.role);
   const res = await ctx.send<Json>("POST", VERIFY_API.scimUserCreate.path, {
     schemas: [CORE, IBM_USER, NOTIFY, ENTERPRISE],
@@ -131,7 +131,7 @@ function filterTask(want: (u: SeedUser) => boolean, description: string, extra?:
 
 const LOST_LABEL = "Lost iPhone 15 Pro";
 
-async function factorsOf(ctx: LiveCheckContext, userId: string): Promise<Json[]> {
+export async function factorsOf(ctx: LiveCheckContext, userId: string): Promise<Json[]> {
   const data = await ctx.get<Json>(`/v2.0/factors?search=${encodeURIComponent(`userId="${userId}"`)}`);
   return ((data.factors as Json[] | undefined) ?? []) as Json[];
 }

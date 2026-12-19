@@ -155,7 +155,7 @@ test.describe("Learning on a live tenant", () => {
   });
 
   test("items without a live version say so", async ({ live }) => {
-    const r = await live.api("POST", "/api/learning", { mode: "live", action: "preflight", itemId: "lab-locked-out", tenantId: live.tenant.id });
+    const r = await live.api("POST", "/api/learning", { mode: "live", action: "preflight", itemId: "lab-marketing-consent", tenantId: live.tenant.id });
     expect(r.json.liveReady).toBe(false);
   });
 });

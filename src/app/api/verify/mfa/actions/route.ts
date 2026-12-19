@@ -97,7 +97,8 @@ export async function POST(req: Request) {
     apiPath = `/v2.0/Users/${encodeURIComponent(userId)}`;
     requestBody = UNLOCK_PATCH;
     risk = { level: "normal", reasons: [] };
-    if (!caller.user.locked) notes.push("This account isn't locked; unlocking would change nothing.");
+    if (!caller.user.locked && caller.user.active !== false) notes.push("This account isn't locked or disabled; unlocking would change nothing.");
+    if (caller.user.active === false) notes.push("This account is disabled: the PATCH sets the documented SCIM active attribute back to true (verified on a live tenant).");
     notes.push(
       "IBM's reference lists pwdAccountLockedTime as read-only and documents no unlock call, so this PATCH is unverified. The Admin Console path is Users & groups → user → Unlock."
     );

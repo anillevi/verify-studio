@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: plan agreed (decisions in §6, 2026-12-18). **L0–L5 built**: 37 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9), lab-not-entitled waits on IBM's entitlement API (§10), the two flow labs wait on Flow Designer access (§11), and three tenant-wide labs stay practice-only (§12). See §7.
+Status: plan agreed (decisions in §6, 2026-12-18). **L0–L6 built**: 39 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9), lab-not-entitled waits on IBM's entitlement API (§10), the two flow labs wait on Flow Designer access (§11), and three tenant-wide labs stay practice-only (§12). See §7.
 
 ## 1. How learning works today
 
@@ -178,7 +178,7 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
 
 ### Still open
 
-6. **lab-passkey-stolen on live:** the learner registers a real passkey for the test user once (most realistic, needs a browser ceremony), or the lab uses a TOTP factor labelled "stolen" (fully automatic). Proposed default: the TOTP variant, unless you say otherwise. This can be decided when L6 starts.
+6. **lab-passkey-stolen on live:** the learner registers a real passkey for the test user once (most realistic, needs a browser ceremony), or the lab uses a TOTP factor labelled "stolen" (fully automatic). Proposed default: the TOTP variant, unless you say otherwise. This can be decided when L6 starts. **Built in L6 with the proposed default** (a TOTP labelled "stolen"; see §13). A real-passkey variant can follow if wanted.
 
 ## 7. What L0 shipped
 
@@ -295,3 +295,22 @@ Start plants a broken `vs-learn-` resource using documented calls, checks grade 
 - **lab-marketing-consent:** the privacy policy is one tenant-wide rule list (`/config/v1.0/privacy/policies/default`). Inserting a lab rule into it would change data-usage decisions for every app, even if the rule is placed last. This stays practice-only until IBM offers a scoped policy.
 - **lab-leaver-keeps-access:** provisioning policies need a connector-backed app. A PUT that adds provisioning to a custom app returned **405** on the test tenant, so the fix can't be graded live.
 - **lab-idp-public-signup:** turning on a social identity provider needs real OAuth credentials, and identity sources decide who can sign in at all. It stays practice-only, as the plan proposed.
+
+## 13. What L6 shipped (the reworked labs)
+
+| Lab | Live variant | Graded with |
+|---|---|---|
+| lab-locked-out | Start creates a `vs-learn-…-marcus` user, enrolls TOTP and SMS, **then disables** the account (`PATCH active:false`; decision 2). | That the account is enabled again and that he still has at least 2 factors. The fix is MFA Rescue's unlock, which sets `active` back to true. |
+| lab-passkey-stolen | Start creates a `vs-learn-…-elena` user with a TOTP enrollment labelled **"MacBook Pro (stolen)"** (open question 6, the proposed default) and a working SMS factor. | That the labelled enrollment is gone, that SMS is kept, and that MFA Rescue's helpdesk log shows the executed removal with INC-1187 and a callback (entries since Start only). |
+
+**Verified live**
+- A disabled user can't be enrolled (**`CSIBN0057E`**), so the seed enrolls first and disables last.
+- A user can hold only one TOTP enrollment (**`CSIBN0019E`**), so the working factor in the passkey lab is SMS, not a second TOTP.
+- MFA Rescue's unlock PATCH (`active: true`, remove `pwdAccountLockedTime`) re-enables a disabled user. The preview now says so for disabled accounts.
+- Enrollments are never validated, so the lab users can't sign in.
+
+**What stays practice-only (9 of 48), and why**
+- The 4 Sync labs need a second unlocked tenant (§9).
+- lab-not-entitled: the entitlement update returned 405 (§10).
+- The 2 flow labs: the Flows API returns 403 (§11).
+- lab-marketing-consent, lab-leaver-keeps-access and lab-idp-public-signup: tenant-wide or unverifiable (§12).

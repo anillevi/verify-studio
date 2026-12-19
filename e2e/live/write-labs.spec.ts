@@ -210,3 +210,41 @@ test.describe("Live learning: tenant-wide safe variants (L5)", () => {
     expect((await live.api("POST", "/api/verify/events/explore", { tenantId: live.tenant.id, actor: "api-hr-sync", change: "group-removed" })).status, "no answers after the run").toBe(403);
   });
 });
+
+test.describe("Live learning: reworked helpdesk labs (L6)", () => {
+  type Live = Parameters<Parameters<typeof test>[2]>[0]["live"];
+  const L = (live: Live, itemId: string, body: Record<string, unknown>) =>
+    live.api("POST", "/api/learning", { mode: "live", itemId, tenantId: live.tenant.id, ...body });
+  const seeded = async (live: Live, itemId: string) =>
+    (((await L(live, itemId, { action: "preflight" })).json.openSession as { seeded: { id: string; kind: string; name: string }[] } | undefined)?.seeded ?? []);
+  async function rescue(live: Live, action: string, user: { id: string; name: string }, verification: Record<string, unknown>, factorId?: string) {
+    const base = { tenantId: live.tenant.id, action, userId: user.id, ...(factorId ? { factorId } : {}), verification };
+    const pre = await live.api("POST", "/api/verify/mfa/actions", { ...base, phase: "preview" });
+    const exec = await live.api("POST", "/api/verify/mfa/actions", { ...base, phase: "execute", confirmationId: pre.json.confirmationId, typedUserName: user.name });
+    expect(exec.status, JSON.stringify(exec.json).slice(0, 300)).toBe(200);
+  }
+  async function lab(live: Live, itemId: string, fix: (u: { id: string; name: string }) => Promise<void>) {
+    expect((await L(live, itemId, { action: "start" })).status).toBe(200);
+    try {
+      expect((await L(live, itemId, { action: "check" })).json.passed).toBe(false);
+      await fix((await seeded(live, itemId)).find((r) => r.kind === "user")!);
+      const c = await L(live, itemId, { action: "check" });
+      expect(c.json.passed, JSON.stringify(c.json.results).slice(0, 600)).toBe(true);
+    } finally {
+      expect((await L(live, itemId, { action: "finish", remove: (await seeded(live, itemId)).map((r) => r.id) })).json.ok).toBe(true);
+    }
+  }
+
+  test("disabled-account variant of the lockout lab, fixed with MFA Rescue's unlock", async ({ live }) => {
+    test.setTimeout(120_000);
+    await lab(live, "lab-locked-out", (u) => rescue(live, "unlock_user", u, { method: "video", ticket: "INC-1042", deviceConfirmed: true }));
+  });
+
+  test("stolen-device lab: remove the labelled TOTP, keep SMS, audited", async ({ live }) => {
+    test.setTimeout(120_000);
+    await lab(live, "lab-passkey-stolen", async (u) => {
+      const factors = (await live.api("GET", live.q(`/api/verify/mfa/factors?userId=${encodeURIComponent(u.id)}`))).json.factors as { id: string; label: string }[];
+      await rescue(live, "delete_factor", u, { method: "callback", ticket: "INC-1187", deviceConfirmed: true }, factors.find((f) => f.label.includes("stolen"))!.id);
+    });
+  });
+});
