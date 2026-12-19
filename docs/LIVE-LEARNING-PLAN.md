@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: plan agreed (decisions in §6, 2026-12-18). **L0–L3 built**: 31 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9), and lab-not-entitled waits on IBM's entitlement API (§10). See §7.
+Status: plan agreed (decisions in §6, 2026-12-18). **L0–L4 built**: 35 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9), lab-not-entitled waits on IBM's entitlement API (§10), and the two flow labs wait on Flow Designer access (§11). See §7.
 
 ## 1. How learning works today
 
@@ -251,3 +251,25 @@ Start plants a broken `vs-learn-` resource using documented calls, checks grade 
 **Practice and live differ in one way:** planted API clients stay disabled on live. "Still works" checks grade the entitlements the job needs, not `enabled`, because turning a planted over-privileged client on would only create a usable credential that nobody owns.
 
 **Not live: lab-not-entitled.** IBM documents `POST /v1.0/owner/applications/{applicationId}/entitlements` (updateentitlements, `manageAppAccessAdmin`). On the test tenant it returned **HTTP 405** for a fresh custom app, so the lab can't be graded through a fix the learner makes in Studio. It stays practice-only until this is understood.
+
+## 11. What L4 shipped
+
+| Lab | Planted (documented calls) | Graded with |
+|---|---|---|
+| lab-attrfn-claim | A custom attribute `vs-learn-…` (`POST /v1.0/attributes`, `manageAttributes`) with a department-code function that mishandles "IAM & Zero Trust" | The **practice checks**, run on the saved function for the practice users. The learner's real users aren't read. |
+| lab-attrfn-missing | The same, with an APP_ roles function that fails for users with no groups | The practice checks: an empty list for the new hire, and everyone else unchanged |
+| lab-theme-contrast | A theme `vs-learn-…` (`POST /v1.0/branding/themes`: multipart `configuration` and a `.zip` of `templates/…`) holding the low-contrast `page_style.css` | The Theme Linter on the file read back from that theme |
+| lab-theme-login | A theme `vs-learn-…` holding the broken login page | The Theme Linter, and a check that the team's line is still there |
+
+**Safety**
+- Planted themes are **assigned to no application**, so nobody signs in with them, and the tenant's default theme is never touched. This differs from practice, where the login lab edits the default theme.
+- Theme saves still go through Theme Studio's own gate, which blocks critical and high findings and keeps a backup.
+- On a live tenant, the attribute playground's **Save** works only for an attribute an open live lab planted (`isLabOwnedResource`). The expression must also pass the same read-only gate as Run on tenant, and writes must be unlocked. Every other live attribute is still refused (`VS_ATTRFN_LIVE_SAVE_DISABLED`).
+- Teardown gained `attribute` (`DELETE /v1.0/attributes/{attrId}`) and `theme` (`DELETE /v1.0/branding/themes/{themeId}`).
+
+**Verified live**
+- The tenant rejects the practice lab's `.replace(" ", "_")` when the attribute is created: **`CSIBE2753E`** "undeclared reference to 'replace'". So on live the planted function uses `matchAndReplaceAll(" ", "_")`, which the tenant accepts but which computes `IAM_&_ZERO_TRUST`.
+- The roles function without `has(user.groups)` fails on the tenant's preview with **`CSIBE2754E`** "no such key: groups", which matches the practice engine.
+- Theme registration returns 201 with the new id only in `Location`.
+
+**Not live yet: lab-flow-publish and lab-flow-redirect.** The Flow Designer API returns 403 `CSIBZ0098E` on the test tenant, so the plant, fix and publish steps can't be verified there. They stay practice-only until a tenant with Flow Designer is available.

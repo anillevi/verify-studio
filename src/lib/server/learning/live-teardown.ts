@@ -12,6 +12,8 @@ const DELETE_PATHS: Record<string, (id: string) => string> = {
   apiClient: (id) => VERIFY_API.apiClientDelete.path.replace("{clientId}", encodeURIComponent(id)),
   user: (id) => VERIFY_API.scimUserDelete.path.replace("{id}", encodeURIComponent(id)),
   group: (id) => VERIFY_API.scimGroupDelete.path.replace("{id}", encodeURIComponent(id)),
+  attribute: (id) => VERIFY_API.attributeDelete.path.replace("{attrId}", encodeURIComponent(id)),
+  theme: (id) => VERIFY_API.themeDelete.path.replace("{themeId}", encodeURIComponent(id)),
 };
 
 /** Verified live: /v2.0/Users and /v2.0/Groups answer 406 CSIAI0211E without SCIM media types. */

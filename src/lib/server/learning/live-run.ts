@@ -15,7 +15,7 @@ import { getSafeModeStatus } from "@/lib/server/safe-mode";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { VERIFY_API } from "@/lib/verify-api/manifest";
 import { permissionGaps } from "@/lib/verify-api/entitlements";
-import { getLiveItem, liveCheckDefinitions, runLiveChecks, type LiveCheckContext, type LiveSeedContext } from "@/lib/server/learning/live-engine";
+import { getLiveItem, liveCheckDefinitions, runLiveChecks, type LiveCheckContext, type LiveSeedContext, type RawBody } from "@/lib/server/learning/live-engine";
 import {
   endSession,
   getOpenSession,
@@ -121,12 +121,18 @@ function seedContext(tenantId: string, session: LearningSession): LiveSeedContex
   const stamp = session.startedAt.replace(/\D/g, "").slice(2, 14);
   return {
     ...checkContext(tenantId, session),
-    send: async <T,>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown) => {
-      const res = await verifyApiRequest<T>(tenantId, apiPath, {
-        method,
-        ...(isScimPath(apiPath) ? { headers: SCIM_HEADERS } : {}),
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
+    send: async <T,>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown, raw?: RawBody) => {
+      const res = await verifyApiRequest<T>(
+        tenantId,
+        apiPath,
+        raw
+          ? { method, body: Buffer.from(raw.body), headers: { "Content-Type": raw.contentType } }
+          : {
+              method,
+              ...(isScimPath(apiPath) ? { headers: SCIM_HEADERS } : {}),
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            }
+      );
       return { data: res.data, location: res.headers.get("location") ?? undefined };
     },
     track: (r) => {

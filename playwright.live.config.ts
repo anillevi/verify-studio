@@ -22,7 +22,7 @@ export default defineConfig({
   use: { baseURL: base },
   projects: [
     { name: "live-read", testMatch: /read\.spec\.ts/ },
-    { name: "live-write", testMatch: /write\.spec\.ts/, dependencies: ["live-read"] },
+    { name: "live-write", testMatch: /write(-labs)?\.spec\.ts/, dependencies: ["live-read"] },
   ],
   webServer: {
     command: `VERIFY_STUDIO_CALL_LOG=1 VS_NEXT_DIST_DIR=.next-live npx next dev --turbopack -H 127.0.0.1 -p ${port}`,

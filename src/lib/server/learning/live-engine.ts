@@ -15,6 +15,12 @@ import type { LearningSession, SeededResource } from "@/lib/server/learning/sess
 import type { CheckResult } from "@/lib/server/learning/checks";
 import type { VerifyApiId } from "@/lib/verify-api/manifest";
 
+/** A pre-encoded body (multipart uploads) sent as-is with its content type. */
+export interface RawBody {
+  body: Uint8Array;
+  contentType: string;
+}
+
 export interface LiveCheckContext {
   tenantId: string;
   session: LearningSession;
@@ -26,7 +32,7 @@ export type LiveCheckFn = (ctx: LiveCheckContext) => Promise<{ passed: boolean; 
 
 export interface LiveSeedContext extends LiveCheckContext {
   /** Write call on the live tenant (Safe Mode applies). Returns the parsed body and Location header. */
-  send: <T = unknown>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown) => Promise<{ data: T; location?: string }>;
+  send: <T = unknown>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown, raw?: RawBody) => Promise<{ data: T; location?: string }>;
   /** Records a created resource on the session before anything else can fail. */
   track: (r: SeededResource) => void;
   /** Unique, recognisable name: vs-learn-<item>-<stamp>[-suffix]. */

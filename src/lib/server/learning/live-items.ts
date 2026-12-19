@@ -14,6 +14,7 @@ import { L2_LIVE_ITEMS } from "@/lib/server/learning/live-items-l2";
 import { L3_APP_ITEMS } from "@/lib/server/learning/live-items-l3-apps";
 import { L3_CLIENT_ITEMS } from "@/lib/server/learning/live-items-l3-clients";
 import { L3_DIRECTORY_ITEMS } from "@/lib/server/learning/live-items-l3-directory";
+import { L4_LIVE_ITEMS } from "@/lib/server/learning/live-items-l4";
 
 registerLiveItems({
   "m-explore-directory": {
@@ -36,3 +37,4 @@ registerLiveItems(L2_LIVE_ITEMS);
 registerLiveItems(L3_APP_ITEMS);
 registerLiveItems(L3_CLIENT_ITEMS);
 registerLiveItems(L3_DIRECTORY_ITEMS);
+registerLiveItems(L4_LIVE_ITEMS);

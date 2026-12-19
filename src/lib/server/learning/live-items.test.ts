@@ -47,19 +47,20 @@ describe("live item registry", () => {
       "lab-vishing-drills", "m-read-a-flow", "m-first-expression", "m-event-types", "m-mcp-boundary",
       "m-first-oidc-app", "m-least-privilege-client",
       "lab-ropc-app", "lab-redirect-mismatch", "lab-wrong-nameid", "lab-fapi-payments",
-      "lab-missing-entitlement", "lab-nhi-ci-client", "lab-agent-client", "lab-scim-filters", "lab-lost-device", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
+      "lab-missing-entitlement", "lab-nhi-ci-client", "lab-agent-client", "lab-scim-filters", "lab-lost-device",
+      "lab-attrfn-claim", "lab-attrfn-missing", "lab-theme-contrast", "lab-theme-login", "m-theme-anatomy", "m-two-endpoints", "m-policy-simulator", "m-signin-map", "m-leaver-map", "m-dua-trace",
     ]) expect(ids.has(id), id).toBe(true);
-    expect(ids.size).toBe(31);
+    expect(ids.size).toBe(35);
   });
 
-  it("only L3 labs seed, and every seeded kind has a documented teardown", () => {
+  it("only labs seed, and every seeded kind has a documented teardown", () => {
     const kinds = new Set(teardownKinds());
     for (const id of liveReadyItemIds()) {
       const live = getLiveItem(id)!;
       if (live.seed) expect(id.startsWith("lab-"), id).toBe(true);
       expect(Boolean(live.seed), `${id}: seeding items must list what they create`).toBe(live.creates.length > 0);
     }
-    for (const k of ["application", "apiClient", "user", "group"]) expect(kinds.has(k), k).toBe(true);
+    for (const k of ["application", "apiClient", "user", "group", "attribute", "theme"]) expect(kinds.has(k), k).toBe(true);
   });
 
   it("lab-not-entitled stays practice-only (the documented entitlement update returns 405 live)", () => {
