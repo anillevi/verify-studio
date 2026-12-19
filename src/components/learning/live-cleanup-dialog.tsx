@@ -112,7 +112,10 @@ function CleanupBody({
                 />
                 <span>
                   <span className="font-mono text-[13px]">{r.name}</span>
-                  <span className="block text-xs text-muted-foreground">{KIND_LABELS[r.kind] ?? r.kind}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {KIND_LABELS[r.kind] ?? r.kind}
+                    {r.learnerCreated ? " · you created this during the mission" : ""}
+                  </span>
                 </span>
               </label>
             </li>

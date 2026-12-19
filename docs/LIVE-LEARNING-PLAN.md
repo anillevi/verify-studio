@@ -4,7 +4,7 @@ Goal: every learning path can also run against a **real tenant** the learner
 connects, so they practise on real IBM Verify instead of a simulation. The
 practice tenant (Demo) stays exactly as it is and remains the default.
 
-Status: plan agreed (decisions in §6, 2026-12-18). **L0 built**: the foundation plus one live item (`m-explore-directory`). See §7.
+Status: plan agreed (decisions in §6, 2026-12-18). **L0–L6 built**: 39 of 48 missions and labs run live. The Sync labs wait for a second unlocked tenant (§9), lab-not-entitled waits on IBM's entitlement API (§10), the two flow labs wait on Flow Designer access (§11), and three tenant-wide labs stay practice-only (§12). See §7.
 
 ## 1. How learning works today
 
@@ -178,7 +178,7 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
 
 ### Still open
 
-6. **lab-passkey-stolen on live:** the learner registers a real passkey for the test user once (most realistic, needs a browser ceremony), or the lab uses a TOTP factor labelled "stolen" (fully automatic). Proposed default: the TOTP variant, unless you say otherwise. This can be decided when L6 starts.
+6. **lab-passkey-stolen on live:** the learner registers a real passkey for the test user once (most realistic, needs a browser ceremony), or the lab uses a TOTP factor labelled "stolen" (fully automatic). Proposed default: the TOTP variant, unless you say otherwise. This can be decided when L6 starts. **Built in L6 with the proposed default** (a TOTP labelled "stolen"; see §13). A real-passkey variant can follow if wanted.
 
 ## 7. What L0 shipped
 
@@ -196,3 +196,121 @@ The seven routes in §1 stay read-only for real resources. Each one gains a narr
 Practice mode is unchanged: no `mode` in the request means the practice tenant, as before.
 
 **Adding a live item** (L1 and later): add an entry to `live-items.ts` with its `endpoints` (for the preflight entitlement check), what it `creates`, an optional `seed` that calls `track()` for each created resource *before* doing anything else that can fail, and a `liveChecks` function for each check id. Add a teardown kind to `live-teardown.ts` for any new resource type, using a manifest path.
+
+## 8. What L1 shipped
+
+20 items are live, and none of them writes to the tenant (`src/lib/server/learning/live-items-l1.ts`):
+
+| Items | Graded from |
+|---|---|
+| 4 Token X-Ray labs, 4 HAR labs, vishing drills | The same built-in case files and answers as practice. Evidence is recorded on every open live session (`recordLiveEvidenceAnyTenant`, `recordLiveAnswerAnyTenant`) by `/api/xray/inspect`, `/api/xray/cases`, `/api/har/cases` and `/api/mfa/drills`. |
+| m-read-a-flow | Two different flows opened from the tenant (`/api/verify/flows`). Live steps don't name the practice flows. |
+| m-first-expression | A successful pure preview against a real user (`/api/verify/attribute-functions/preview`). |
+| m-event-types | An events load with no type selected, then one with Token (`/api/verify/events/explore`). |
+| m-mcp-boundary | An MCP tool call for this tenant after the run started, ok or refused (MCP audit). |
+| 6 tour missions (themes, protocol readiness, policies, sign-in map, lifecycle, privacy) | The module was loaded from this tenant (`viewed` evidence in each GET route). |
+
+When a run starts, the panel points Studio at that tenant, so the module steps count. If the learner switches away, the panel offers **Use <tenant>**.
+
+The live suite runs Explore the Directory and all six tour missions on the test tenant.
+
+## 9. What L2 shipped
+
+| Item | Live behaviour |
+|---|---|
+| m-first-oidc-app | Start records the ids of the apps already on the tenant. Checks grade only OIDC apps created after that (Authorization Code, PKCE, exact https/localhost redirect URIs, no ROPC or implicit), using the documented `GET /v1.0/applications/{applicationId}` (`manageAppAccessAdmin`, added to the manifest as `applicationGet`). |
+| m-least-privilege-client | Start records the existing API client ids. Checks grade a new client named "Reporting Reader" (read entitlements only, IP allow-list). |
+
+The engine gained two read-only hooks: `baseline` (runs at Start, stored on `session.baseline`) and `adopt` (runs after each check). Whatever the learner created is added to the session marked `learnerCreated`, and the cleanup dialog lists it ("you created this during the mission"). Cleanup still asks every time. A learner-created resource may be deleted without the `vs-learn-` prefix, because only Finish or Leftovers can delete it and both need the learner to tick it.
+
+The live write suite runs both missions end to end on the test tenant and deletes what it created.
+
+**Not yet live: the 3 Sync labs.** Decision 3 needs two live tenants, and both sides take writes (the source is seeded, and the target receives the promotion). Only one saved tenant is unlocked for writes. These labs ship once a second tenant is unlocked and can be used for testing.
+
+## 10. What L3 shipped
+
+Start plants a broken `vs-learn-` resource using documented calls, checks grade only that resource, and Finish asks before deleting it. Each lab was run end to end on the test tenant: plant, fail, fix through Studio's own routes, pass, delete.
+
+| Lab | Planted (documented calls) | Graded with |
+|---|---|---|
+| lab-ropc-app | OIDC app with the password grant (`POST /v1.0/applications`, built with the App Wizard's request builder) | Password grant off, or the app deleted |
+| lab-redirect-mismatch | OIDC app registered with the old domain's callback | The practice rules (exact URI; no stale, wildcard or http URIs) |
+| lab-wrong-nameid | SAML app sending a persistent NameID from `uid` | emailAddress format from the tenant's `email` attribute id; response still signed |
+| lab-fapi-payments | OIDC app copied from a legacy portal (implicit + ROPC, no PKCE, legacy `additionalConfig`) | The FAPI 2.0 checklist (`fapiChecklist`), the same one the readiness view uses |
+| lab-missing-entitlement, lab-nhi-ci-client, lab-agent-client | API clients (`POST /v1.0/apiclients`), **always created disabled** (secret discarded) | Practice rules; the NHI lab runs the real Posture Auditor rules on the one client |
+| lab-scim-filters | 5 users (`POST /v2.0/Users`, `notifyType: NONE`, reserved example domains) and 2 groups (`POST /v2.0/Groups`) | The learner's filters, recorded by the Directory route, re-run locally against **only the seeded users** |
+| lab-lost-device | 1 user with unvalidated TOTP ("Lost iPhone 15 Pro"), SMS and email OTP enrollments (`POST /v2.0/factors/*` with `userId`) | The user's factors (`GET /v2.0/factors?search=userId="…"`); the fix goes through MFA Rescue's audited, confirmed delete |
+
+**Verified live along the way:**
+- `/v2.0/Users` and `/v2.0/Groups` writes return **406 `CSIAI0211E`** without SCIM media types. `send`, `get` and teardown now set them for SCIM paths.
+- A SCIM filter needs `active eq "true"`. Studio's tutor already explains this.
+- TOTP enrollments return `attributes.accountName`. MFA Rescue now shows it as the label ("Lost iPhone 15 Pro (TOTP)"), on practice and live alike.
+- Teardown gained `user` and `group` (manifest `scimUserDelete`, `scimGroupDelete`). Enrollments go with their user.
+- Manifest additions, each with the entitlements quoted from IBM's reference: `scimUserCreate`, `scimUserDelete`, `scimGroupCreate`, `scimGroupPatch`, `scimGroupDelete`, `totpEnrollAnyUser`, `smsOtpEnrollAnyUser`, `emailOtpEnrollAnyUser`.
+
+**Practice and live differ in one way:** planted API clients stay disabled on live. "Still works" checks grade the entitlements the job needs, not `enabled`, because turning a planted over-privileged client on would only create a usable credential that nobody owns.
+
+**Not live: lab-not-entitled.** IBM documents `POST /v1.0/owner/applications/{applicationId}/entitlements` (updateentitlements, `manageAppAccessAdmin`). On the test tenant it returned **HTTP 405** for a fresh custom app, so the lab can't be graded through a fix the learner makes in Studio. It stays practice-only until this is understood.
+
+## 11. What L4 shipped
+
+| Lab | Planted (documented calls) | Graded with |
+|---|---|---|
+| lab-attrfn-claim | A custom attribute `vs-learn-…` (`POST /v1.0/attributes`, `manageAttributes`) with a department-code function that mishandles "IAM & Zero Trust" | The **practice checks**, run on the saved function for the practice users. The learner's real users aren't read. |
+| lab-attrfn-missing | The same, with an APP_ roles function that fails for users with no groups | The practice checks: an empty list for the new hire, and everyone else unchanged |
+| lab-theme-contrast | A theme `vs-learn-…` (`POST /v1.0/branding/themes`: multipart `configuration` and a `.zip` of `templates/…`) holding the low-contrast `page_style.css` | The Theme Linter on the file read back from that theme |
+| lab-theme-login | A theme `vs-learn-…` holding the broken login page | The Theme Linter, and a check that the team's line is still there |
+
+**Safety**
+- Planted themes are **assigned to no application**, so nobody signs in with them, and the tenant's default theme is never touched. This differs from practice, where the login lab edits the default theme.
+- Theme saves still go through Theme Studio's own gate, which blocks critical and high findings and keeps a backup.
+- On a live tenant, the attribute playground's **Save** works only for an attribute an open live lab planted (`isLabOwnedResource`). The expression must also pass the same read-only gate as Run on tenant, and writes must be unlocked. Every other live attribute is still refused (`VS_ATTRFN_LIVE_SAVE_DISABLED`).
+- Teardown gained `attribute` (`DELETE /v1.0/attributes/{attrId}`) and `theme` (`DELETE /v1.0/branding/themes/{themeId}`).
+
+**Verified live**
+- The tenant rejects the practice lab's `.replace(" ", "_")` when the attribute is created: **`CSIBE2753E`** "undeclared reference to 'replace'". So on live the planted function uses `matchAndReplaceAll(" ", "_")`, which the tenant accepts but which computes `IAM_&_ZERO_TRUST`.
+- The roles function without `has(user.groups)` fails on the tenant's preview with **`CSIBE2754E`** "no such key: groups", which matches the practice engine.
+- Theme registration returns 201 with the new id only in `Location`.
+
+**Not live yet: lab-flow-publish and lab-flow-redirect.** The Flow Designer API returns 403 `CSIBZ0098E` on the test tenant, so the plant, fix and publish steps can't be verified there. They stay practice-only until a tenant with Flow Designer is available.
+
+## 12. What L5 shipped (Group D)
+
+| Lab | Live variant | Graded with |
+|---|---|---|
+| lab-policy-order | Start creates a **new** policy `vs-learn-…` (`POST /v5.0/policyvault/accesspolicy`, `manageAccessPolicies`) **assigned to no application**. It holds the practice lab's buggy rules, pointing at three empty `vs-learn-` groups that Start also creates. | The practice checks, on the policy read back, with the planted group ids mapped back to the practice personas. Also checks that it was saved. |
+| lab-who-removed-access | Start makes a real change: it creates a `vs-learn-` user and a group containing it, then removes the user from the group with Studio's API client. | That the tenant has logged the group's `modified` management event, that the learner filtered to Management, and the learner's answer: an API client, removed from a group |
+
+**Safety**
+- On live, the simulator's **Save** works only for a policy that an open live lab created (`isLabOwnedResource`), and only when writes are unlocked. Every other live policy is still simulate-only (`VS_POLICIES_LIVE_READ_ONLY`, covered by a live test).
+- Teardown gained `accessPolicy` (`DELETE /v5.0/policyvault/accesspolicy/{policyId}`, 204).
+- The Events lab answer is recorded on live only while a live run of the lab is open. After Finish it is refused again (covered by a live test).
+
+**Verified live**
+- A PUT with only `rules` is refused with **`CSIBI0061E`** (the policy name must be 1–256 characters). So the live save sends the policy's name, description and meta back together with the new rules.
+- For a few seconds after a PUT, a GET can still return the previous revision. The check then says "wait a few seconds and check again".
+- The group `modified` event (`performedby_type` "api") reached `/v1.0/events` about 17 s after the change.
+
+**Still practice-only**
+- **lab-marketing-consent:** the privacy policy is one tenant-wide rule list (`/config/v1.0/privacy/policies/default`). Inserting a lab rule into it would change data-usage decisions for every app, even if the rule is placed last. This stays practice-only until IBM offers a scoped policy.
+- **lab-leaver-keeps-access:** provisioning policies need a connector-backed app. A PUT that adds provisioning to a custom app returned **405** on the test tenant, so the fix can't be graded live.
+- **lab-idp-public-signup:** turning on a social identity provider needs real OAuth credentials, and identity sources decide who can sign in at all. It stays practice-only, as the plan proposed.
+
+## 13. What L6 shipped (the reworked labs)
+
+| Lab | Live variant | Graded with |
+|---|---|---|
+| lab-locked-out | Start creates a `vs-learn-…-marcus` user, enrolls TOTP and SMS, **then disables** the account (`PATCH active:false`; decision 2). | That the account is enabled again and that he still has at least 2 factors. The fix is MFA Rescue's unlock, which sets `active` back to true. |
+| lab-passkey-stolen | Start creates a `vs-learn-…-elena` user with a TOTP enrollment labelled **"MacBook Pro (stolen)"** (open question 6, the proposed default) and a working SMS factor. | That the labelled enrollment is gone, that SMS is kept, and that MFA Rescue's helpdesk log shows the executed removal with INC-1187 and a callback (entries since Start only). |
+
+**Verified live**
+- A disabled user can't be enrolled (**`CSIBN0057E`**), so the seed enrolls first and disables last.
+- A user can hold only one TOTP enrollment (**`CSIBN0019E`**), so the working factor in the passkey lab is SMS, not a second TOTP.
+- MFA Rescue's unlock PATCH (`active: true`, remove `pwdAccountLockedTime`) re-enables a disabled user. The preview now says so for disabled accounts.
+- Enrollments are never validated, so the lab users can't sign in.
+
+**What stays practice-only (9 of 48), and why**
+- The 4 Sync labs need a second unlocked tenant (§9).
+- lab-not-entitled: the entitlement update returned 405 (§10).
+- The 2 flow labs: the Flows API returns 403 (§11).
+- lab-marketing-consent, lab-leaver-keeps-access and lab-idp-public-signup: tenant-wide or unverifiable (§12).

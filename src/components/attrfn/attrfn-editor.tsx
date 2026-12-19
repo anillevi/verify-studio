@@ -72,7 +72,7 @@ export function AttrFnEditor() {
         <Button size="sm" onClick={() => void s.runOnTenant()} disabled={s.busy === "preview" || (!s.sandbox && !s.gate.ok)} data-testid="af-run-tenant">
           {s.busy === "preview" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Run on {s.tenantLabel}
         </Button>
-        {s.sandbox && s.attrId ? (
+        {s.attrId && (s.sandbox || s.attributes.find((x) => x.id === s.attrId)?.name.startsWith("vs-learn-")) ? (
           <Button size="sm" variant="outline" onClick={() => void s.saveToAttribute()} disabled={s.busy === "save"} data-testid="af-save">
             <Save className="h-4 w-4" /> Save to attribute
           </Button>

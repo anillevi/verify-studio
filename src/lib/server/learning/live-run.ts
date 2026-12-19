@@ -15,7 +15,7 @@ import { getSafeModeStatus } from "@/lib/server/safe-mode";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { VERIFY_API } from "@/lib/verify-api/manifest";
 import { permissionGaps } from "@/lib/verify-api/entitlements";
-import { getLiveItem, liveCheckDefinitions, runLiveChecks, type LiveCheckContext, type LiveSeedContext } from "@/lib/server/learning/live-engine";
+import { getLiveItem, liveCheckDefinitions, runLiveChecks, type LiveCheckContext, type LiveSeedContext, type RawBody } from "@/lib/server/learning/live-engine";
 import {
   endSession,
   getOpenSession,
@@ -25,7 +25,7 @@ import {
   type LearningSession,
   type SeededResource,
 } from "@/lib/server/learning/session";
-import { teardownResource } from "@/lib/server/learning/live-teardown";
+import { SCIM_HEADERS, isScimPath, teardownResource } from "@/lib/server/learning/live-teardown";
 import "@/lib/server/learning/live-items";
 
 export interface LivePreflight {
@@ -46,6 +46,7 @@ export interface LivePreflight {
   entitlementsUnknown?: string;
   checks: { id: string; label: string }[];
   ticket?: string;
+  steps: { text: string; href?: string }[];
   openSession?: { id: string; startedAt: string; seeded: SeededResource[] };
 }
 
@@ -87,6 +88,7 @@ export async function livePreflight(item: MissionOrLab, tenantId: string): Promi
     entitlements: [],
     checks: liveCheckDefinitions(item),
     ticket: live?.ticket ?? item.ticket,
+    steps: live?.steps ?? item.steps,
     openSession: open ? { id: open.id, startedAt: open.startedAt, seeded: open.seeded } : undefined,
   };
   if (!live) return { ...base, reason: "This item doesn't have a live version yet. It runs on the practice tenant." };
@@ -110,7 +112,8 @@ function checkContext(tenantId: string, session: LearningSession): LiveCheckCont
   return {
     tenantId,
     session,
-    get: async <T,>(apiPath: string) => (await verifyApiRequest<T>(tenantId, apiPath)).data,
+    get: async <T,>(apiPath: string) =>
+      (await verifyApiRequest<T>(tenantId, apiPath, isScimPath(apiPath) ? { headers: { Accept: SCIM_HEADERS.Accept } } : undefined)).data,
   };
 }
 
@@ -118,11 +121,18 @@ function seedContext(tenantId: string, session: LearningSession): LiveSeedContex
   const stamp = session.startedAt.replace(/\D/g, "").slice(2, 14);
   return {
     ...checkContext(tenantId, session),
-    send: async <T,>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown) => {
-      const res = await verifyApiRequest<T>(tenantId, apiPath, {
-        method,
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
+    send: async <T,>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown, raw?: RawBody) => {
+      const res = await verifyApiRequest<T>(
+        tenantId,
+        apiPath,
+        raw
+          ? { method, body: Buffer.from(raw.body), headers: { "Content-Type": raw.contentType } }
+          : {
+              method,
+              ...(isScimPath(apiPath) ? { headers: SCIM_HEADERS } : {}),
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            }
+      );
       return { data: res.data, location: res.headers.get("location") ?? undefined };
     },
     track: (r) => {
@@ -153,6 +163,16 @@ export async function liveStart(item: MissionOrLab, tenantId: string, typedConfi
     );
   }
   const session = startSession({ itemId: item.id, tenantId, tenantLabel: t.label });
+  if (live.baseline) {
+    try {
+      const baseline = await live.baseline(checkContext(tenantId, session));
+      updateSession(session.id, (s) => void (s.baseline = baseline));
+    } catch (e) {
+      const err = e as { status?: number; messageId?: string; messageDescription?: string };
+      endSession(session.id, []);
+      throw new LiveLearningError(err.status ?? 502, err.messageId ?? "VS_LEARN_BASELINE_FAILED", `Couldn't read the tenant to start: ${err.messageDescription ?? (e as Error).message}`);
+    }
+  }
   if (live.seed) {
     try {
       await live.seed(seedContext(tenantId, session));
@@ -183,9 +203,21 @@ export async function liveCheck(item: MissionOrLab, tenantId: string) {
     };
   }
   const results = await runLiveChecks(item, checkContext(tenantId, session));
+  const live = getLiveItem(item.id);
+  if (live?.adopt) {
+    try {
+      const found = await live.adopt(checkContext(tenantId, session));
+      updateSession(session.id, (s) => {
+        for (const r of found) if (!s.seeded.some((x) => x.kind === r.kind && x.id === r.id)) s.seeded.push({ ...r, learnerCreated: true });
+      });
+    } catch {
+      // Adopting is best effort; the learner can still delete in the Admin Console.
+    }
+  }
   const passed = results.length > 0 && results.every((r) => r.passed);
   if (passed && !session.passedAt) updateSession(session.id, (s) => void (s.passedAt = new Date().toISOString()));
-  return { itemId: item.id, scenarioId: "live", scenarioMatches: true, passed, results, tenantLabel: session.tenantLabel };
+  const seeded = getSession(session.id)?.seeded ?? session.seeded;
+  return { itemId: item.id, scenarioId: "live", scenarioMatches: true, passed, results, tenantLabel: session.tenantLabel, seeded };
 }
 
 /**

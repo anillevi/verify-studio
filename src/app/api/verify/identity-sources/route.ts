@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { collectIdentitySources } from "@/lib/server/idsources-collect";
@@ -13,7 +14,9 @@ export type { IdentitySourcesPayload } from "@/lib/server/idsources-collect";
 export async function GET(req: Request) {
   const tenantId = resolveTenantIdFromSearch(new URL(req.url).searchParams);
   try {
-    return NextResponse.json(await collectIdentitySources(tenantId));
+    const payload = await collectIdentitySources(tenantId);
+    if (!isSandboxTenantId(tenantId)) recordLiveEvidence(tenantId, "viewed", "identity-sources");
+    return NextResponse.json(payload);
   } catch (e) {
     const err = e as Err;
     const hint = err.status === 403 ? " The API client needs readIdentitySources (or manageIdentitySources)." : "";

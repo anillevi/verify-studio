@@ -60,11 +60,12 @@ export function PracticeItemRunner({
   const liveTenants = tenants.filter((t) => !t.isDemo);
   const [mode, setMode] = useState<"practice" | "live">("practice");
   const [liveTenantId, setLiveTenantId] = useState<string | null>(null);
-  const [liveTicket, setLiveTicket] = useState<string | undefined>(undefined);
-  const onTicket = useCallback((t: string | undefined) => setLiveTicket(t), []);
+  const [liveText, setLiveText] = useState<{ ticket?: string; steps?: { text: string; href?: string }[] }>({});
+  const onTicket = useCallback((t: { ticket?: string; steps?: { text: string; href?: string }[] }) => setLiveText(t), []);
   const chosenLive =
     liveTenants.find((t) => t.id === liveTenantId) ?? liveTenants.find((t) => t.id === activeTenantId) ?? liveTenants[0] ?? null;
-  const ticket = mode === "live" ? (liveTicket ?? item.ticket) : item.ticket;
+  const ticket = mode === "live" ? (liveText.ticket ?? item.ticket) : item.ticket;
+  const steps = mode === "live" && liveText.steps ? liveText.steps : item.steps;
   const [busy, setBusy] = useState<"start" | "check" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState<CheckRun | null>(null);
@@ -194,7 +195,7 @@ export function PracticeItemRunner({
       <section aria-label="Steps">
         <h3 className="text-sm font-semibold mb-2">Steps</h3>
         <ol className="list-decimal pl-5 space-y-1.5 text-[14px]">
-          {item.steps.map((s, i) => (
+          {steps.map((s, i) => (
             <li key={i}>
               {s.text}{" "}
               {s.href ? (

@@ -10,15 +10,21 @@
  * Items opt into live mode by having a `LIVE_ITEMS` entry. Items without one
  * report `liveReady: false` and stay practice-only.
  */
-import type { MissionOrLab, CheckDefinition } from "@/lib/learning/content-types";
+import type { MissionOrLab, CheckDefinition, LearningStep } from "@/lib/learning/content-types";
 import type { LearningSession, SeededResource } from "@/lib/server/learning/session";
 import type { CheckResult } from "@/lib/server/learning/checks";
 import type { VerifyApiId } from "@/lib/verify-api/manifest";
 
+/** A pre-encoded body (multipart uploads) sent as-is with its content type. */
+export interface RawBody {
+  body: Uint8Array;
+  contentType: string;
+}
+
 export interface LiveCheckContext {
   tenantId: string;
   session: LearningSession;
-  /** GET a Verify API path on the live tenant. Throws a VerifyApiErrorPayload on failure. */
+  /** GET a Verify API path on the live tenant (SCIM paths get SCIM headers). Throws a VerifyApiErrorPayload on failure. */
   get: <T = unknown>(apiPath: string) => Promise<T>;
 }
 
@@ -26,7 +32,7 @@ export type LiveCheckFn = (ctx: LiveCheckContext) => Promise<{ passed: boolean; 
 
 export interface LiveSeedContext extends LiveCheckContext {
   /** Write call on the live tenant (Safe Mode applies). Returns the parsed body and Location header. */
-  send: <T = unknown>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown) => Promise<{ data: T; location?: string }>;
+  send: <T = unknown>(method: "POST" | "PUT" | "PATCH" | "DELETE", apiPath: string, body?: unknown, raw?: RawBody) => Promise<{ data: T; location?: string }>;
   /** Records a created resource on the session before anything else can fail. */
   track: (r: SeededResource) => void;
   /** Unique, recognisable name: vs-learn-<item>-<stamp>[-suffix]. */
@@ -42,7 +48,20 @@ export interface LiveItem {
   checks?: CheckDefinition[];
   /** Live ticket text, when it differs. */
   ticket?: string;
+  /** Live steps, when the practice ones name practice-tenant data. */
+  steps?: LearningStep[];
   seed?: (ctx: LiveSeedContext) => Promise<void>;
+  /**
+   * Runs at Start (read-only): records which resources already exist, so checks
+   * can grade what the learner creates. Stored on session.baseline.
+   */
+  baseline?: (ctx: LiveCheckContext) => Promise<Record<string, string[]>>;
+  /**
+   * Runs after each check (read-only): resources the learner created during the
+   * run that Finish should offer to delete. Returned resources are added to
+   * session.seeded (once each).
+   */
+  adopt?: (ctx: LiveCheckContext) => Promise<SeededResource[]>;
   liveChecks: Record<string, LiveCheckFn>;
 }
 

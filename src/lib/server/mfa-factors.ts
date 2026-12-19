@@ -44,10 +44,13 @@ export function normalizeFactor(raw: Record<string, unknown>, idx: number): MfaF
   return {
     id: String(raw.id ?? `fac-${idx}`),
     type,
+    // TOTP enrollments carry the authenticator's account name (documented: attributes.accountName).
     label:
       typeof raw.nickname === "string" && raw.nickname.trim()
         ? raw.nickname
-        : labelMap[type],
+        : type === "totp" && typeof attrs.accountName === "string" && attrs.accountName.trim()
+          ? `${attrs.accountName} (TOTP)`
+          : labelMap[type],
     target,
     enabled: raw.enabled !== undefined ? Boolean(raw.enabled) : true,
     validated: raw.validated !== undefined ? Boolean(raw.validated) : true,

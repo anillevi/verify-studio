@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordLiveEvidence } from "@/lib/server/learning/session";
 import { verifyApiRequest } from "@/lib/server/verify-client";
 import { isSandboxTenantId, resolveTenantIdFromSearch } from "@/lib/server/sandbox/tenant";
 import { THEMES_PATH } from "@/lib/server/themes";
@@ -22,6 +23,7 @@ export async function GET(req: Request) {
       name: String(t.name ?? t.id),
       ...(typeof t.description === "string" ? { description: t.description } : {}),
     }));
+    if (!sandbox) recordLiveEvidence(tenantId, "viewed", "themes");
     return NextResponse.json({ themes, sandbox });
   } catch (e) {
     const err = e as { status?: number; messageId?: string; messageDescription?: string };
